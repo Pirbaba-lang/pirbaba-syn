@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-3. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-4. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -129,6 +129,41 @@ kaj block_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> 
   jodi err.kind() != 0 { ferot 0 - 1; }
   dhoro pr: songkhya = b.to_string(out);
   ferot b.stmt_count();
+}
+kaj lit_value(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano lit: SynLit = syn_parse_lit(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  jodi lit.value_string(out, err) == mittha { ferot 0; }
+  ferot lit.kind();
+}
+kaj lit_bytes(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano lit: SynLit = syn_parse_lit(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  jodi lit.value_bytes(out, err) == mittha { ferot 0; }
+  ferot lit.kind();
+}
+kaj lit_digits(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano lit: SynLit = syn_parse_lit(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  jodi lit.base10_digits(out, err) == mittha { ferot 0; }
+  ferot lit.kind();
+}
+kaj lit_suffix(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano lit: SynLit = syn_parse_lit(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  jodi lit.suffix(out, err) == mittha { ferot 0; }
+  ferot lit.kind();
+}
+kaj use_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano tree: SynUseTree = syn_parse_use_tree(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = tree.to_string(out);
+  ferot tree.kind();
 }
 kaj bul_num(b: bul) -> songkhya {
   jodi b { ferot 1; }
@@ -1085,6 +1120,257 @@ kaj mul() -> songkhya {
   dhoro zi25: songkhya = nijlekha_khali(&bodlano out);
   dhoro pkn: bul = syn_pat_kind_name(SYN_PAT_TUPLE_STRUCT, &bodlano out);
   total = total + 1; pass = pass + eq_text("pat kind name", &out, "TupleStruct");
+
+  // ---- Step 4: literal values ----
+  total = total + 1; pass = pass + eq_num("lit str kind", lit_value("\"hi\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_text("lit str value", &out, "hi");
+  total = total + 1; pass = pass + eq_num("lit escapes kind", lit_value("\"a\\n\\t\\r\\\\\\\"\\'\\0\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_num("lit escapes len", nijlekha_doirgho(&out), 8);
+  total = total + 1; pass = pass + eq_num("lit escape nl", nijlekha_bait_e(&out, 1), 10);
+  total = total + 1; pass = pass + eq_num("lit escape nul", nijlekha_bait_e(&out, 7), 0);
+  total = total + 1; pass = pass + eq_num("lit x kind", lit_value("\"\\x41\\x7A\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_text("lit x value", &out, "Az");
+  total = total + 1; pass = pass + eq_num("lit u kind", lit_value("\"\\u{1F600}\\u{41_42}\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_text("lit u value", &out, "😀AB");
+  total = total + 1; pass = pass + eq_num("lit line cont", lit_value("\"a\\\n   b\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_text("lit line cont value", &out, "ab");
+  total = total + 1; pass = pass + eq_num("lit raw kind", lit_value("r#\"a\"b\"#", &bodlano err, &bodlano out), SYN_LIT_RAW_STR);
+  total = total + 1; pass = pass + eq_text("lit raw value", &out, "a\"b");
+  total = total + 1; pass = pass + eq_num("lit raw suffix kind", lit_suffix("r##\"x\"##foo", &bodlano err, &bodlano out), SYN_LIT_RAW_STR);
+  total = total + 1; pass = pass + eq_text("lit raw suffix", &out, "foo");
+  total = total + 1; pass = pass + eq_num("lit suffix kind", lit_suffix("\"hi\"foo", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_text("lit suffix", &out, "foo");
+  total = total + 1; pass = pass + eq_num("lit bad escape", lit_value("\"\\q\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit bad escape kind", err.kind(), SYN_ERR_INVALID_LITERAL);
+  total = total + 1; pass = pass + eq_num("lit x range", lit_value("\"\\xFF\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit x short", lit_value("\"\\x4\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit u surrogate", lit_value("\"\\u{D800}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit u empty", lit_value("\"\\u{}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit u range", lit_value("\"\\u{110000}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit u 7 digits", lit_value("\"\\u{0000041}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit u lead underscore", lit_value("\"\\u{_41}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit bad suffix", lit_suffix("\"hi\"1", &bodlano err, &bodlano out), 0);
+  // byte string / c string / char / byte / bool
+  total = total + 1; pass = pass + eq_num("lit bytestr kind", lit_bytes("b\"a\\xFF\\0\"", &bodlano err, &bodlano out), SYN_LIT_BYTE_STR);
+  total = total + 1; pass = pass + eq_num("lit bytestr len", nijlekha_doirgho(&out), 3);
+  total = total + 1; pass = pass + eq_num("lit bytestr ff", nijlekha_bait_e(&out, 1), 255);
+  total = total + 1; pass = pass + eq_num("lit bytestr raw", lit_bytes("br#\"x\"#", &bodlano err, &bodlano out), SYN_LIT_BYTE_STR);
+  total = total + 1; pass = pass + eq_text("lit bytestr raw value", &out, "x");
+  total = total + 1; pass = pass + eq_num("lit bytestr nonascii", lit_bytes("b\"é\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit bytestr u escape", lit_bytes("b\"\\u{41}\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit cstr kind", lit_value("c\"hi\\x41\"", &bodlano err, &bodlano out), SYN_LIT_C_STR);
+  total = total + 1; pass = pass + eq_text("lit cstr value", &out, "hiA");
+  total = total + 1; pass = pass + eq_num("lit cstr raw", lit_bytes("cr#\"z\"#", &bodlano err, &bodlano out), SYN_LIT_C_STR);
+  total = total + 1; pass = pass + eq_num("lit cstr nul escape", lit_value("c\"a\\0b\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit cstr x00", lit_value("c\"a\\x00b\"", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit cstr u0", lit_value("c\"a\\u{0}b\"", &bodlano err, &bodlano out), 0);
+  dhoro bodlano lit_ch: SynLit = syn_parse_lit("'\\u{1F600}'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit char kind", lit_ch.kind(), SYN_LIT_CHAR);
+  total = total + 1; pass = pass + eq_num("lit char value", lit_ch.value_char(&bodlano err), 128512);
+  dhoro bodlano lit_ch2: SynLit = syn_parse_lit("'\\x41'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit char x", lit_ch2.value_char(&bodlano err), 65);
+  dhoro bodlano lit_ch3: SynLit = syn_parse_lit("'\\xFF'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit char x range", lit_ch3.value_char(&bodlano err), 0 - 1);
+  dhoro bodlano lit_by: SynLit = syn_parse_lit("b'\\xFF'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit byte value", lit_by.value_byte(&bodlano err), 255);
+  dhoro bodlano lit_by2: SynLit = syn_parse_lit("b'é'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit byte nonascii", lit_by2.value_byte(&bodlano err), 0 - 1);
+  dhoro bodlano lit_bool: SynLit = syn_parse_lit("true", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit bool kind", lit_bool.kind(), SYN_LIT_BOOL);
+  total = total + 1; pass = pass + bul_num(lit_bool.value_bool(&bodlano err));
+  dhoro bodlano lit_bool2: SynLit = syn_parse_lit("false", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit bool false", bul_num(lit_bool2.value_bool(&bodlano err)), 0);
+  total = total + 1; pass = pass + eq_num("lit bool err clear", err.kind(), 0);
+  // int digits / parse
+  total = total + 1; pass = pass + eq_num("lit int hex kind", lit_digits("0xFF", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int hex digits", &out, "255");
+  total = total + 1; pass = pass + eq_num("lit int oct", lit_digits("0o17", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int oct digits", &out, "15");
+  total = total + 1; pass = pass + eq_num("lit int bin", lit_digits("0b1010_1010", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int bin digits", &out, "170");
+  total = total + 1; pass = pass + eq_num("lit int underscores", lit_digits("1_000_000u64", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int underscore digits", &out, "1000000");
+  total = total + 1; pass = pass + eq_num("lit int suffix kind", lit_suffix("42u32", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int suffix", &out, "u32");
+  total = total + 1; pass = pass + eq_num("lit int big digits kind", lit_digits("0xFFFF_FFFF_FFFF_FFFF", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int big digits", &out, "18446744073709551615");
+  total = total + 1; pass = pass + eq_num("lit int huge digits kind", lit_digits("340282366920938463463374607431768211455", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int huge digits", &out, "340282366920938463463374607431768211455");
+  dhoro bodlano lit_i64: SynLit = syn_parse_lit("0x7FFF_FFFF_FFFF_FFFF", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse i64 max", lit_i64.parse_i64(&bodlano err), 9223372036854775807);
+  dhoro bodlano lit_i64b: SynLit = syn_parse_lit("-9223372036854775808", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse i64 min", lit_i64b.parse_i64(&bodlano err) + 1, 0 - 9223372036854775807);
+  dhoro bodlano lit_i64c: SynLit = syn_parse_lit("9223372036854775808", &bodlano err);
+  dhoro ov_i64: songkhya = lit_i64c.parse_i64(&bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse i64 overflow", err.kind(), SYN_ERR_INVALID_LITERAL);
+  dhoro bodlano lit_u64: SynLit = syn_parse_lit("18446744073709551615", &bodlano err);
+  dhoro u64_max: osongkhya64 = lit_u64.parse_u64(&bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse u64 max err", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("lit parse u64 max bits", cast::<songkhya>(u64_max), 0 - 1);
+  dhoro bodlano lit_u64b: SynLit = syn_parse_lit("18446744073709551616", &bodlano err);
+  dhoro ov_u64: osongkhya64 = lit_u64b.parse_u64(&bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse u64 overflow", err.kind(), SYN_ERR_INVALID_LITERAL);
+  total = total + 1; pass = pass + eq_num("lit int no digits", lit_digits("0x", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit int bad bin digit", lit_digits("0b2", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("lit int e suffix kind", lit_digits("1e", &bodlano err, &bodlano out), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_text("lit int e suffix digits", &out, "1");
+  // float digits / parse
+  total = total + 1; pass = pass + eq_num("lit float kind", lit_digits("1.50e+3f32", &bodlano err, &bodlano out), SYN_LIT_FLOAT);
+  total = total + 1; pass = pass + eq_text("lit float digits", &out, "1.50e3");
+  total = total + 1; pass = pass + eq_num("lit float suffix kind", lit_suffix("1.50e+3f32", &bodlano err, &bodlano out), SYN_LIT_FLOAT);
+  total = total + 1; pass = pass + eq_text("lit float suffix", &out, "f32");
+  total = total + 1; pass = pass + eq_num("lit float underscores", lit_digits("1_000.5", &bodlano err, &bodlano out), SYN_LIT_FLOAT);
+  total = total + 1; pass = pass + eq_text("lit float underscore digits", &out, "1000.5");
+  dhoro bodlano lit_f64: SynLit = syn_parse_lit("2.5f64", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse f64", cast::<songkhya>(lit_f64.parse_f64(&bodlano err) * 4.0), 10);
+  dhoro bodlano lit_f64b: SynLit = syn_parse_lit("1e10", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit parse f64 exp", cast::<songkhya>(lit_f64b.parse_f64(&bodlano err) / 1000000.0), 10000);
+  dhoro bodlano lit_f64c: SynLit = syn_parse_lit("1.5e-3", &bodlano err);
+  total = total + 1; pass = pass + bul_num(lit_f64c.parse_f64(&bodlano err) * 1000000.0 > 1499.0);
+  total = total + 1; pass = pass + bul_num(lit_f64c.parse_f64(&bodlano err) * 1000000.0 < 1501.0);
+  // constructors roundtrip
+  dhoro bodlano lit_new_str: SynLit = syn_lit_str_new("a\"b\nc");
+  dhoro z4a: songkhya = nijlekha_khali(&bodlano out);
+  dhoro t4a: bul = lit_new_str.text(&bodlano out);
+  total = total + 1; pass = pass + eq_text("lit str new repr", &out, "\"a\\\"b\\nc\"");
+  dhoro z4b: songkhya = nijlekha_khali(&bodlano out);
+  dhoro v4b: bul = lit_new_str.value_string(&bodlano out, &bodlano err);
+  total = total + 1; pass = pass + eq_text("lit str new value", &out, "a\"b\nc");
+  dhoro bodlano raw_bytes: nijlekha = fresh();
+  dhoro rb1: bul = bait_jog(&bodlano raw_bytes, 0);
+  dhoro rb2: bul = bait_jog(&bodlano raw_bytes, 255);
+  dhoro rb3: bul = bait_jog(&bodlano raw_bytes, 65);
+  dhoro bodlano lit_new_bs: SynLit = syn_lit_byte_str_new(&raw_bytes);
+  dhoro z4c: songkhya = nijlekha_khali(&bodlano out);
+  dhoro t4c: bul = lit_new_bs.text(&bodlano out);
+  total = total + 1; pass = pass + eq_text("lit bytestr new repr", &out, "b\"\\0\\xffA\"");
+  dhoro z4d: songkhya = nijlekha_khali(&bodlano out);
+  dhoro v4d: bul = lit_new_bs.value_bytes(&bodlano out, &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit bytestr new len", nijlekha_doirgho(&out), 3);
+  total = total + 1; pass = pass + eq_num("lit bytestr new ff", nijlekha_bait_e(&out, 1), 255);
+  dhoro bodlano lit_new_cs: SynLit = syn_lit_c_str_new("a\0b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit cstr new nul", err.kind(), SYN_ERR_INVALID_LITERAL);
+  dhoro bodlano lit_new_ch: SynLit = syn_lit_char_new(128512, &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit char new value", lit_new_ch.value_char(&bodlano err), 128512);
+  dhoro bodlano lit_new_ch2: SynLit = syn_lit_char_new(55296, &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit char new surrogate", err.kind(), SYN_ERR_INVALID_LITERAL);
+  dhoro bodlano lit_new_by: SynLit = syn_lit_byte_new(255, &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit byte new value", lit_new_by.value_byte(&bodlano err), 255);
+  dhoro bodlano lit_new_by2: SynLit = syn_lit_byte_new(256, &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit byte new range", err.kind(), SYN_ERR_INVALID_LITERAL);
+  dhoro bodlano lit_new_int: SynLit = syn_lit_int_new("0x10", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit int new parse", lit_new_int.parse_i64(&bodlano err), 16);
+  dhoro bodlano lit_new_int2: SynLit = syn_lit_int_new("1e5", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit int new float repr", err.kind(), SYN_ERR_INVALID_LITERAL);
+  dhoro bodlano lit_new_fl: SynLit = syn_lit_float_new("1e5", &bodlano err);
+  dhoro z4e: songkhya = nijlekha_khali(&bodlano out);
+  dhoro d4e: bul = lit_new_fl.base10_digits(&bodlano out, &bodlano err);
+  total = total + 1; pass = pass + eq_text("lit float new digits", &out, "1e5");
+  dhoro bodlano lit_new_fl2: SynLit = syn_lit_float_new("abc", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lit float new bad", err.kind(), SYN_ERR_INVALID_LITERAL);
+  // lit access from expr / pat / token
+  dhoro bodlano expr_lit: SynExpr = syn_parse_expr("\"hi\\n\"", &bodlano err);
+  dhoro z4f: songkhya = nijlekha_khali(&bodlano out);
+  dhoro v4f: bul = expr_lit.lit().value_string(&bodlano out, &bodlano err);
+  total = total + 1; pass = pass + eq_text("expr lit value", &out, "hi\n");
+  dhoro bodlano pat_lit: SynPat = syn_parse_pat("'x'", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat lit char", pat_lit.lit().value_char(&bodlano err), 120);
+  dhoro bodlano pat_neg: SynPat = syn_parse_pat("-5", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat neg lit parse", pat_neg.lit().parse_i64(&bodlano err), 0 - 5);
+  dhoro bodlano ts_lit: TokenStream = syn_tokenize("42u8 true", &bodlano err);
+  total = total + 1; pass = pass + eq_num("token lit parse", ts_lit.token_lit(0).parse_i64(&bodlano err), 42);
+  total = total + 1; pass = pass + bul_num(ts_lit.token_lit(1).value_bool(&bodlano err));
+  dhoro bodlano lit_bl: SynLit = syn_lit_parse_koro("7", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish lit parse", lit_bl.parse_i64(&bodlano err), 7);
+  dhoro bodlano lit_bn: SynLit = সিন_আক্ষরিক_পার্স_করো("8", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla lit parse", lit_bn.parse_i64(&bodlano err), 8);
+  dhoro z4g: songkhya = nijlekha_khali(&bodlano out);
+  dhoro kn4: bul = syn_lit_kind_name(SYN_LIT_BYTE_STR, &bodlano out);
+  total = total + 1; pass = pass + eq_text("lit kind name", &out, "ByteStr");
+
+  // ---- Step 4: structured UseTree ----
+  total = total + 1; pass = pass + eq_num("use path kind", use_print("std::collections::HashMap", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use path print", &out, "std::collections::HashMap");
+  total = total + 1; pass = pass + eq_num("use group kind", use_print("std::collections::{HashMap, BTreeMap as Map}", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use group print", &out, "std::collections::{HashMap, BTreeMap as Map}");
+  dhoro bodlano use_grp: SynUseTree = syn_parse_use_tree("std::collections::{HashMap, BTreeMap as Map}", &bodlano err);
+  total = total + 1; pass = pass + eq_num("use flatten count", use_grp.flatten_count(), 2);
+  dhoro z4h: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp0: bul = use_grp.flatten_path(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten 0", &out, "std::collections::HashMap");
+  dhoro z4i: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp1: bul = use_grp.flatten_path(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten 1", &out, "std::collections::BTreeMap");
+  dhoro z4j: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fr1: bul = use_grp.flatten_rename(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten rename", &out, "Map");
+  dhoro bodlano use_self: SynUseTree = syn_parse_use_tree("::std::fmt::{self, Debug}", &bodlano err);
+  total = total + 1; pass = pass + bul_num(use_self.leading_colon());
+  dhoro z4k: songkhya = nijlekha_khali(&bodlano out);
+  dhoro up4: songkhya = use_self.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("use leading colon print", &out, "::std::fmt::{self, Debug}");
+  dhoro z4l: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp2: bul = use_self.flatten_path(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten self", &out, "::std::fmt");
+  dhoro z4m: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp3: bul = use_self.flatten_path(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten debug", &out, "::std::fmt::Debug");
+  total = total + 1; pass = pass + eq_num("use glob kind", use_print("std::io::*", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use glob print", &out, "std::io::*");
+  dhoro bodlano use_glob: SynUseTree = syn_parse_use_tree("std::io::*", &bodlano err);
+  dhoro z4n: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp4: bul = use_glob.flatten_path(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use flatten glob", &out, "std::io::*");
+  total = total + 1; pass = pass + eq_num("use rename underscore", use_print("a::b as _", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use rename underscore print", &out, "a::b as _");
+  total = total + 1; pass = pass + eq_num("use empty group", use_print("a::{}", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use empty group print", &out, "a::{}");
+  dhoro bodlano use_empty: SynUseTree = syn_parse_use_tree("a::{}", &bodlano err);
+  total = total + 1; pass = pass + eq_num("use empty flatten", use_empty.flatten_count(), 0);
+  dhoro bodlano use_nested: SynUseTree = syn_parse_use_tree("a::{b::{c, d}, e}", &bodlano err);
+  total = total + 1; pass = pass + eq_num("use nested flatten count", use_nested.flatten_count(), 3);
+  dhoro z4o: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp5: bul = use_nested.flatten_path(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use nested flatten 1", &out, "a::b::d");
+  dhoro z4p: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fp6: bul = use_nested.flatten_path(2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use nested flatten 2", &out, "a::e");
+  total = total + 1; pass = pass + eq_num("use crate root", use_print("crate::foo", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use crate print", &out, "crate::foo");
+  total = total + 1; pass = pass + eq_num("use super root", use_print("super::bar", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_num("use self root", use_print("self::baz", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_num("use trailing comma", use_print("a::{b, c,}", &bodlano err, &bodlano out), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_text("use trailing comma print", &out, "a::{b, c}");
+  total = total + 1; pass = pass + eq_num("use name kind", use_print("HashMap", &bodlano err, &bodlano out), SYN_USE_NAME);
+  total = total + 1; pass = pass + eq_num("use rename kind", use_print("HashMap as Map", &bodlano err, &bodlano out), SYN_USE_RENAME);
+  total = total + 1; pass = pass + eq_num("use glob root kind", use_print("*", &bodlano err, &bodlano out), SYN_USE_GLOB);
+  total = total + 1; pass = pass + eq_num("use group root kind", use_print("{a, b}", &bodlano err, &bodlano out), SYN_USE_GROUP);
+  total = total + 1; pass = pass + eq_num("use err dangling colon", use_print("a::", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("use err rename target", use_print("a as", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("use err double comma", use_print("{a,,b}", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("use err trailing", use_print("a b", &bodlano err, &bodlano out), 0);
+  // use tree integrated into items
+  dhoro bodlano use_file: SynFile = syn_parse_file("use std::fmt::{self, Debug};\npub use ::std::io::*;\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("use item file ok", err.kind(), 0);
+  dhoro bodlano use_it0: SynItem = use_file.item(0);
+  total = total + 1; pass = pass + eq_num("use item tree kind", use_it0.use_tree().kind(), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_num("use item flatten", use_it0.use_tree().flatten_count(), 2);
+  dhoro z4q: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ud0: bul = use_it0.detail(&bodlano out);
+  total = total + 1; pass = pass + eq_text("use item detail canonical", &out, "std::fmt::{self, Debug}");
+  total = total + 1; pass = pass + eq_num("use item ident count", use_it0.count1(), 4);
+  dhoro bodlano use_it1: SynItem = use_file.item(1);
+  total = total + 1; pass = pass + bul_num(use_it1.use_leading_colon());
+  dhoro z4r: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ud1: bul = use_it1.detail(&bodlano out);
+  total = total + 1; pass = pass + eq_text("use item glob detail", &out, "::std::io::*");
+  dhoro bodlano use_bl: SynUseTree = syn_use_tree_parse_koro("a::b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish use tree parse", use_bl.flatten_count(), 1);
+  dhoro bodlano use_bn: SynUseTree = সিন_ব্যবহার_গাছ_পার্স_করো("a::b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla use tree parse", use_bn.flatten_count(), 1);
+  dhoro z4s: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ukn: bul = syn_use_kind_name(SYN_USE_RENAME, &bodlano out);
+  total = total + 1; pass = pass + eq_text("use kind name", &out, "Rename");
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0 — Step 4 (2026-12-22)
+
+- Literal value layer (`SynLit`, syn `src/lit.rs`):
+  `value_string` / `value_bytes` / `value_char` /
+  `value_byte` / `value_bool` with full unescaping
+  (simple escapes, `\xNN` ASCII range rule for str/char,
+  `\u{...}` 1-6 digits with underscore and scalar rules,
+  line continuation, raw strings with hash counts),
+  byte-string non-ASCII rejection, C-string NUL rules
+  (`\0`/`\x00`/`\u{0}`/raw NUL all rejected), `suffix`,
+  `base10_digits` at arbitrary precision (radix prefixes,
+  underscores, float exponent normalization),
+  `parse_i64` / `parse_u64` / `parse_f64` with overflow
+  errors, and `syn_lit_*_new` constructors with
+  re-quoting. Invalid literals return
+  `SYN_ERR_INVALID_LITERAL` positioned into the repr
+  (upstream unwraps/panics; documented deviation).
+  Reachable via `syn_parse_lit`, `SynExpr::lit()`,
+  `SynPat::lit()`, `TokenStream::token_lit()`.
+- Structured `UseTree` (all 5 syn variants: Path / Name /
+  Rename incl. `as _` / Glob / Group with nesting,
+  trailing comma, empty group), leading `::`,
+  `self`/`crate`/`super` roots, canonical printing, and
+  a flatten helper (full paths + renames). Integrated
+  into use items (`use_tree()`, `use_leading_colon()`,
+  canonical `detail` text, group idents now counted in
+  `count1`); raw capture fallback retained. Standalone
+  `syn_parse_use_tree` with Banglish + Bangla aliases.
+
 ## 0.3.0 — Step 3 (2026-12-22)
 
 - Structured Expr / Stmt / Pat layer: 38 of syn's 40 `Expr`

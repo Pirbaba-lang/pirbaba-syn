@@ -10,10 +10,11 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 3 (package 0.3.0, requires Pirbaba >= 0.12) —
+**Status: Step 4 (package 0.4.0, requires Pirbaba >= 0.12) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
-(fn bodies as Block AST).** This is
+(fn bodies as Block AST) + literal value layer +
+structured UseTree.** This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
 [docs/API.md](docs/API.md) for the API reference.
@@ -81,6 +82,24 @@ both layers' cores:
   argument patterns are `Pat` nodes — raw-text fallback
   retained everywhere. Standalone `syn_parse_expr` /
   `syn_parse_pat` / `syn_parse_stmt` / `syn_parse_block`.
+- **Literal values + UseTree (Step 4):** `SynLit` value
+  layer mirroring syn `src/lit.rs` — `value_string`
+  (LitStr/LitCStr/LitChar unescaping: simple escapes,
+  `\xNN` with ASCII range rule, `\u{...}` scalar checks,
+  line continuation, raw strings), `value_bytes`
+  (LitByteStr/LitCStr, non-ASCII and C-string NUL
+  rejected), `value_char` / `value_byte` / `value_bool`,
+  `suffix`, `base10_digits` (arbitrary precision, radix
+  prefixes), `parse_i64` / `parse_u64` / `parse_f64` with
+  overflow errors, and `syn_lit_*_new` constructors that
+  re-quote values. Invalid literals are error values
+  (`SYN_ERR_INVALID_LITERAL`, positioned), never panics.
+  Structured `UseTree` (Path/Name/Rename/Glob/Group,
+  leading `::`, `self` in groups) with canonical printing
+  and a flatten helper (tree → full paths + renames),
+  integrated into use items. Standalone `syn_parse_lit` /
+  `syn_parse_use_tree`; literals also reachable from
+  `SynExpr::lit()`, `SynPat::lit()`, `TokenStream::token_lit()`.
 
 ## Quickstart (English)
 
@@ -121,7 +140,9 @@ Banglish and Bangla entry points mirror the English ones
 `syn_expr_parse_koro` / `সিন_এক্সপ্র_পার্স_করো`,
 `syn_pat_parse_koro` / `সিন_প্যাটার্ন_পার্স_করো`,
 `syn_stmt_parse_koro` / `সিন_স্টেটমেন্ট_পার্স_করো`,
-`syn_block_parse_koro` / `সিন_ব্লক_পার্স_করো`, plus
+`syn_block_parse_koro` / `সিন_ব্লক_পার্স_করো`,
+`syn_lit_parse_koro` / `সিন_আক্ষরিক_পার্স_করো`,
+`syn_use_tree_parse_koro` / `সিন_ব্যবহার_গাছ_পার্স_করো`, plus
 Banglish method aliases (`doirgho`, `nam`, `dhoron`, ...). Type
 names stay English because Pirbaba has no type alias
 (pirbaba-clap CL1).

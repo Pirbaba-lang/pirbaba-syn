@@ -1,8 +1,9 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 3 is **lexer/TokenStream (the proc-macro2 layer syn
+Step 4 is **lexer/TokenStream (the proc-macro2 layer syn
 stands on) + AST item subset + structured Type / Path /
-Generics + structured Expr / Stmt / Pat**. Package 0.3.0,
+Generics + structured Expr / Stmt / Pat + literal value
+layer + structured UseTree**. Package 0.4.0,
 requires Pirbaba >= 0.12 (compiler 0.13 unreleased at ship
 time; built only on released Pirbaba). This is not full syn
 parity. DONE = implemented and covered by a passing test in
@@ -14,25 +15,25 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(~7,800 lines after Step 3).
+(~9,500 lines after Step 4).
 
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|
 | Token stream | proc-macro2 `TokenStream`, `TokenTree` | PARTIAL | Handle + indexed access (`len`, `token_kind/text/extra`, spans, `group_stream`); no iterator protocol, no `FromStr` spelling (`syn_tokenize(src, err)`) |
 | Ident | `Ident`, raw idents, keyword rejection | PARTIAL | Lexed incl. `r#raw` (extra flag); XID validation NOT done (any non-ASCII byte accepted); keyword rejection at AST name positions not done |
 | Lifetime | syn `Lifetime { apostrophe, ident }` | PARTIAL | First-class LIFETIME token (deviation: upstream is Punct+Ident); raw lifetimes `r#'a` missing |
-| Literal | proc-macro2 `Literal`, syn `Lit` (9) | PARTIAL | All lexed forms + suffixes (str/byte-str/c-str/raw/char/byte/int/float); bool is an ident token upstream too; value unescaping (`LitStr::value`, `LitInt::base10_digits`) MISSING |
+| Literal | proc-macro2 `Literal`, syn `Lit` (9) | PARTIAL | All lexed forms + suffixes; Step 4 value layer: `value_string`/`value_bytes`/`value_char`/`value_byte`/`value_bool`, `suffix`, `base10_digits` (arbitrary precision), `parse_i64`/`parse_u64`/`parse_f64`, `syn_lit_*_new` constructors; raw str is its own kind (deviation), `LitStr::parse` MISSING |
 | Punct | `Punct` + `Spacing::Joint/Alone` | PARTIAL | Deviation: one token per multi-char operator (`::`, `->`, `..=`, `<<=`, ...) instead of one Punct per char; extra = joint-adjacency flag |
 | Group | `Group`, `Delimiter` | DONE | Nested `()` `[]` `{}`, child stream, inner-source text; `Delimiter::None` missing |
 | Span | proc-macro2 `Span` | PARTIAL | Per-token start/end line/col/byte (col counts codepoints); no `Span::call_site`, join, or hygiene |
 | Comments | discarded; doc → `#[doc = "..."]` | PARTIAL | Plain comments discarded (nested block comments); doc comments are DOC tokens (deviation) and become `doc` attributes in the AST layer |
 | Errors | syn `Error` (span + message, combine) | PARTIAL | `SynError` kind/message/line/col/byte; no combine, no `to_compile_error` |
 | Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing + canonical Type/Path/Generics/bound (Step 2) and Expr/Pat/Stmt/Block (Step 3) printing, spacing normalized; item-level printing MISSING (item statements print token-spaced text) |
-| Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file`, `syn_tokenize`, `syn_parse_type/path/generics/bound`, `syn_parse_expr/pat/stmt/block` (Step 3); no user `Parse` impls, no peek/lookahead API |
+| Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file`, `syn_tokenize`, `syn_parse_type/path/generics/bound`, `syn_parse_expr/pat/stmt/block` (Step 3), `syn_parse_lit/use_tree` (Step 4); no user `Parse` impls, no peek/lookahead API |
 | File | `File { shebang, frontmatter, attrs, items }` | PARTIAL | Shebang/attrs/items done; syn-3 frontmatter MISSING |
 | Attributes | `Attribute`, `Meta` (Path/List/NameValue) | DONE | Outer/inner, doc comments, meta classification, path + raw tokens |
 | Visibility | `Visibility` (Public/Restricted/Inherited) | DONE | `pub`, `pub(crate)` etc. with restricted-path text |
-| Item: Use | `ItemUse`, `UseTree` (5) | PARTIAL | Tree captured as text + ident count; structured UseTree MISSING |
+| Item: Use | `ItemUse`, `UseTree` (5) | DONE | Structured UseTree (Path/Name/Rename/Glob/Group, leading `::`, `self` in groups) + canonical print + flatten helper; detail text is the canonical print; raw capture fallback retained |
 | Item: Fn | `ItemFn`, `Signature` | PARTIAL | Name, structured generics/where, structured inputs (receiver + typed args with structured `Pat` nodes, Step 3) + count, structured return type, const/async/unsafe/extern flags, structured body `Block` (Step 3, raw fallback) |
 | Item: Struct | `ItemStruct`, `Fields` (3) | DONE | Named/tuple/unit, fields with name/type/vis + structured field type nodes, structured generics/where |
 | Item: Enum | `ItemEnum`, `Variant` | DONE | Variants with structured tuple payload (tuple node) / named fields (sub-members), discriminant text + structured discriminant `Expr` (Step 3) |
@@ -58,7 +59,7 @@ library covers the slice below in one file, `src/lib.prr`
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
 | parse_quote / custom_keyword / custom_punctuation | macros | MISSING | — |
 | meta structured parsing | `Meta` helpers, `parse_args` | MISSING | Raw attribute tokens only |
-| Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens + type/path/generics + expr/stmt/pat |
+| Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens + type/path/generics + expr/stmt/pat + lit values/use tree |
 | syn-3 surface | frontmatter, `Safety`, `gen fn`, contracts | MISSING | `gen fn` falls to verbatim |
 
 ## Step 2 deviations (documented, deliberate)
@@ -110,14 +111,39 @@ library covers the slice below in one file, `src/lib.prr`
   trait object type with a non-bound after `+` now falls
   back to a path type instead of erroring.
 
-## Step 4 candidates (user gate)
+## Step 4 deviations (documented, deliberate)
 
-1. Literal value layer (`LitStr::value` unescaping,
-   `LitInt` digits/suffix) + structured `UseTree`.
-2. Differential harness vs real syn+proc-macro2 token
+- Upstream `value()` unwraps because proc-macro2 already
+  validated the token. Our lexer is permissive (invalid
+  escapes lex fine), so value accessors validate and
+  return `SYN_ERR_INVALID_LITERAL` with line/col/byte
+  into the repr instead of panicking. Constructors
+  (`syn_lit_int_new` etc.) likewise error instead of
+  upstream's panic on an invalid repr.
+- `parse_f64` is not correctly rounded for long digit
+  strings (mantissa accumulates in f64, then scales by
+  powers of ten; upstream uses Rust `FromStr`).
+  `base10_digits` itself is exact at any precision.
+- `value_bytes` also accepts str/char literals (UTF-8
+  bytes); upstream has no such call. `value_string` on a
+  C string returns the bytes without the NUL terminator.
+- `syn_parse_lit` merges a leading `-` into int/float
+  reprs (like `LitInt::new("-1")` and our const-arg
+  deviation); upstream `parse_str::<Lit>` rejects it.
+- Flatten: `a::{self}` flattens to `a`, glob leaves end
+  in `::*`, renames come back separately
+  (`flatten_rename`); upstream has no flatten helper.
+- Use-item `count1` now counts idents inside groups too
+  (Step 1 counted top-level tokens only).
+
+## Step 5 candidates (user gate)
+
+1. Differential harness vs real syn+proc-macro2 token
    streams on a corpus (needs a Rust tool in CI; the repo
    itself stays Pirbaba/shell only).
-3. `DeriveInput` (derive-consumer entry point on top of
+2. `DeriveInput` (derive-consumer entry point on top of
    the Step 2 generics/type layer).
-4. visit / visit-mut / fold traversal over the AST.
-5. Freeze at 0.3.0 / registry publish + signing.
+3. visit / visit-mut / fold traversal over the AST.
+4. Meta structured parsing (`Meta` helpers, `parse_args`,
+   `LitStr::parse`).
+5. Freeze at 0.4.0 / registry publish + signing.

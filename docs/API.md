@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 3 (0.3.0)
+# API — pirbaba-syn Step 4 (0.4.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -23,11 +23,15 @@ pattern).
 | `syn_parse_pat(src, err) -> SynPat` | `syn_pat_parse_koro` | `সিন_প্যাটার্ন_পার্স_করো` | `parse_str::<Pat>` (multi/or) |
 | `syn_parse_stmt(src, err) -> SynStmt` | `syn_stmt_parse_koro` | `সিন_স্টেটমেন্ট_পার্স_করো` | `parse_str::<Stmt>` |
 | `syn_parse_block(src, err) -> SynBlock` | `syn_block_parse_koro` | `সিন_ব্লক_পার্স_করো` | `parse_str::<Block>` (braces required) |
+| `syn_parse_lit(src, err) -> SynLit` | `syn_lit_parse_koro` | `সিন_আক্ষরিক_পার্স_করো` | `parse_str::<Lit>` |
+| `syn_parse_use_tree(src, err) -> SynUseTree` | `syn_use_tree_parse_koro` | `সিন_ব্যবহার_গাছ_পার্স_করো` | `parse_str::<UseTree>` |
 | `syn_error_notun() -> SynError` | `syn_bhul_notun` | — | — |
 | `syn_item_kind_name(kind, out) -> bul` | — | — | `Item` variant name |
 | `syn_type_kind_name(kind, out) -> bul` | — | — | `Type` variant name |
 | `syn_expr_kind_name(kind, out) -> bul` | — | — | `Expr` variant name |
 | `syn_pat_kind_name(kind, out) -> bul` | — | — | `Pat` variant name |
+| `syn_lit_kind_name(kind, out) -> bul` | — | — | `Lit` variant name |
+| `syn_use_kind_name(kind, out) -> bul` | — | — | `UseTree` variant name |
 
 ## TokenStream
 
@@ -43,6 +47,8 @@ pattern).
 - `group_stream(i)` / `dol_stream(i)` — child TokenStream
 - `to_string(out)` / `lekha_koro(out)` — printed form,
   spacing normalized; re-lexing yields the same tokens
+- `token_lit(i) -> SynLit` — literal token as a value
+  handle (Step 4; `true`/`false` idents become bool)
 
 ## SynFile
 
@@ -74,6 +80,9 @@ pattern).
   `member_type(i, out)`, `member_vis(i)`,
   `member_extra(i, out)` — fields, variants (extra =
   discriminant), impl/trait/foreign/mod members
+- Step 4 structured: `use_tree() -> SynUseTree`,
+  `use_leading_colon() -> bul` (use items; `detail` is
+  the canonical printed tree)
 - Step 3 structured: `body_block()` (fn body `SynBlock`),
   `expr_node()` (const/static initializer), `input_pat(i)`
   (fn argument pattern), `member_expr_node(i)` (variant
@@ -169,6 +178,7 @@ pattern).
   struct literal
 - `param_count()`, `param_pat(i)` — closure inputs
   (`SYN_PAT_TYPE` when typed)
+- `lit() -> SynLit` — literal expression value (Step 4)
 
 ## SynPat
 
@@ -183,6 +193,8 @@ pattern).
   upstream shape), `block()` (const block)
 - `field_count()`, `field_name(i, out)`, `field_pat(i)`,
   `has_rest()` — struct pattern
+- `lit() -> SynLit` — literal pattern value (Step 4;
+  negative literals keep the signed repr)
 
 ## SynStmt
 
@@ -199,11 +211,60 @@ pattern).
 - `stmt_count()`, `stmt_at(i)`, `attr_count()` (inner
   attrs), `to_string(out)`, `is_empty()`
 
+## SynLit (Step 4)
+
+Fallible accessors take `&bodlano SynError`: cleared on
+success, `SYN_ERR_INVALID_LITERAL` with line/col/byte
+into the repr on failure (invalid escape, bad `\x`/`\u`,
+non-ASCII byte, C-string NUL, invalid suffix/digits,
+overflow, wrong kind). Upstream `value()` unwraps; we
+return the error instead — see docs/PARITY.md.
+
+- `kind()` / `dhoron()` — `SYN_LIT_*` (str/byte-str/c-str/
+  raw-str/char/byte/int/float/bool/verbatim); `is_empty()`,
+  `line()`, `col()`, `text(out)` — repr as written
+- `suffix(out, err) -> bul` — ident suffix ("" for
+  bool/verbatim); validates the literal
+- `value_string(out, err) -> bul` — LitStr/LitCStr
+  (no NUL terminator) / LitChar value as UTF-8 text
+- `value_bytes(out, err) -> bul` — LitByteStr/LitCStr
+  bytes, LitByte single byte, str/char UTF-8 bytes
+- `value_char(err) -> songkhya` — codepoint, -1 on error
+- `value_byte(err) -> songkhya` — byte, -1 on error
+- `value_bool(err) -> bul` — check err for false-vs-error
+- `base10_digits(out, err) -> bul` — LitInt/LitFloat
+  digits (arbitrary precision, radix prefixes resolved,
+  underscores removed, exponent `+` dropped)
+- `parse_i64(err) -> songkhya`,
+  `parse_u64(err) -> osongkhya64`,
+  `parse_f64(err) -> doshomik64` — overflow is an error;
+  f64 is not correctly rounded for long digit strings
+- Constructors (value → repr, re-quoted):
+  `syn_lit_str_new(value)`, `syn_lit_byte_str_new(bytes)`,
+  `syn_lit_c_str_new(value, err)` (NUL is an error),
+  `syn_lit_char_new(codepoint, err)`,
+  `syn_lit_byte_new(byte, err)`, `syn_lit_bool_new(value)`,
+  `syn_lit_int_new(repr, err)`, `syn_lit_float_new(repr, err)`
+
+## SynUseTree (Step 4)
+
+- `kind()` / `dhoron()` — `SYN_USE_PATH/NAME/RENAME/GLOB/
+  GROUP`; `is_empty()`, `leading_colon() -> bul`
+- `name(out)` / `nam(out)` — Path/Name/Rename ident;
+  `rename(out)` — Rename target (incl. `_`)
+- `child() -> SynUseTree` — Path subtree;
+  `item_count()`, `item_at(i)` — Group items
+- `to_string(out)` / `lekha_koro(out)` — canonical print
+- `flatten_count()`, `flatten_path(i, out) -> bul`,
+  `flatten_rename(i, out) -> bul` — leaves as full paths
+  (`a::{self}` → `a`, glob → `a::*`, leading `::` kept)
+
 ## Constants
 
 Token/literal/item/visibility/meta/member/error/flag,
 Step 2 type/args/generic-arg/param/bound/predicate/arg/node-
-flag and Step 3 expr/pat/stmt/binop/unop/eflag constants
+flag, Step 3 expr/pat/stmt/binop/unop/eflag and Step 4
+use-tree constants
 are `SYN_*` in English, with Banglish
 (`token_porichoy`, ...) and Bangla (`টোকেন_পরিচয়`, ...)
 aliases for the token kinds. Type names stay English —

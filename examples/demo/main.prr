@@ -85,5 +85,27 @@ kaj mul() -> songkhya {
   dhoro s1: songkhya = chhapao("block: ");
   dhoro s2: songkhya = nijlekha_chhapao(&blk_text);
   dhoro s3: songkhya = chhapao_line("");
+  // Step 4: structured UseTree + literal values
+  dhoro bodlano tree: SynUseTree = syn_parse_use_tree("std::collections::{HashMap, BTreeMap as Map}", &bodlano err);
+  dhoro bodlano tree_text: nijlekha = nijlekha_notun();
+  dhoro a7: songkhya = nijlekha_shuru(&bodlano tree_text);
+  dhoro tp2: songkhya = tree.to_string(&bodlano tree_text);
+  dhoro u1: songkhya = chhapao("usetree: ");
+  dhoro u2: songkhya = nijlekha_chhapao(&tree_text);
+  dhoro u3: songkhya = chhapao(" flatten=");
+  dhoro u4: songkhya = print_num(tree.flatten_count());
+  dhoro u5: songkhya = chhapao_line("");
+  dhoro bodlano lit: SynLit = syn_parse_lit("0xFFu8", &bodlano err);
+  dhoro bodlano digits: nijlekha = nijlekha_notun();
+  dhoro a8: songkhya = nijlekha_shuru(&bodlano digits);
+  dhoro dok: bul = lit.base10_digits(&bodlano digits, &bodlano err);
+  dhoro bodlano sfx: nijlekha = nijlekha_notun();
+  dhoro a9: songkhya = nijlekha_shuru(&bodlano sfx);
+  dhoro sok: bul = lit.suffix(&bodlano sfx, &bodlano err);
+  dhoro l1: songkhya = chhapao("lit: ");
+  dhoro l2: songkhya = nijlekha_chhapao(&digits);
+  dhoro l3: songkhya = chhapao(" suffix=");
+  dhoro l4: songkhya = nijlekha_chhapao(&sfx);
+  dhoro l5: songkhya = chhapao_line("");
   ferot 0;
 }
