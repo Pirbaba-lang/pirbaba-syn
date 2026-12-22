@@ -29,6 +29,9 @@ kaj s14_leaf_lekha(leaves: &bodlano nijlekha, text: &lekha) -> songkhya {
 kaj s14_norm_stream(leaves: &bodlano nijlekha, ts: &TokenStream) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < ts.len() {
+    dhoro doc_next: songkhya = s14_doc_leaf(leaves, ts, i);
+    jodi doc_next > 0 { i = doc_next; }
+    nahole {
     dhoro kind: songkhya = ts.token_kind(i);
     dhoro bodlano text: nijlekha = notun();
     dhoro ok: bul = ts.token_text(i, &bodlano text);
@@ -61,6 +64,7 @@ kaj s14_norm_stream(leaves: &bodlano nijlekha, ts: &TokenStream) -> songkhya {
       dhoro lf3: songkhya = s14_leaf(leaves, &text);
     }
     i = i + 1;
+    }
   }
   ferot 0;
 }
@@ -94,6 +98,7 @@ kaj s14_leaves_out(out: &bodlano nijlekha, leaves: &nijlekha) -> songkhya {
             jodi nb == 41 { skip = 1; }
             jodi nb == 93 { skip = 1; }
             jodi nb == 125 { skip = 1; }
+            jodi nb == 62 { skip = 1; }
           }
         }
       }
@@ -127,6 +132,63 @@ kaj s14_text_eq(a: &nijlekha, b: &nijlekha) -> songkhya {
     i = i + 1;
   }
   ferot 1;
+}
+// #[doc = "..."] / #![doc = "..."] -> DOC<inner>:<body>
+// returns next index or 0 when not a doc attr
+kaj s14_doc_leaf(leaves: &bodlano nijlekha, ts: &TokenStream, i: songkhya) -> songkhya {
+  jodi ts.token_kind(i) != SYN_TOK_PUNCT { ferot 0; }
+  dhoro bodlano t0: nijlekha = notun();
+  dhoro ok0: bul = ts.token_text(i, &bodlano t0);
+  jodi nijlekha_doirgho(&t0) != 1 { ferot 0; }
+  jodi nijlekha_bait_e(&t0, 0) != 35 { ferot 0; }
+  dhoro bodlano j: songkhya = i + 1;
+  dhoro bodlano inner: songkhya = 0;
+  jodi j < ts.len() {
+    jodi ts.token_kind(j) == SYN_TOK_PUNCT {
+      dhoro bodlano t1: nijlekha = notun();
+      dhoro ok1: bul = ts.token_text(j, &bodlano t1);
+      jodi nijlekha_doirgho(&t1) == 1 {
+        jodi nijlekha_bait_e(&t1, 0) == 33 { inner = 1; j = j + 1; }
+      }
+    }
+  }
+  jodi j >= ts.len() { ferot 0; }
+  jodi ts.token_kind(j) != SYN_TOK_GROUP { ferot 0; }
+  jodi ts.token_extra(j) != SYN_DELIM_BRACKET { ferot 0; }
+  dhoro bodlano child: TokenStream = ts.group_stream(j);
+  jodi child.len() != 3 { ferot 0; }
+  dhoro bodlano name: nijlekha = notun();
+  dhoro okn: bul = child.token_text(0, &bodlano name);
+  jodi s14_text_eq_lekha(&name, "doc") == 0 { ferot 0; }
+  dhoro bodlano eq: nijlekha = notun();
+  dhoro oke: bul = child.token_text(1, &bodlano eq);
+  jodi nijlekha_doirgho(&eq) != 1 { ferot 0; }
+  jodi nijlekha_bait_e(&eq, 0) != 61 { ferot 0; }
+  dhoro bodlano lit_text: nijlekha = notun();
+  dhoro okl: bul = child.token_text(2, &bodlano lit_text);
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro view: &lekha = nijlekha_lekha(&lit_text);
+  dhoro bodlano lit: SynLit = syn_parse_lit(view, &bodlano err);
+  jodi err.is_ok() == mittha { ferot 0; }
+  dhoro bodlano value: nijlekha = notun();
+  dhoro okv: bul = lit.value_string(&bodlano value, &bodlano err);
+  jodi okv == mittha { ferot 0; }
+  dhoro bodlano doc: nijlekha = notun();
+  dhoro a: songkhya = add(&bodlano doc, "DOC");
+  dhoro n: songkhya = addnum(&bodlano doc, inner);
+  dhoro co: songkhya = add(&bodlano doc, ":");
+  dhoro bodlano lo: songkhya = 0;
+  jodi nijlekha_doirgho(&value) > 0 {
+    jodi nijlekha_bait_e(&value, 0) == 32 { lo = 1; }
+  }
+  dhoro sl: songkhya = addslice(&bodlano doc, &value, lo, nijlekha_doirgho(&value));
+  dhoro lf: songkhya = s14_leaf(leaves, &doc);
+  ferot j + 1;
+}
+kaj s14_text_eq_lekha(a: &nijlekha, b: &lekha) -> songkhya {
+  dhoro bodlano tmp: nijlekha = notun();
+  dhoro x: songkhya = add(&bodlano tmp, b);
+  ferot s14_text_eq(a, &tmp);
 }
 kaj s14_print_case(out: &bodlano nijlekha, name: &lekha, src: &lekha) -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();

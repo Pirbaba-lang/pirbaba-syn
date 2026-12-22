@@ -3354,7 +3354,7 @@ fn s14_normalize(ts: &TokenStream) -> String {
     for (i, leaf) in leaves.iter().enumerate() {
         if leaf == "," {
             if let Some(next) = leaves.get(i + 1) {
-                if next == ")" || next == "]" || next == "}" {
+                if next == ")" || next == "]" || next == "}" || next == ">" {
                     continue;
                 }
             }

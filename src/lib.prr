@@ -2035,11 +2035,41 @@ kaj sy_node_span(n: songkhya, rec: songkhya) -> songkhya {
 // ---- Step 14: node attr printing ----
 // One attr record, inner form honoured (file/block inner
 // attrs print #![...] / //!; outer delegate to Step 6).
+// doc body with a newline (block doc comment) cannot
+// print as /// or //! (rest would be code): print the
+// #[doc = "..."] form with the body escaped.
+kaj sy14_doc_multiline(rec: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_w(rec, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(rec, 4) {
+    jodi sy_b(p, i) == 10 { ferot 1; }
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj sy14_print_doc_attr_form(rec: songkhya, inner: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi inner == 1 { dhoro o: songkhya = sy_jog(out, "#![doc = \""); }
+  nahole { dhoro o2: songkhya = sy_jog(out, "#[doc = \""); }
+  dhoro p: songkhya = sy_w(rec, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(rec, 4) {
+    dhoro c: songkhya = sy_b(p, i);
+    jodi c == 34 { dhoro e1: songkhya = sy_jog(out, "\\\""); }
+    nahole jodi c == 92 { dhoro e2: songkhya = sy_jog(out, "\\\\"); }
+    nahole jodi c == 10 { dhoro e3: songkhya = sy_jog(out, "\\n"); }
+    nahole jodi c == 13 { dhoro e4: songkhya = sy_jog(out, "\\r"); }
+    nahole jodi c == 9 { dhoro e5: songkhya = sy_jog(out, "\\t"); }
+    nahole { dhoro ok: bul = bait_jog(out, c); }
+    i = i + 1;
+  }
+  ferot sy_jog(out, "\"]");
+}
 kaj sy14_print_attr_rec(rec: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi sy_w(rec, 0) == 1 {
     jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "doc") {
       jodi sy_w(rec, 5) == SYN_META_NAME_VALUE {
         jodi sy6_is_doc_attr_form(rec) == 0 {
+          jodi sy14_doc_multiline(rec) == 1 { ferot sy14_print_doc_attr_form(rec, 1, out); }
           dhoro a: songkhya = sy_jog(out, "//!");
           jodi sy_w(rec, 4) > 0 {
             dhoro sp: songkhya = sy_jog(out, " ");
@@ -2083,7 +2113,27 @@ kaj sy14_print_node_attrs(n: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi kind == 310 { ferot 0; }
   jodi sy_w(n, 22) == 0 { ferot 0; }
   jodi sy_w(n, 23) == 0 { ferot 0; }
-  ferot sy14_print_attrs(sy_w(n, 23), 6, out);
+  ferot sy14_print_node_attrs_filtered(n, 0, out);
+}
+kaj sy14_print_node_attrs_filtered(n: songkhya, want_inner: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi n == 0 { ferot 0; }
+  jodi sy_w(n, 22) == 0 { ferot 0; }
+  jodi sy_w(n, 23) == 0 { ferot 0; }
+  dhoro holder: songkhya = sy_w(n, 23);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano wrote: songkhya = 0;
+  jotokkhon i < sy_w(holder, 7) {
+    dhoro rec: songkhya = sy_attr_rec(holder, 6, i);
+    jodi rec != 0 {
+      jodi sy_w(rec, 0) == want_inner {
+        dhoro a: songkhya = sy14_print_attr_rec(rec, out);
+        dhoro sp: songkhya = sy_jog(out, " ");
+        wrote = wrote + 1;
+      }
+    }
+    i = i + 1;
+  }
+  ferot wrote;
 }
 kaj sy_node_print_join(n: songkhya, a: songkhya, b: songkhya, sep: &lekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano i: songkhya = a;
@@ -2096,6 +2146,28 @@ kaj sy_node_print_join(n: songkhya, a: songkhya, b: songkhya, sep: &lekha, out: 
     jodi b > a { dhoro tp: songkhya = sy_jog(out, " +"); }
   }
   ferot b - a;
+}
+// generics params: upstream ToTokens prints lifetimes
+// first, then type/const params (source order within)
+kaj sy14_print_params(gen: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano wrote: songkhya = 0;
+  dhoro bodlano pass: songkhya = 0;
+  jotokkhon pass < 2 {
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < sy_w(gen, 9) {
+      dhoro child: songkhya = sy_node_at(gen, i);
+      dhoro is_lt: songkhya = 0;
+      jodi child != 0 { jodi sy_w(child, 0) == 41 { is_lt = 1; } }
+      jodi is_lt == 1 - pass {
+        jodi wrote == 1 { dhoro sp: songkhya = sy_jog(out, ", "); }
+        dhoro pr: songkhya = sy_node_print(child, out);
+        wrote = 1;
+      }
+      i = i + 1;
+    }
+    pass = pass + 1;
+  }
+  ferot wrote;
 }
 kaj sy_node_print_join2(n: songkhya, sep: &lekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano i: songkhya = 0;
@@ -2367,7 +2439,7 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
     // generics: <params> [where ...]
     jodi (flags & SYN_NFLAG_HAS_LT) != 0 {
       dhoro a: songkhya = sy_jog(out, "<");
-      dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+      dhoro j: songkhya = sy14_print_params(n, out);
       dhoro g: songkhya = sy_jog(out, ">");
     }
     jodi sy_w(n, 6) != 0 {
@@ -8503,6 +8575,7 @@ kaj sy_node_print3(n: songkhya, out: &bodlano nijlekha) -> songkhya {
       ferot 1;
     }
     dhoro c41: songkhya = sy_jog(out, " { ");
+    dhoro ia41: songkhya = sy14_print_node_attrs_filtered(n, 1, out);
     dhoro j41: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), " ", out);
     dhoro f41: songkhya = sy_jog(out, " }");
     ferot 1;
@@ -10548,6 +10621,7 @@ kaj sy6_print_attr_rec(rec: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "doc") {
     jodi sy_w(rec, 5) == SYN_META_NAME_VALUE {
       jodi sy6_is_doc_attr_form(rec) == 0 {
+        jodi sy14_doc_multiline(rec) == 1 { ferot sy14_print_doc_attr_form(rec, 0, out); }
         dhoro a: songkhya = sy_jog(out, "///");
         jodi sy_w(rec, 4) > 0 {
           dhoro sp: songkhya = sy_jog(out, " ");
@@ -10723,7 +10797,7 @@ kaj sy6_print_generics_params(gen: songkhya, out: &bodlano nijlekha) -> songkhya
   }
   jodi sy_w(gen, 9) == 0 { ferot 0; }
   dhoro o: songkhya = sy_jog(out, "<");
-  dhoro j: songkhya = sy_node_print_join(gen, 0, sy_w(gen, 9), ", ", out);
+  dhoro j: songkhya = sy14_print_params(gen, out);
   dhoro g: songkhya = sy_jog(out, ">");
   ferot 1;
 }
@@ -18504,6 +18578,7 @@ kaj sy14_print_item_extern_crate(item: songkhya, out: &bodlano nijlekha) -> song
 kaj sy14_print_item_foreign(item: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro at: songkhya = sy14_print_attrs_filtered(item, 0, out);
   dhoro v: songkhya = sy6_print_vis(sy_w(item, 3), sy_w(item, 4), sy_w(item, 5), out);
+  jodi (sy_w(item, 19) & SYN_FLAG_UNSAFE) != 0 { dhoro u: songkhya = sy_jog(out, "unsafe "); }
   dhoro k: songkhya = sy_jog(out, "extern");
   jodi sy_w(item, 10) > 0 {
     dhoro sp: songkhya = sy_jog(out, " ");
