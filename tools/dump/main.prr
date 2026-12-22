@@ -460,7 +460,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath) -> songkh
           dhoro bodlano atext2: nijlekha = notun();
           dhoro atok2: bul = path.arg_text(i, j2, &bodlano atext2);
           dhoro lt: songkhya = find_byte(&atext2, 0, nijlekha_doirgho(&atext2), 60);
-          dhoro eq: songkhya = find_byte(&atext2, 0, nijlekha_doirgho(&atext2), 61);
+          dhoro bodlano eq: songkhya = find_byte(&atext2, 0, nijlekha_doirgho(&atext2), 61);
           jodi lt >= 0 {
             jodi eq < 0 { eq = nijlekha_doirgho(&atext2); }
             jodi lt < eq {
@@ -478,7 +478,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath) -> songkh
           dhoro bodlano atext3: nijlekha = notun();
           dhoro atok3: bul = path.arg_text(i, j2, &bodlano atext3);
           dhoro lt2: songkhya = find_byte(&atext3, 0, nijlekha_doirgho(&atext3), 60);
-          dhoro eq2: songkhya = find_byte(&atext3, 0, nijlekha_doirgho(&atext3), 61);
+          dhoro bodlano eq2: songkhya = find_byte(&atext3, 0, nijlekha_doirgho(&atext3), 61);
           jodi lt2 >= 0 {
             jodi eq2 < 0 { eq2 = nijlekha_doirgho(&atext3); }
             jodi lt2 < eq2 {
@@ -500,7 +500,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath) -> songkh
           dhoro bodlano atext4: nijlekha = notun();
           dhoro atok4: bul = path.arg_text(i, j2, &bodlano atext4);
           dhoro lt3: songkhya = find_byte(&atext4, 0, nijlekha_doirgho(&atext4), 60);
-          dhoro colon: songkhya = find_byte(&atext4, 0, nijlekha_doirgho(&atext4), 58);
+          dhoro bodlano colon: songkhya = find_byte(&atext4, 0, nijlekha_doirgho(&atext4), 58);
           jodi lt3 >= 0 {
             jodi colon < 0 { colon = nijlekha_doirgho(&atext4); }
             jodi lt3 < colon {
@@ -836,7 +836,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
         dhoro r3: songkhya = line1(out, depth + 3, "PREDTEXT");
         dhoro r4: songkhya = dump_tokens_text(out, depth + 4, &ptext, 0, nijlekha_doirgho(&ptext));
       } nahole jodi predk == SYN_PRED_LIFETIME {
-        dhoro colon: songkhya = find_byte(&ptext, 0, nijlekha_doirgho(&ptext), 58);
+        dhoro bodlano colon: songkhya = find_byte(&ptext, 0, nijlekha_doirgho(&ptext), 58);
         jodi colon < 0 { colon = nijlekha_doirgho(&ptext); }
         dhoro lo: songkhya = trim_lo(&ptext, 0, colon);
         dhoro hi: songkhya = trim_hi(&ptext, lo, colon);
