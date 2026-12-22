@@ -17431,14 +17431,19 @@ kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songk
       }
       jodi closed == 0 { ferot 0 - 1; }
       done_n = done_n + 1;
-      // skip spaces to the next attribute bracket
-      jotokkhon m < src_l {
-        jodi sy_b(src_p, m) == 32 { m = m + 1; }
-        nahole jodi sy_b(src_p, m) == 9 { m = m + 1; }
-        nahole jodi sy_b(src_p, m) == 10 { m = m + 1; }
-        nahole { m = src_l + 1; }
+      // skip spaces to the next attribute bracket (only
+      // when another attribute follows; the range ends at
+      // the last closing bracket)
+      jodi done_n < list_n {
+        dhoro bodlano skipping: songkhya = 1;
+        jotokkhon skipping == 1 {
+          jodi m >= src_l { skipping = 0; }
+          nahole jodi sy_b(src_p, m) == 32 { m = m + 1; }
+          nahole jodi sy_b(src_p, m) == 9 { m = m + 1; }
+          nahole jodi sy_b(src_p, m) == 10 { m = m + 1; }
+          nahole { skipping = 0; }
+        }
       }
-      jodi m > src_l { m = src_l; }
       jodi done_n < list_n {
         jodi m + 1 < src_l {
           jodi sy_b(src_p, m) == 35 {
