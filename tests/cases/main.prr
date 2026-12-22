@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-6. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-7. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -509,6 +509,204 @@ kaj fix_batch2_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya
   dhoro bodlano te2: SynExpr = te1.child1();
   pass = pass + eq_num("tt eq scrutinee tuple", te2.kind(), SYN_EXPR_TUPLE);
   pass = pass + eq_num("expr arm block slice pat", expr_print("match x { _ => { y(); } [a] => z }", err, out), SYN_EXPR_MATCH);
+  ferot pass;
+}
+// Step 7 visit/fold helpers. Visit events are upstream
+// pre-order: wrapper event, variant event, then children
+// (Expr, ExprBinary, left..., BinOp, right...).
+kaj gt_num(a: songkhya, b: songkhya) -> songkhya {
+  jodi a > b { ferot 1; }
+  ferot 0;
+}
+kaj vfind(v: &SynVisit, kind: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < v.count() {
+    jodi v.kind(i) == kind { ferot i; }
+    i = i + 1;
+  }
+  ferot 0 - 1;
+}
+// Step 7 visit cases 1: expr order/depth/name/span (18)
+kaj visit_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano e: SynExpr = syn_parse_expr("a", err);
+  dhoro bodlano v: SynVisit = syn_visit_expr(&e);
+  // Expr, ExprPath, Path, PathSegment, Ident, PathArguments
+  // (upstream visit_path_segment always visits arguments).
+  pass = pass + eq_num("visit path expr count", v.count(), 6);
+  pass = pass + eq_num("visit seq 0 expr", v.kind(0), SYN_VISIT_EXPR);
+  pass = pass + eq_num("visit seq 1 expr path", v.kind(1), SYN_VISIT_EXPR_PATH);
+  pass = pass + eq_num("visit seq 2 path", v.kind(2), SYN_VISIT_PATH);
+  pass = pass + eq_num("visit seq 3 segment", v.kind(3), SYN_VISIT_PATH_SEGMENT);
+  pass = pass + eq_num("visit seq 4 ident", v.kind(4), SYN_VISIT_IDENT);
+  pass = pass + eq_num("visit root depth", v.depth(0), 0);
+  pass = pass + eq_num("visit ident depth", v.depth(4), 4);
+  z = nijlekha_khali(out); ok = v.name(4, out);
+  pass = pass + eq_text("visit ident name", out, "a");
+  dhoro bodlano e2: SynExpr = syn_parse_expr("a + 1", err);
+  dhoro bodlano v2: SynVisit = syn_visit_expr(&e2);
+  pass = pass + eq_num("visit binary exprs", v2.count_kind(SYN_VISIT_EXPR), 3);
+  pass = pass + eq_num("visit binary count", v2.count_kind(SYN_VISIT_EXPR_BINARY), 1);
+  pass = pass + eq_num("visit binary idents", v2.count_kind(SYN_VISIT_IDENT), 1);
+  pass = pass + eq_num("visit binary lits", v2.count_kind(SYN_VISIT_LIT), 1);
+  pass = pass + eq_num("visit binary second", v2.kind(1), SYN_VISIT_EXPR_BINARY);
+  pass = pass + eq_num("visit ident deeper", gt_num(v2.depth(vfind(&v2, SYN_VISIT_IDENT)), v2.depth(1)), 1);
+  z = nijlekha_khali(out); ok = syn_visit_kind_name(SYN_VISIT_EXPR_BINARY, out);
+  pass = pass + eq_text("visit kind name", out, "ExprBinary");
+  dhoro bodlano e3: SynExpr = syn_parse_expr("\n  abc", err);
+  dhoro bodlano v3: SynVisit = syn_visit_expr(&e3);
+  dhoro bodlano ii: songkhya = vfind(&v3, SYN_VISIT_IDENT);
+  pass = pass + eq_num("visit ident line", v3.line(ii), 2);
+  pass = pass + eq_num("visit ident col", v3.col(ii), 3);
+  ferot pass;
+}
+// Step 7 visit cases 2: file/item/derive/use-tree (20)
+kaj visit_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano file: SynFile = syn_parse_file("struct S; fn f() { a + b; c(); }", err);
+  dhoro bodlano v: SynVisit = syn_visit_file(&file);
+  pass = pass + eq_num("visit file root", v.kind(0), SYN_VISIT_FILE);
+  pass = pass + eq_num("visit file items", v.count_kind(SYN_VISIT_ITEM), 2);
+  pass = pass + eq_num("visit file exprs", v.count_kind(SYN_VISIT_EXPR), 5);
+  pass = pass + eq_num("visit file idents", v.count_kind(SYN_VISIT_IDENT), 5);
+  dhoro bodlano file2: SynFile = syn_parse_file("#[derive(Debug)] struct S<'a> { x: &'a i32 }", err);
+  dhoro bodlano v2: SynVisit = syn_visit_file(&file2);
+  pass = pass + eq_num("visit file attrs", v2.count_kind(SYN_VISIT_ATTRIBUTE), 1);
+  pass = pass + eq_num("visit file lifetimes", v2.count_kind(SYN_VISIT_LIFETIME), 2);
+  pass = pass + eq_num("visit file fields", v2.count_kind(SYN_VISIT_FIELD), 1);
+  dhoro bodlano file3: SynFile = syn_parse_file("fn f() { a; }", err);
+  dhoro bodlano it: SynItem = file3.item(0);
+  dhoro bodlano v3: SynVisit = syn_visit_item(&it);
+  pass = pass + eq_num("visit item fn", v3.count_kind(SYN_VISIT_ITEM_FN), 1);
+  pass = pass + eq_num("visit item exprs", v3.count_kind(SYN_VISIT_EXPR), 1);
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input("#[derive(Debug)] struct S { x: i32 }", err);
+  dhoro bodlano v4: SynVisit = syn_visit_derive_input(&d);
+  pass = pass + eq_num("visit derive root", v4.count_kind(SYN_VISIT_DERIVE_INPUT), 1);
+  pass = pass + eq_num("visit derive data", v4.count_kind(SYN_VISIT_DATA_STRUCT), 1);
+  pass = pass + eq_num("visit derive fields", v4.count_kind(SYN_VISIT_FIELD), 1);
+  pass = pass + eq_num("visit derive attrs", v4.count_kind(SYN_VISIT_ATTRIBUTE), 1);
+  z = nijlekha_khali(out); ok = v4.name(vfind(&v4, SYN_VISIT_DERIVE_INPUT), out);
+  pass = pass + eq_text("visit derive name", out, "S");
+  dhoro bodlano tree: SynUseTree = syn_parse_use_tree("std::collections::{HashMap, BTreeMap as Map}", err);
+  dhoro bodlano v5: SynVisit = syn_visit_use_tree(&tree);
+  pass = pass + eq_num("visit use trees", v5.count_kind(SYN_VISIT_USE_TREE), 5);
+  pass = pass + eq_num("visit use paths", v5.count_kind(SYN_VISIT_USE_PATH), 2);
+  pass = pass + eq_num("visit use renames", v5.count_kind(SYN_VISIT_USE_RENAME), 1);
+  pass = pass + eq_num("visit use idents", v5.count_kind(SYN_VISIT_IDENT), 5);
+  dhoro bodlano empty_d: SynDeriveInput = it.derive_input();
+  dhoro bodlano v6: SynVisit = syn_visit_derive_input(&empty_d);
+  pass = pass + eq_num("visit empty is_empty", bul_num(v6.is_empty()), 1);
+  pass = pass + eq_num("visit empty count", v6.count(), 0);
+  ferot pass;
+}
+// Step 7 visit cases 3: type/path/generics/pat/stmt (26)
+kaj visit_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano ty: SynType = syn_parse_type("Vec<&'a mut [u8; 4]>", err);
+  dhoro bodlano v: SynVisit = syn_visit_type(&ty);
+  pass = pass + eq_num("visit type count", v.count_kind(SYN_VISIT_TYPE), 4);
+  pass = pass + eq_num("visit type reference", v.count_kind(SYN_VISIT_TYPE_REFERENCE), 1);
+  pass = pass + eq_num("visit type lifetime", v.count_kind(SYN_VISIT_LIFETIME), 1);
+  pass = pass + eq_num("visit type array len expr", v.count_kind(SYN_VISIT_EXPR), 1);
+  dhoro bodlano pth: SynPath = syn_parse_path("std::collections::HashMap<String, i32>", err);
+  dhoro bodlano v2: SynVisit = syn_visit_path(&pth);
+  pass = pass + eq_num("visit path segments", v2.count_kind(SYN_VISIT_PATH_SEGMENT), 5);
+  pass = pass + eq_num("visit path idents", v2.count_kind(SYN_VISIT_IDENT), 5);
+  pass = pass + eq_num("visit path generic args", v2.count_kind(SYN_VISIT_GENERIC_ARGUMENT), 2);
+  dhoro bodlano gen: SynGenerics = syn_parse_generics("<'a, T: Clone, const N: usize>", err);
+  dhoro bodlano v3: SynVisit = syn_visit_generics(&gen);
+  pass = pass + eq_num("visit generic params", v3.count_kind(SYN_VISIT_GENERIC_PARAM), 3);
+  pass = pass + eq_num("visit lifetime param", v3.count_kind(SYN_VISIT_LIFETIME_PARAM), 1);
+  pass = pass + eq_num("visit const param", v3.count_kind(SYN_VISIT_CONST_PARAM), 1);
+  dhoro bodlano bnd: SynBound = syn_parse_bound("Clone", err);
+  dhoro bodlano v4: SynVisit = syn_visit_bound(&bnd);
+  pass = pass + eq_num("visit bound wrapper", v4.count_kind(SYN_VISIT_TYPE_PARAM_BOUND), 1);
+  pass = pass + eq_num("visit trait bound", v4.count_kind(SYN_VISIT_TRAIT_BOUND), 1);
+  dhoro bodlano pat: SynPat = syn_parse_pat("Some(x) | None", err);
+  dhoro bodlano v5: SynVisit = syn_visit_pat(&pat);
+  pass = pass + eq_num("visit pat count", v5.count_kind(SYN_VISIT_PAT), 4);
+  pass = pass + eq_num("visit pat or", v5.count_kind(SYN_VISIT_PAT_OR), 1);
+  pass = pass + eq_num("visit pat idents", v5.count_kind(SYN_VISIT_IDENT), 3);
+  dhoro bodlano stmt: SynStmt = syn_parse_stmt("let x = a + 1;", err);
+  dhoro bodlano v6: SynVisit = syn_visit_stmt(&stmt);
+  pass = pass + eq_num("visit stmt local", v6.count_kind(SYN_VISIT_LOCAL), 1);
+  pass = pass + eq_num("visit stmt exprs", v6.count_kind(SYN_VISIT_EXPR), 3);
+  dhoro bodlano blk: SynBlock = syn_parse_block("{ let x = 1; x + 1 }", err);
+  dhoro bodlano v7: SynVisit = syn_visit_block(&blk);
+  pass = pass + eq_num("visit block root", v7.count_kind(SYN_VISIT_BLOCK), 1);
+  pass = pass + eq_num("visit block stmts", v7.count_kind(SYN_VISIT_STMT), 2);
+  pass = pass + eq_num("visit block exprs", v7.count_kind(SYN_VISIT_EXPR), 4);
+  dhoro bodlano lit: SynLit = syn_parse_lit("42u8", err);
+  dhoro bodlano v8: SynVisit = syn_visit_lit(&lit);
+  pass = pass + eq_num("visit lit wrapper", v8.count_kind(SYN_VISIT_LIT), 1);
+  pass = pass + eq_num("visit lit int", v8.count_kind(SYN_VISIT_LIT_INT), 1);
+  dhoro bodlano deep: SynExpr = syn_parse_expr("((((a))))", err);
+  dhoro bodlano v9: SynVisit = syn_visit_expr(&deep);
+  pass = pass + eq_num("visit deep parens", v9.count_kind(SYN_VISIT_EXPR_PAREN), 4);
+  dhoro bodlano mac: SynExpr = syn_parse_expr("foo!(a + b)", err);
+  dhoro bodlano v10: SynVisit = syn_visit_expr(&mac);
+  pass = pass + eq_num("visit macro expr only", v10.count_kind(SYN_VISIT_EXPR), 1);
+  dhoro bodlano mfile: SynFile = syn_parse_file("macro_rules! m { () => { a + b } } fn f() { foo!(x + y); }", err);
+  dhoro bodlano v11: SynVisit = syn_visit_file(&mfile);
+  pass = pass + eq_num("visit macro tokens unparsed", v11.count_kind(SYN_VISIT_EXPR), 0);
+  pass = pass + eq_num("visit macro nodes", v11.count_kind(SYN_VISIT_MACRO), 2);
+  ferot pass;
+}
+// Step 7 fold cases 1: rename ident expr/file/type/path (12)
+kaj fold_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano e: SynExpr = syn_parse_expr("x + x * y", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold expr count", syn_fold_rename_ident_expr(&e, "x", "total", out, err), 2);
+  pass = pass + eq_text("fold expr text", out, "total + total * y");
+  pass = pass + eq_num("fold expr reparse kind", expr_print("total + total * y", err, out), SYN_EXPR_BINARY);
+  pass = pass + eq_text("fold expr reparse text", out, "total + total * y");
+  dhoro bodlano e2: SynExpr = syn_parse_expr("xy + x", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold substring count", syn_fold_rename_ident_expr(&e2, "x", "z", out, err), 1);
+  pass = pass + eq_text("fold substring text", out, "xy + z");
+  dhoro bodlano file: SynFile = syn_parse_file("struct Point { x: i32 } fn f(p: Point) -> Point { p }", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold file count", syn_fold_rename_ident_file(&file, "Point", "Vec2", out, err), 3);
+  pass = pass + has_text("fold file text", out, "Vec2");
+  dhoro bodlano ty: SynType = syn_parse_type("Vec<Point>", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold type count", syn_fold_rename_ident_type(&ty, "Point", "Node", out, err), 1);
+  pass = pass + eq_text("fold type text", out, "Vec<Node>");
+  dhoro bodlano pth: SynPath = syn_parse_path("std::Point::new", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold path count", syn_fold_rename_ident_path(&pth, "Point", "Node", out, err), 1);
+  pass = pass + eq_text("fold path text", out, "std::Node::new");
+  ferot pass;
+}
+// Step 7 fold cases 2: pat/derive/lit/no-match/error (10)
+kaj fold_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano pat: SynPat = syn_parse_pat("Some(x)", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold pat count", syn_fold_rename_ident_pat(&pat, "x", "value", out, err), 1);
+  pass = pass + eq_text("fold pat text", out, "Some(value)");
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input("struct Point { x: Point }", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold derive count", syn_fold_rename_ident_derive_input(&d, "Point", "Node", out, err), 2);
+  pass = pass + eq_text("fold derive text", out, "struct Node { x: Node }");
+  dhoro bodlano e: SynExpr = syn_parse_expr("x + 1 + 1", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold lit count", syn_fold_replace_lit_expr(&e, "1", "42", out, err), 2);
+  pass = pass + eq_text("fold lit text", out, "x + 42 + 42");
+  dhoro bodlano e2: SynExpr = syn_parse_expr("x + y", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold no match count", syn_fold_rename_ident_expr(&e2, "missing", "found", out, err), 0);
+  pass = pass + eq_text("fold no match text", out, "x + y");
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold invalid name count", syn_fold_rename_ident_expr(&e2, "x", "not a name", out, err), 0 - 1);
+  pass = pass + eq_num("fold invalid name err", gt_num(err.kind(), 0), 1);
   ferot pass;
 }
 kaj mul() -> songkhya {
@@ -1731,6 +1929,11 @@ kaj mul() -> songkhya {
   total = total + 35; pass = pass + derive_cases1(&bodlano err, &bodlano out);
   total = total + 20; pass = pass + derive_cases2(&bodlano err, &bodlano out);
   total = total + 34; pass = pass + derive_cases3(&bodlano err, &bodlano out);
+  total = total + 18; pass = pass + visit_cases1(&bodlano err, &bodlano out);
+  total = total + 20; pass = pass + visit_cases2(&bodlano err, &bodlano out);
+  total = total + 26; pass = pass + visit_cases3(&bodlano err, &bodlano out);
+  total = total + 12; pass = pass + fold_cases1(&bodlano err, &bodlano out);
+  total = total + 10; pass = pass + fold_cases2(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

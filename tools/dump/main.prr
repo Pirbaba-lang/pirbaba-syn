@@ -16,7 +16,9 @@ byabohar dump_expr;
 // Format: indent = 2 spaces per depth. Top level:
 //   DUMP1 / TOKENS / token lines (depth 1) /
 //   FILE shebang=<hex|-> attrs=<n> / attr lines (depth 1) /
-//   ITEMS <n> / item trees (depth 1)
+//   ITEMS <n> / item trees (depth 1) /
+//   VISIT total=<n> / VISITCOUNT lines / VISITHASH <n>
+//   (Step 7, parsed files only)
 // Tokenize error: "DUMP1\nTOKEN_ERROR\n" only. File parse
 // error: TOKENS section, then FILE_ERROR.
 // Every node/wrapper line's children sit one depth deeper.
@@ -796,6 +798,45 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
   ferot 0;
 }
 
+// ---------- visit (Step 7) ----------
+// VISIT section after ITEMS, parsed files only: total,
+// per-kind counts in kind-id order (1..189, count > 0),
+// and the sequence hash h = (h*131 + kind*17 + depth)
+// mod 1000000007 over every event in order. The oracle
+// emits the identical lines from syn::visit::Visit.
+// Small shallow functions only (SY1).
+kaj dump_visit_count(out: &bodlano nijlekha, vis: &SynVisit, kind: songkhya) -> songkhya {
+  dhoro c: songkhya = vis.count_kind(kind);
+  jodi c == 0 { ferot 0; }
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = syn_visit_kind_name(kind, &bodlano name);
+  dhoro a: songkhya = begin1(out, 0, "VISITCOUNT ");
+  dhoro b: songkhya = addn(out, &name);
+  dhoro d: songkhya = add(out, " ");
+  dhoro e: songkhya = addnum(out, c);
+  ferot nl(out);
+}
+kaj dump_visit_hash(vis: &SynVisit) -> songkhya {
+  dhoro bodlano h: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < vis.count() {
+    h = (h * 131 + vis.kind(i) * 17 + vis.depth(i)) % 1000000007;
+    i = i + 1;
+  }
+  ferot h;
+}
+kaj dump_visit(out: &bodlano nijlekha, file: &SynFile) -> songkhya {
+  dhoro bodlano vis: SynVisit = syn_visit_file(file);
+  dhoro a: songkhya = emitn(out, 0, "VISIT total=", vis.count());
+  dhoro bodlano kind: songkhya = 1;
+  jotokkhon kind <= 189 {
+    dhoro b: songkhya = dump_visit_count(out, &vis, kind);
+    kind = kind + 1;
+  }
+  dhoro c: songkhya = emitn(out, 0, "VISITHASH ", dump_visit_hash(&vis));
+  ferot 0;
+}
+
 // ---------- main ----------
 kaj mul() -> songkhya {
   dhoro item_cb: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya = dump_item;
@@ -911,6 +952,7 @@ kaj mul() -> songkhya {
     dhoro o20: songkhya = dump_item(&bodlano out, 1, &item);
     ii = ii + 1;
   }
+  dhoro o22: songkhya = dump_visit(&bodlano out, &file);
   dhoro o21: songkhya = nijlekha_chhapao(&out);
   ferot 0;
 }

@@ -10,12 +10,13 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 6 done (package 0.6.0, requires Pirbaba >= 0.13) —
+**Status: Step 7 done (package 0.7.0, requires Pirbaba >= 0.13) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
 structured UseTree + differential harness vs real syn +
-DeriveInput / split_for_impl.**
+DeriveInput / split_for_impl + visit event stream +
+fold rename/replace subset.**
 This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
@@ -155,6 +156,34 @@ both layers' cores:
   allowlisted 0, divergent 0**. Regression:
   `run_tests.sh` 12/12, in-binary cases PASS 846/846
   (757 Step 5 regression + 89 new).
+
+- **Visit / fold (Step 7):** traversal over every parsed
+  handle. Upstream syn's `Visit` is a trait with 189
+  overridable methods; here `syn_visit_file` / `_item` /
+  `_expr` / `_pat` / `_type` / `_path` / `_generics` /
+  `_bound` / `_stmt` / `_block` / `_use_tree` /
+  `_derive_input` / `_lit` materialize the same
+  pre-order walk (wrapper event, variant event, then
+  children) as a flat `SynVisit` event stream:
+  `count()`, `kind(i)` / `depth(i)` / `line(i)` /
+  `col(i)`, `name(i, out)` / `text(i, out)`,
+  `count_kind(kind)`, `is_empty()`, `SYN_VISIT_*` kind
+  constants and `syn_visit_kind_name`. Macro bodies are
+  token streams, not parsed — no `Expr` events inside
+  them, like upstream. The fold subset is token-level
+  (documented deviation from upstream's node-rebuilding
+  `Fold` trait): `syn_fold_rename_ident_file/expr/pat/
+  type/path/derive_input` and
+  `syn_fold_replace_lit_expr` rewrite whole identifiers
+  / whole literal reprs in the canonical printed form
+  and return the replacement count (-1 + error on an
+  invalid new name). No visit-mut and no per-node fold
+  hooks. The differential harness gained a `VISIT`
+  section (per-kind counts + hash over the emitted kind
+  sequence) and corpus snippet 28; measured Step 7
+  numbers are recorded in
+  [CHANGELOG.md](CHANGELOG.md) after CI (TBD-CI at
+  writing).
 
 ## Quickstart (English)
 

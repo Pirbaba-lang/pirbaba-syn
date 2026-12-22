@@ -70,6 +70,36 @@ kaj derive_demo(err: &bodlano SynError) -> songkhya {
   dhoro q12: songkhya = chhapao_line("");
   ferot 0;
 }
+// Step 7: visit event stream + fold rename, two lines:
+// visit: events=<n> exprs=<n> idents=<n>
+// fold: total + total
+kaj visit_fold_demo(err: &bodlano SynError) -> songkhya {
+  dhoro bodlano file: SynFile = syn_parse_file("struct Point { x: i32 } fn len(p: Point) -> i32 { p.x + p.x }", err);
+  jodi err.is_ok() == mittha {
+    dhoro e1: songkhya = bhul_chhapao_line("visit parse error");
+    ferot 1;
+  }
+  dhoro bodlano v: SynVisit = syn_visit_file(&file);
+  dhoro q1: songkhya = chhapao("visit: events=");
+  dhoro q2: songkhya = print_num(v.count());
+  dhoro q3: songkhya = chhapao(" exprs=");
+  dhoro q4: songkhya = print_num(v.count_kind(SYN_VISIT_EXPR));
+  dhoro q5: songkhya = chhapao(" idents=");
+  dhoro q6: songkhya = print_num(v.count_kind(SYN_VISIT_IDENT));
+  dhoro q7: songkhya = chhapao_line("");
+  dhoro bodlano expr: SynExpr = syn_parse_expr("x + x", err);
+  dhoro bodlano folded: nijlekha = nijlekha_notun();
+  dhoro a1: songkhya = nijlekha_shuru(&bodlano folded);
+  dhoro n: songkhya = syn_fold_rename_ident_expr(&expr, "x", "total", &bodlano folded, err);
+  jodi n < 0 {
+    dhoro e2: songkhya = bhul_chhapao_line("fold error");
+    ferot 1;
+  }
+  dhoro q8: songkhya = chhapao("fold: ");
+  dhoro q9: songkhya = nijlekha_chhapao(&folded);
+  dhoro q10: songkhya = chhapao_line("");
+  ferot 0;
+}
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
@@ -152,5 +182,7 @@ kaj mul() -> songkhya {
   dhoro l5: songkhya = chhapao_line("");
   dhoro dd: songkhya = derive_demo(&bodlano err);
   jodi dd != 0 { ferot dd; }
+  dhoro vf: songkhya = visit_fold_demo(&bodlano err);
+  jodi vf != 0 { ferot vf; }
   ferot 0;
 }

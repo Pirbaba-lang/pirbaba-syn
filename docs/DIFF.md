@@ -67,6 +67,21 @@ ITEMS <n>
   `syn::DeriveInput` from the item; the Pirbaba side uses
   `SynItem::derive_input()` and re-tokenizes the canonical
   split text.
+- VISIT section (Step 7), after the item trees: the
+  visit event stream of the whole file, summarized as
+  `VISIT` + one `VISITCOUNT <KindName> <n>` line per
+  kind with a nonzero count (kind-name order) +
+  `VISITHASH <hash>` over the emitted kind sequence in
+  pre-order. Counts and hash are over the kinds each
+  side emits: the oracle walks real syn's `Visit` trait
+  (all 189 node kinds), the Pirbaba side walks the
+  `SynVisit` event stream (`syn_visit_file`). The
+  section therefore pins traversal order and node
+  multiplicity, not node payloads (already pinned by
+  the tree sections above); a kind one side emits and
+  the other does not is a divergence like any other,
+  reconciled in wording by the coordinator after the
+  first Step 7 CI run (TBD-CI).
 
 ## Normalizations (deliberate, both sides)
 
@@ -164,12 +179,23 @@ compared exactly.
 19. **Parenthesized path-argument input names are omitted**
     (`INPUT` + type tree). Reason: no name accessor there.
     Fn-pointer input names *are* dumped (`INPUT <name|->`).
+20. **VISIT compares kind counts + a kind-sequence hash,
+    not full event payloads.** Reason: event name/text/
+    span payloads duplicate what the tree sections
+    already pin; counts + hash pin exactly what Step 7
+    adds — pre-order traversal shape and node
+    multiplicity over the emitted kinds. The oracle
+    counts all 189 upstream `Visit` kinds; any kind the
+    Pirbaba event stream does not emit (or emits extra)
+    shows up as a count/hash divergence, not a silent
+    normalization.
 
 ## Corpus
 
-- `tools/corpus/snippets/*.rs` — 27 hand-written files (24 at
+- `tools/corpus/snippets/*.rs` — 28 hand-written files (24 at
   Step 5 + 3 derive snippets at Step 6: structs/unions,
-  enums/variants, generics/split shapes), each valid
+  enums/variants, generics/split shapes + snippet 28 at
+  Step 7: visit/fold shapes), each valid
   Rust syntax, covering the constructs pirbaba-syn claims: all item
   kinds, generics/where/bounds (incl. GATs, precise capture,
   parenthesized and `?Sized` bounds), all type variants, expression
@@ -205,7 +231,8 @@ encoding (predicate text, GAT generics, expr/pat qself
 position, method turbofish arguments, member
 flags/attrs/inputs, macro `name() {}` form) are compared
 only in that encoded form, not proven equal in full;
-visit/fold, structured meta parsing and `LitStr::parse`
+visit/fold (Step 7 event-stream + fold subset since),
+structured meta parsing and `LitStr::parse`
 remain missing (see [PARITY.md](PARITY.md)).
 
 ## Measured results (Step 6 close, Pirbaba 0.12.0)
@@ -251,6 +278,16 @@ Pirbaba 0.13.0): `run_tests.sh` 12/12 (cases PASS
 `sy1-probe ok`; this is the shape class, not the exact
 original 279-line `dump_expr`, so it does not by itself
 prove SY1 fixed upstream).
+
+## Measured results (Step 7 close)
+
+TBD-CI: coordinator fills in the CI run id, corpus
+files/lines/bytes (expected 95 files: 28 snippets + 67
+real files), exact/allowlisted/divergent, and regression
+counts (`run_tests.sh` 14 checks, in-binary cases
+846 + 86 = 932) after the Step 7 CI run. Not invented
+here. The new `VISIT`/`VISITCOUNT`/`VISITHASH` section
+is part of every dump from this step on.
 
 ## How to run
 

@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.7.0 — Step 7 (2026-12-22)
+
+- Visit traversal (`SynVisit`, syn `src/visit.rs`):
+  `syn_visit_file/item/expr/pat/type/path/generics/bound/
+  stmt/block/use_tree/derive_input/lit` walk a parsed
+  handle and return the traversal as a flat event stream
+  in upstream pre-order (wrapper event, variant event,
+  then children in struct-field order: `Expr`,
+  `ExprBinary`, left subtree, `BinOp`, right subtree).
+  Deviation vs upstream: syn's `Visit` is a trait with
+  one overridable method per node type (189 in syn
+  3.0.10); Pirbaba has no trait-object callback shape
+  that fits this handle API, so the traversal is
+  materialized instead — `count()`, `kind(i)` /
+  `depth(i)` / `line(i)` / `col(i)`, `name(i, out)` /
+  `text(i, out)`, `count_kind(kind)`, `is_empty()`, with
+  `SYN_VISIT_<UPPER_SNAKE>` kind constants in upstream
+  alphabetical order and `syn_visit_kind_name(kind, out)`.
+  Macro token streams are not parsed, like upstream:
+  no `Expr` events inside a macro body. There is no
+  visit-mut; mutation is the fold subset below.
+- Fold subset (`src/fold.rs` shape, token-level
+  deviation): `syn_fold_rename_ident_file/expr/pat/type/
+  path/derive_input(handle, old, new, out, err)` and
+  `syn_fold_replace_lit_expr(expr, old_repr, new_repr,
+  out, err)` return the replacement count, or -1 with
+  `err` set (e.g. an invalid new identifier). Upstream
+  `Fold` rebuilds the tree node by node through
+  overridable methods; here the fold is a token-level
+  rewrite over the handle's canonical printed form,
+  re-printed to `out` — whole-identifier / whole-literal
+  matches only (no substring renames), no per-node
+  hooks, and no other fold entry points yet.
+- Differential harness: new `VISIT` / `VISITCOUNT` /
+  `VISITHASH` dump section comparing the visit event
+  stream (per-kind counts plus a hash over the emitted
+  kind sequence; see [docs/DIFF.md](docs/DIFF.md)) and
+  corpus snippet 28 (visit/fold shapes), corpus
+  94 -> 95 files. Measured: TBD-CI (coordinator fills
+  in corpus lines/bytes, exact/allowlisted/divergent
+  and the CI run id after the Step 7 run; not invented
+  here).
+- +86 in-binary cases (846 -> 932: visit expr
+  order/depth/span 18, file/item/derive/use-tree 20,
+  type/path/generics/bound/pat/stmt/block/lit/deep/
+  macro 26, fold rename 12, fold pat/derive/lit/
+  no-match/error 10; PASS TBD-CI) and two demo lines
+  (`visit: events=<n> exprs=<n> idents=<n>`,
+  `fold: total + total`), `run_tests.sh` 12 -> 14
+  checks (TBD-CI). Library TBD-CI lines.
+- SY1 update: fixed on pirbaba-lang main `24eac849`
+  (else-if chain depth: a snapshot varcount array
+  overwrote the assembler table pointer at depth 48);
+  released Pirbaba 0.13.0 still contains the bug, so
+  the <90-line / shallow else-if workaround stays in
+  shipped code until this repo re-pins to the fix
+  release. No registry publish/signing in this step.
+
 ## 0.6.0 — Step 6 (2026-12-22)
 
 - DeriveInput layer (`SynDeriveInput`, syn `src/derive.rs`

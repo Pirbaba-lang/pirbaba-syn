@@ -252,6 +252,16 @@ found by the harness (listed in `CHANGELOG.md` 0.5.0 and
   ideally Rust-like `kaj` semantics (Copy function
   pointers, `&kaj` accepted) so the raw code/env
   callback is unnecessary.
+- **Update (Step 7): SY1 fixed on pirbaba-lang main
+  `24eac849`.** Root cause was else-if chain depth: a
+  snapshot varcount array overwrote the assembler table
+  pointer at depth 48 (not function size as such — the
+  large `dump_expr` just had the deep chain). Released
+  Pirbaba 0.13.0 still contains the bug, so the
+  workaround (<90-line functions, shallow else-if
+  chains, split dumpers, raw code/env callback) stays
+  in shipped code until this repo re-pins to the fix
+  release; only then is dropping it on the table.
 
 ## Step 6
 
@@ -289,3 +299,17 @@ not claimed fixed upstream on this evidence alone; the
 <90-line workaround stays in shipped code regardless
 until the creator chat rules. No new problems on
 0.13.0. Inherited CL1/CL36/CL45 unchanged.
+
+## Step 7
+
+Visit event stream + fold subset. SY1 status changed
+upstream: fixed on pirbaba-lang main `24eac849`
+(else-if chain depth — snapshot varcount array
+overwrote the assembler table pointer at depth 48;
+see the SY1 update above). Released Pirbaba 0.13.0
+still has the bug, so Step 7 code keeps the workaround
+(small functions, shallow else-if) and this repo stays
+pinned to 0.13.0 until the fix release ships and a
+labelled re-pin slice moves the floor. No new
+compiler/stdlib problems logged by worker C this step;
+CI verdict TBD-CI.

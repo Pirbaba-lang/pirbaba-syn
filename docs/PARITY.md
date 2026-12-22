@@ -1,12 +1,13 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 6 is **lexer/TokenStream (the proc-macro2 layer syn
+Step 7 is **lexer/TokenStream (the proc-macro2 layer syn
 stands on) + AST item subset + structured Type / Path /
 Generics + structured Expr / Stmt / Pat + literal value
 layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
-see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl**.
-Package 0.6.0,
+see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl +
+visit event stream + fold rename/replace subset**.
+Package 0.7.0,
 requires Pirbaba >= 0.13 (Step 6 proven on pinned
 released Pirbaba 0.12.0 first; 0.13.0 was published
 mid-step and CI was then re-pinned to 0.13.0 in a
@@ -62,7 +63,7 @@ lines, oracle 2,047 lines of Rust).
 | Stmt/Block | `Stmt`, `Block`, `Local` | PARTIAL | All 4 `Stmt` variants (local with let-else + type ascription, item, expr with semi flag, macro: brace, or paren/bracket with semi) + `Block`; item statements print token-spaced text; inner block attrs counted, not kept |
 | DeriveInput | `DeriveInput`, `Data`, `Fields`, `Variant`, `split_for_impl` | PARTIAL | `syn_parse_derive_input` (struct/enum/union only, upstream data rules) + `SynItem::derive_input()`; data/fields kind, semi token, field/variant attrs/vis/types/defaults/discriminants, derive-path extraction, canonical print, split impl/ty/turbofish/where; attr records are path/tokens/meta, not structured `Meta`; see Step 6 deviations |
 | Punctuated | `Punctuated<T,P>` | PARTIAL | Indexed access over params/args/bounds/elems/predicates; no iterator protocol, trailing punct not exposed |
-| visit / visit-mut / fold | generated traversal traits | MISSING | — |
+| visit / visit-mut / fold | generated traversal traits (189 `visit_*` methods) | PARTIAL | Step 7: `syn_visit_*` entry points materialize the upstream pre-order walk as a flat `SynVisit` event stream (`count/kind/depth/name/text/line/col/count_kind/is_empty`, `SYN_VISIT_*` kinds, `syn_visit_kind_name`) instead of trait callbacks (deviation: no overridable per-node hooks, no early exit/pruning); macro tokens not parsed, like upstream. Fold subset only: token-level `syn_fold_rename_ident_*` (file/expr/pat/type/path/derive_input) + `syn_fold_replace_lit_expr` over the canonical printed form (deviation: upstream `Fold` rebuilds node by node and does not descend into macro tokens; whole-token matches only here). visit-mut MISSING; no other fold entry points |
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
 | parse_quote / custom_keyword / custom_punctuation | macros | MISSING | — |
 | meta structured parsing | `Meta` helpers, `parse_args` | MISSING | Raw attribute tokens only |
@@ -326,9 +327,27 @@ bound, unit struct).
   fields (Step 5 returned 0); member records grew to 24
   words to retain attrs/vis-text/defaults/fields-kind.
 
-## Step 7 candidates (user gate)
+## Step 7 visit / fold
 
-1. visit / visit-mut / fold traversal over the AST.
+`SynVisit` event stream + fold subset (see the visit row
+above and [API.md](API.md)). Deviations, deliberate:
+event stream instead of `Visit` trait callbacks (no
+overridable hooks, no pruning/early exit, whole walk
+materialized); token-level fold instead of node-rebuilding
+`Fold` (whole-identifier / whole-literal-repr matches in
+the canonical printed form, macro tokens follow the
+token rule); visit-mut and the rest of `Fold` MISSING.
+Differential coverage is the `VISIT` dump section
+(per-kind counts + kind-sequence hash, see
+[DIFF.md](DIFF.md)) plus corpus snippet 28; measured
+Step 7 numbers TBD-CI (coordinator fills in after the
+Step 7 CI run).
+
+## Step 8 candidates (user gate)
+
+1. ~~visit / fold traversal~~ done in Step 7 as the
+   event-stream + token-level fold subset above;
+   visit-mut / full `Fold` hooks remain open.
 2. Meta structured parsing (`Meta` helpers, `parse_args`,
    `LitStr::parse`).
 3. Corpus widening / differential fuzzing (more snippets,
@@ -337,4 +356,7 @@ bound, unit struct).
 4. ~~Pirbaba 0.13 re-pin~~ done as a labelled slice after
    the Step 6 close on 0.12.0 (floor now 0.13; run
    51041835777 green, exact 94/94, SY1 probe builds).
-5. Freeze at 0.6.0 / registry publish + signing.
+   Re-pin to the SY1 fix release when it ships (fix is
+   on pirbaba-lang main `24eac849`; released 0.13.0
+   still has the bug, workaround stays until then).
+5. Freeze at 0.7.0 / registry publish + signing.

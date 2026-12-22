@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 6 (0.6.0)
+# API — pirbaba-syn Step 7 (0.7.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -35,6 +35,10 @@ pattern).
 | `syn_use_kind_name(kind, out) -> bul` | — | — | `UseTree` variant name |
 | `syn_data_kind_name(kind, out) -> bul` | — | — | `Data` variant name |
 | `syn_fields_kind_name(kind, out) -> bul` | — | — | `Fields` variant name |
+| `syn_visit_file/item/expr/pat/type/path/generics/bound/stmt/block/use_tree/derive_input/lit(handle) -> SynVisit` | — | — | `visit::Visit` traversal (Step 7, event stream) |
+| `syn_visit_kind_name(kind, out) -> bul` | — | — | visit node name (`ExprBinary`, ...) |
+| `syn_fold_rename_ident_file/expr/pat/type/path/derive_input(handle, old, new, out, err) -> songkhya` | — | — | `fold::Fold` subset: rename ident (Step 7) |
+| `syn_fold_replace_lit_expr(expr, old_repr, new_repr, out, err) -> songkhya` | — | — | `fold::Fold` subset: replace literal repr (Step 7) |
 
 ## TokenStream
 
@@ -328,12 +332,77 @@ converts a parsed struct/enum/union item (same record).
   where-clause in syntactic position); re-parsing it
   yields the same structure
 
+## SynVisit + fold (Step 7)
+
+Upstream `syn::visit::Visit` is a trait: the caller
+overrides any of 189 `visit_*` methods and the generated
+walk calls them in pre-order (wrapper first, then the
+variant, then children in struct-field order — `Expr`,
+`ExprBinary`, left subtree, `BinOp`, right subtree).
+Pirbaba has no trait-object callback shape that fits
+this handle API, so the walk is materialized as a flat
+event stream instead (documented deviation; same order,
+same node set):
+
+- Entry points take a parsed handle by reference:
+  `syn_visit_file(&file)`, `syn_visit_item(&item)`,
+  `syn_visit_expr(&expr)`, `syn_visit_pat(&pat)`,
+  `syn_visit_type(&ty)`, `syn_visit_path(&path)`,
+  `syn_visit_generics(&generics)`,
+  `syn_visit_bound(&bound)`, `syn_visit_stmt(&stmt)`,
+  `syn_visit_block(&block)`,
+  `syn_visit_use_tree(&tree)`,
+  `syn_visit_derive_input(&derive)`,
+  `syn_visit_lit(&lit)` — each `-> SynVisit`. An empty
+  handle (e.g. `derive_input()` of a fn item) yields an
+  empty stream.
+- `count()` — number of events; `is_empty() -> bul`
+- `kind(i)` — `SYN_VISIT_<UPPER_SNAKE>` constant for the
+  upstream node type (`SYN_VISIT_EXPR_BINARY`,
+  `SYN_VISIT_IDENT`, `SYN_VISIT_ATTRIBUTE`, ...), ids in
+  upstream alphabetical order;
+  `syn_visit_kind_name(kind, out) -> bul` prints the
+  upstream name (`ExprBinary`)
+- `depth(i)` — nesting depth of the event (root = 0)
+- `name(i, out) -> bul` — the node's identifier where it
+  has one (ident, item/derive/field name, ...), empty
+  otherwise; `text(i, out) -> bul` — the node's text
+  (canonical printed form / literal repr / lifetime)
+- `line(i)` / `col(i)` — 1-based span start of the node
+- `count_kind(kind)` — events of one kind in the stream
+- Macro token streams are not parsed: a macro
+  invocation emits `Macro` (and its path) but no events
+  for the tokens inside, matching upstream. There is
+  no visit-mut; see fold for the mutation subset.
+
+Fold subset (upstream `syn::fold::Fold` rebuilds the
+tree through overridable per-node methods; here it is a
+token-level rewrite over the handle's canonical printed
+form — documented deviation, whole-token matches only):
+
+- `syn_fold_rename_ident_file(&file, old, new, out, err)`,
+  `..._expr`, `..._pat`, `..._type`, `..._path`,
+  `..._derive_input` — rename every whole identifier
+  `old` to `new`, append the rewritten canonical text
+  to `out` (clear it first when reusing), return the
+  replacement count. No match is count 0 with the
+  unchanged text, not an error. An invalid `new`
+  identifier returns -1 with `err` set.
+- `syn_fold_replace_lit_expr(&expr, old_repr, new_repr,
+  out, err)` — replace every literal whose repr equals
+  `old_repr` with `new_repr`; same count/error contract.
+- No other fold entry points and no per-node hooks yet;
+  renaming inside macro token streams follows the
+  token-level rule above, unlike upstream `Fold`, which
+  does not descend into macro tokens.
+
 ## Constants
 
 Token/literal/item/visibility/meta/member/error/flag,
 Step 2 type/args/generic-arg/param/bound/predicate/arg/node-
-flag, Step 3 expr/pat/stmt/binop/unop/eflag and Step 4
-use-tree and Step 6 data/fields constants
+flag, Step 3 expr/pat/stmt/binop/unop/eflag, Step 4
+use-tree, Step 6 data/fields and Step 7 `SYN_VISIT_*`
+visit-kind constants
 are `SYN_*` in English, with Banglish
 (`token_porichoy`, ...) and Bangla (`টোকেন_পরিচয়`, ...)
 aliases for the token kinds. Type names stay English —
