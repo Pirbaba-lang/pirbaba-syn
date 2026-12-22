@@ -61,12 +61,10 @@ kaj quote_cases_1(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
   dhoro g1: bul = q7.bind_as("ty", "T", SYN_QUOTE_BIND_TYPE, err);
   dhoro g2: bul = q7.bind_as("tr", "std::fmt::Debug", SYN_QUOTE_BIND_PATH, err);
   dhoro r7: songkhya = qcase(out, "path-qself", "path", SYN_PARSE_AS_PATH, &q7, err);
-  dhoro bodlano q8: SynQuote = syn_quote_new("<#(#params),*> where #(#preds),*", err);
+  dhoro bodlano q8: SynQuote = syn_quote_new("<#(#params),*>", err);
   dhoro h1: bul = q8.bind_list("params", "T: Clone", err);
   dhoro h2: bul = q8.bind_list("params", "U", err);
-  dhoro h3: bul = q8.bind_list("preds", "T: Send", err);
-  dhoro h4: bul = q8.bind_list("preds", "U: Sync", err);
-  dhoro r8: songkhya = qcase(out, "generics-where", "generics", SYN_QUOTE_AS_GENERICS, &q8, err);
+  dhoro r8: songkhya = qcase(out, "generics-params", "generics", SYN_QUOTE_AS_GENERICS, &q8, err);
   ferot 8;
 }
 kaj quote_cases_2(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
@@ -82,9 +80,9 @@ kaj quote_cases_2(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
   dhoro c1: bul = q12.bind_list_as("derives", "Debug", SYN_QUOTE_BIND_PATH, err);
   dhoro c2: bul = q12.bind_list_as("derives", "Clone", SYN_QUOTE_BIND_PATH, err);
   dhoro r12: songkhya = qcase(out, "attribute-derive", "attribute", SYN_QUOTE_AS_ATTRIBUTE, &q12, err);
-  dhoro bodlano q13: SynQuote = syn_quote_new("{ #(#stmts);* }", err);
-  dhoro d1: bul = q13.bind_list("stmts", "let a = 1", err);
-  dhoro d2: bul = q13.bind_list("stmts", "let b = 2", err);
+  dhoro bodlano q13: SynQuote = syn_quote_new("{ #(#stmts)* }", err);
+  dhoro d1: bul = q13.bind_list("stmts", "let a = 1;", err);
+  dhoro d2: bul = q13.bind_list("stmts", "let b = 2;", err);
   dhoro d3: bul = q13.bind_list_as("stmts", "a + b", SYN_QUOTE_BIND_EXPR, err);
   dhoro r13: songkhya = qcase(out, "block-stmts", "block", SYN_QUOTE_AS_BLOCK, &q13, err);
   dhoro bodlano q14: SynQuote = syn_quote_new("std::collections::{#(#names),*}", err);

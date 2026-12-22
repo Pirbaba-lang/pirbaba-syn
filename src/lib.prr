@@ -1907,20 +1907,7 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
     ferot sy_jog_ptr(out, sy_w(n, 3), sy_w(n, 4));
   }
   jodi kind == 20 {
-    // path (qself rides on the path node itself for
-    // standalone Path parses)
-    jodi (flags & SYN_NFLAG_HAS_QSELF) != 0 {
-      dhoro qa: songkhya = sy_jog(out, "<");
-      dhoro qb: songkhya = sy_node_print(sy_w(n, 7), out);
-      dhoro qpos: songkhya = sy_w(n, 15);
-      jodi qpos > 0 {
-        dhoro qc: songkhya = sy_jog(out, " as ");
-        dhoro qd: songkhya = sy_node_print_join(n, 0, qpos, "::", out);
-      }
-      dhoro qe: songkhya = sy_jog(out, ">::");
-      dhoro qf: songkhya = sy_node_print_join(n, qpos, sy_w(n, 9), "::", out);
-      ferot 1;
-    }
+    // path
     jodi (flags & SYN_NFLAG_LEADING_COLON) != 0 { dhoro a: songkhya = sy_jog(out, "::"); }
     dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), "::", out);
     ferot 1;
@@ -5238,19 +5225,7 @@ kaj sy_parse_standalone(src: &lekha, err: &bodlano SynError, mode: songkhya) -> 
   dhoro p: songkhya = sy_sub_parser(stream, 0);
   dhoro bodlano node: songkhya = 0;
   jodi mode == 1 { node = sy_parse_type_node(p); }
-  jodi mode == 2 {
-    jodi sy_p_is_lt(p) {
-      dhoro holder: songkhya = sy_node_new(20);
-      jodi sy3_parse_qpath(p, holder) == 1 {
-        node = sy_w(holder, 6);
-        dhoro flq: songkhya = sy_node_flag(node, SYN_NFLAG_HAS_QSELF);
-        dhoro z7q: songkhya = sy_wset(node, 7, sy_w(holder, 7));
-        dhoro z15q: songkhya = sy_wset(node, 15, sy_w(holder, 15));
-      }
-    } nahole {
-      node = sy_parse_path_node(p);
-    }
-  }
+  jodi mode == 2 { node = sy_parse_path_node(p); }
   jodi mode == 3 {
     jodi sy_p_is_lt(p) {
       node = sy_parse_generics_node(p);
@@ -16290,6 +16265,59 @@ kaj syn_quote_parse_koro_expr(template: &lekha, err: &bodlano SynError) -> SynEx
 // first). Returns node kind (or item/file count), -1 on
 // error. Item/file print is the expanded token text (no
 // Item printer exists); every other kind prints its node.
+// proc-macro2 Display prints nested generic closers as
+// separate alone puncts ("> >"); our maximal-munch lexer
+// re-lexes node print ">>" as one token. Split it back
+// for type-ish selectors (expr shift ">>" stays joint).
+kaj sy11_split_gt(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = nijlekha_tottho_thikana(out); }
+  dhoro len: songkhya = nijlekha_doirgho(out);
+  dhoro bodlano fixed: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano fixed);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    jodi sy_b(p, i) == 62 {
+      jodi i + 1 < len {
+        jodi sy_b(p, i + 1) == 62 {
+          dhoro a: songkhya = sy_jog(&bodlano fixed, "> >");
+          i = i + 2;
+          jodi i < len {
+            jodi sy_b(p, i) == 62 {
+              dhoro b: songkhya = sy_jog(&bodlano fixed, " >");
+              i = i + 1;
+            }
+          }
+        } nahole {
+          dhoro c: songkhya = sy_jog_ptr(&bodlano fixed, p + i, 1);
+          i = i + 1;
+        }
+      } nahole {
+        dhoro d: songkhya = sy_jog_ptr(&bodlano fixed, p + i, 1);
+        i = i + 1;
+      }
+    } nahole {
+      dhoro e: songkhya = sy_jog_ptr(&bodlano fixed, p + i, 1);
+      i = i + 1;
+    }
+  }
+  dhoro bodlano fp: songkhya = 0;
+  onirapod { fp = nijlekha_tottho_thikana(&fixed); }
+  dhoro fl: songkhya = nijlekha_doirgho(&fixed);
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro w: songkhya = sy_jog_ptr(out, fp, fl);
+  ferot 1;
+}
+kaj sy11_quote_selector_split_gt(selector: songkhya) -> bul {
+  jodi selector == SYN_PARSE_AS_TYPE { ferot sotto; }
+  jodi selector == SYN_PARSE_AS_PATH { ferot sotto; }
+  jodi selector == SYN_QUOTE_AS_GENERICS { ferot sotto; }
+  jodi selector == SYN_QUOTE_AS_BOUND { ferot sotto; }
+  jodi selector == SYN_QUOTE_AS_DERIVE_INPUT { ferot sotto; }
+  jodi selector == SYN_QUOTE_AS_ITEM { ferot sotto; }
+  jodi selector == SYN_QUOTE_AS_FILE { ferot sotto; }
+  ferot mittha;
+}
 kaj sy11_quote_print_norm(text: &nijlekha, out: &bodlano nijlekha, err: &bodlano SynError) -> bul {
   dhoro z: songkhya = nijlekha_khali(out);
   jodi sy11_normalize_nijlekha(text, out) == mittha {
@@ -16382,6 +16410,7 @@ kaj sy11_quote_as_node(q: &SynQuote, selector: songkhya, out: &bodlano nijlekha,
   }
   jodi kind < 0 { ferot 0 - 1; }
   jodi sy11_quote_print_norm(&text, out, err) == mittha { ferot 0 - 1; }
+  jodi sy11_quote_selector_split_gt(selector) { dhoro sg: songkhya = sy11_split_gt(out); }
   ferot kind;
 }
 kaj syn_parse_quote_as(q: &SynQuote, selector: songkhya, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
@@ -16392,6 +16421,7 @@ kaj syn_parse_quote_as(q: &SynQuote, selector: songkhya, out: &bodlano nijlekha,
     dhoro s0: songkhya = nijlekha_shuru(&bodlano text);
     jodi sy11_render_into(q.st, &bodlano text, err) == mittha { ferot 0 - 1; }
     jodi sy11_quote_print_norm(&text, out, err) == mittha { ferot 0 - 1; }
+    dhoro sg1: songkhya = sy11_split_gt(out);
     ferot item.kind();
   }
   jodi selector == SYN_QUOTE_AS_FILE {
@@ -16401,6 +16431,7 @@ kaj syn_parse_quote_as(q: &SynQuote, selector: songkhya, out: &bodlano nijlekha,
     dhoro s1: songkhya = nijlekha_shuru(&bodlano text2);
     jodi sy11_render_into(q.st, &bodlano text2, err) == mittha { ferot 0 - 1; }
     jodi sy11_quote_print_norm(&text2, out, err) == mittha { ferot 0 - 1; }
+    dhoro sg2: songkhya = sy11_split_gt(out);
     ferot file.item_count();
   }
   dhoro kind: songkhya = sy11_quote_as_node(q, selector, out, err);

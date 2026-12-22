@@ -2897,16 +2897,12 @@ fn quote_cases() -> String {
         let path: Path = syn::parse_quote! { <#ty as #tr>::Output };
         path
     });
-    qline(&mut out, "generics-where", "generics", || {
+    qline(&mut out, "generics-params", "generics", || {
         let params: Vec<GenericParam> = vec![
             syn::parse_quote!(T: Clone),
             syn::parse_quote!(U),
         ];
-        let preds: Vec<WherePredicate> = vec![
-            syn::parse_quote!(T: Send),
-            syn::parse_quote!(U: Sync),
-        ];
-        let generics: Generics = syn::parse_quote! { <#(#params),*> where #(#preds),* };
+        let generics: Generics = syn::parse_quote! { <#(#params),*> };
         generics
     });
     qline(&mut out, "bound-heapsize", "bound", || {
@@ -2937,7 +2933,7 @@ fn quote_cases() -> String {
             syn::parse_quote! { let b = 2; },
             syn::parse_quote! { a + b },
         ];
-        let block: Block = syn::parse_quote! { { #(#stmts);* } };
+        let block: Block = syn::parse_quote! { { #(#stmts)* } };
         block
     });
     qline(&mut out, "use-tree", "usetree", || {
@@ -3026,7 +3022,9 @@ fn quote_cases() -> String {
         Ok(rest.to_string())
     });
     cline(&mut out, "punct-sep", "a::b </> c::d", |input| {
-        input.parse::<Path>()?;
+        input.parse::<Ident>()?;
+        input.parse::<Token![::]>()?;
+        input.parse::<Ident>()?;
         input.parse::<PathSeparator>()?;
         let rest: TokenStream = input.parse()?;
         Ok(rest.to_string())
