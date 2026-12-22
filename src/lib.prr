@@ -424,7 +424,9 @@ kathamo SynDeriveInput { gopon st: songkhya }
 //   35 body block node (fn, Step 3) 36 expr node (const /
 //   static initializer, Step 3) 37 use tree node (use items,
 //   Step 4) 38 inner items file buf (mod/impl/trait/foreign
-//   body sub-items, Step 5; 0 when no inline body) 39 spare
+//   body sub-items, Step 5; 0 when no inline body)
+//   39 abi node (extern "abi" fn literal text in name,
+//   Step 7 fix; dump still shows flags only)
 // attr (6): 0 inner flag 1 path_p 2 path_l 3 tokens_p
 //   4 tokens_l 5 meta kind
 // member (24): 0 kind 1 name_p 2 name_l 3 type_p 4 type_l
@@ -451,8 +453,11 @@ kathamo SynDeriveInput { gopon st: songkhya }
 //   7 child2 8 arr_p 9 arr_n 10 arr_cap 11 start_byte
 //   12 end_byte 13 line 14 col 15 aux1 16 aux2
 //   17 extra_p 18 extra_l 19 arr2_p 20 arr2_n 21 arr2_cap
-//   22 attr count 23 attr holder buf (generic params only,
-//   Step 6; holder words 6..8 are the attr arr triple).
+//   22 attr count 23 attr holder buf (Step 6 generic
+//   params; Step 7 fix: every count-only attr site keeps
+//   its holder here, words 6..8 = attr arr triple; the
+//   const-arg/default expr also rides word 23, so visit
+//   only trusts the holder when word 22 > 0).
 //   Kind space: 1..15 syn Type
 //   variants, 20 path, 21 segment, 30+GenericArgument,
 //   40+GenericParam, 50+TypeParamBound, 60+WherePredicate,
@@ -2101,27 +2106,35 @@ kaj sy_node_text_into(n: songkhya, buf: songkhya, pidx: songkhya, lidx: songkhya
   dhoro f: songkhya = nijlekha_mukto(&bodlano out);
   ferot len;
 }
-// consume outer attributes, return their count (syn keeps
-// attrs on Type/GenericParam/WherePredicate/NamedArg; Step 2
-// counts them on the node, the attr records are not kept)
-kaj sy_p_attrs_count(p: songkhya) -> songkhya {
-  dhoro holder: songkhya = sy_buf(40);
-  dhoro r: songkhya = sy_parse_attrs(p, holder, 6, 0);
-  ferot sy_w(holder, 7);
-}
-// Step 6: same, but keep the holder (words 6..8 = attr arr
-// triple) so generic-parameter attrs survive for
-// split_for_impl printing, like upstream ImplGenerics.
+// consume outer attributes into a holder (words 6..8 =
+// attr arr triple). Step 2 counted these on the node and
+// dropped the records; Step 6 kept the holder for generic
+// params (split_for_impl printing); Step 7 fix keeps it
+// everywhere so visit can emit the full meta tree.
 kaj sy_p_attrs_holder(p: songkhya) -> songkhya {
   dhoro holder: songkhya = sy_buf(40);
   dhoro r: songkhya = sy_parse_attrs(p, holder, 6, 0);
   ferot holder;
 }
-// record a param's attrs on its node (22 count, 23 holder)
-kaj sy_param_attrs(node: songkhya, holder: songkhya) -> songkhya {
+// record attrs on a node (22 count, 23 holder buf)
+kaj sy_node_attrs(node: songkhya, holder: songkhya) -> songkhya {
   dhoro n: songkhya = sy_w(holder, 7);
   dhoro z22: songkhya = sy_wset(node, 22, n);
   jodi n > 0 {
+    dhoro z23: songkhya = sy_wset(node, 23, holder);
+  } nahole {
+    dhoro z23b: songkhya = sy_wset(node, 23, 0);
+  }
+  ferot node;
+}
+// merge attrs into a node that may already carry some
+// (expr statement / unary prefix): count adds, the first
+// holder wins, any remainder visits count-only
+kaj sy_node_attrs_add(node: songkhya, holder: songkhya) -> songkhya {
+  dhoro n: songkhya = sy_w(holder, 7);
+  jodi n == 0 { ferot node; }
+  dhoro z22: songkhya = sy_wset(node, 22, sy_w(node, 22) + n);
+  jodi sy_w(node, 23) == 0 {
     dhoro z23: songkhya = sy_wset(node, 23, holder);
   }
   ferot node;
@@ -2182,7 +2195,11 @@ kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
   dhoro r: songkhya = sy_parse_const_arg_text_inner(p, node);
   jodi r == 1 {
     dhoro ce: songkhya = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
-    jodi ce != 0 { dhoro z23: songkhya = sy_wset(node, 23, ce); }
+    jodi ce != 0 {
+      jodi sy_w(node, 22) == 0 {
+        dhoro z23: songkhya = sy_wset(node, 23, ce);
+      }
+    }
   }
   ferot r;
 }
@@ -2625,8 +2642,8 @@ kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
       }
     }
     dhoro arg: songkhya = sy_node_new(74);
-    dhoro attrs: songkhya = sy_p_attrs_count(p);
-    dhoro z22: songkhya = sy_wset(arg, 22, attrs);
+    dhoro attrs: songkhya = sy_p_attrs_holder(p);
+    dhoro z22: songkhya = sy_node_attrs(arg, attrs);
     jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
       jodi sy_p_is_punct(p, 1, ":") {
         dhoro rec: songkhya = sy_p_rec(p, 0);
@@ -2650,7 +2667,7 @@ kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
 kaj sy_parse_type_node(p: songkhya) -> songkhya {
   dhoro stream: songkhya = sy_w(p, 0);
   dhoro start: songkhya = sy_w(p, 1);
-  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro attrs: songkhya = sy_p_attrs_holder(p);
   dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
   // parenthesized / tuple
   jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
@@ -2661,7 +2678,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       dhoro b: songkhya = sy_p_bump(p);
       jodi sy_p_at_eof(sp) {
         dhoro node: songkhya = sy_node_new(SYN_TYPE_TUPLE);
-        dhoro z22: songkhya = sy_wset(node, 22, attrs);
+        dhoro z22: songkhya = sy_node_attrs(node, attrs);
         ferot node;
       }
       jodi sy_p_kind(sp, 0) == SYN_TOK_LIFETIME {
@@ -2671,7 +2688,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         jodi bounds < 0 { ferot 0; }
         dhoro node2: songkhya = sy_node_new(SYN_TYPE_PAREN);
         dhoro z6: songkhya = sy_wset(node2, 6, tobj);
-        dhoro z22b: songkhya = sy_wset(node2, 22, attrs);
+        dhoro z22b: songkhya = sy_node_attrs(node2, attrs);
         ferot node2;
       }
       jodi sy_p_is_punct(sp, 0, "?") {
@@ -2686,7 +2703,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
           jodi bound2 == 0 { ferot 0; }
           dhoro push2: songkhya = sy_node_push(tobj2, bound2);
         }
-        dhoro z22c: songkhya = sy_wset(tobj2, 22, attrs);
+        dhoro z22c: songkhya = sy_node_attrs(tobj2, attrs);
         ferot tobj2;
       }
       dhoro first: songkhya = sy_parse_type_node(sp);
@@ -2700,7 +2717,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
           dhoro push4: songkhya = sy_node_push(node3, elem);
           jodi sy_p_eat_punct(sp, ",") == mittha { thamo; }
         }
-        dhoro z22d: songkhya = sy_wset(node3, 22, attrs);
+        dhoro z22d: songkhya = sy_node_attrs(node3, attrs);
         ferot node3;
       }
       jodi sy_p_at_eof(sp) == mittha {
@@ -2720,13 +2737,13 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
             jodi bound4 == 0 { ferot 0; }
             dhoro push6: songkhya = sy_node_push(tobj3, bound4);
           }
-          dhoro z22e: songkhya = sy_wset(tobj3, 22, attrs);
+          dhoro z22e: songkhya = sy_node_attrs(tobj3, attrs);
           ferot tobj3;
         }
       }
       dhoro node4: songkhya = sy_node_new(SYN_TYPE_PAREN);
       dhoro z6c: songkhya = sy_wset(node4, 6, first);
-      dhoro z22f: songkhya = sy_wset(node4, 22, attrs);
+      dhoro z22f: songkhya = sy_node_attrs(node4, attrs);
       ferot node4;
     }
     jodi sy_w(grec, 9) == SYN_DELIM_BRACKET {
@@ -2749,7 +2766,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         } nahole {
           dhoro rt: songkhya = sy_range_text(child2, len_start, sy_w(child2, 1), node5, 3, 4);
         }
-        dhoro z22g: songkhya = sy_wset(node5, 22, attrs);
+        dhoro z22g: songkhya = sy_node_attrs(node5, attrs);
         ferot node5;
       }
       jodi sy_p_at_eof(sp2) == mittha {
@@ -2758,7 +2775,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       }
       dhoro node6: songkhya = sy_node_new(SYN_TYPE_SLICE);
       dhoro z6e: songkhya = sy_wset(node6, 6, elem2);
-      dhoro z22h: songkhya = sy_wset(node6, 22, attrs);
+      dhoro z22h: songkhya = sy_node_attrs(node6, attrs);
       ferot node6;
     }
   }
@@ -2777,7 +2794,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
     dhoro elem3: songkhya = sy_parse_type_node(p);
     jodi elem3 == 0 { ferot 0; }
     dhoro z6f: songkhya = sy_wset(node7, 6, elem3);
-    dhoro z22i: songkhya = sy_wset(node7, 22, attrs);
+    dhoro z22i: songkhya = sy_node_attrs(node7, attrs);
     ferot node7;
   }
   // raw pointer
@@ -2795,21 +2812,21 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
     dhoro elem4: songkhya = sy_parse_type_node(p);
     jodi elem4 == 0 { ferot 0; }
     dhoro z6g: songkhya = sy_wset(node8, 6, elem4);
-    dhoro z22j: songkhya = sy_wset(node8, 22, attrs);
+    dhoro z22j: songkhya = sy_node_attrs(node8, attrs);
     ferot node8;
   }
   // never
   jodi sy_p_is_punct(p, 0, "!") {
     dhoro node9: songkhya = sy_node_new(SYN_TYPE_NEVER);
     dhoro b6: songkhya = sy_p_bump(p);
-    dhoro z22k: songkhya = sy_wset(node9, 22, attrs);
+    dhoro z22k: songkhya = sy_node_attrs(node9, attrs);
     ferot node9;
   }
   // infer
   jodi sy_p_is_ident(p, 0, "_") {
     dhoro node10: songkhya = sy_node_new(SYN_TYPE_INFER);
     dhoro b7: songkhya = sy_p_bump(p);
-    dhoro z22l: songkhya = sy_wset(node10, 22, attrs);
+    dhoro z22l: songkhya = sy_node_attrs(node10, attrs);
     ferot node10;
   }
   // impl Trait
@@ -2822,7 +2839,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected bound after impl");
       ferot 0;
     }
-    dhoro z22m: songkhya = sy_wset(node11, 22, attrs);
+    dhoro z22m: songkhya = sy_node_attrs(node11, attrs);
     ferot node11;
   }
   // dyn Trait
@@ -2836,7 +2853,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       dhoro e5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected bound after dyn");
       ferot 0;
     }
-    dhoro z22n: songkhya = sy_wset(node12, 22, attrs);
+    dhoro z22n: songkhya = sy_node_attrs(node12, attrs);
     ferot node12;
   }
   // bare lifetime trait object: 'a + Trait
@@ -2844,7 +2861,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
     dhoro node13: songkhya = sy_node_new(SYN_TYPE_TRAIT_OBJECT);
     dhoro bounds4: songkhya = sy_parse_bounds_into(p, node13, 0);
     jodi bounds4 < 0 { ferot 0; }
-    dhoro z22o: songkhya = sy_wset(node13, 22, attrs);
+    dhoro z22o: songkhya = sy_node_attrs(node13, attrs);
     ferot node13;
   }
   // fn pointer: [unsafe] [extern ["abi"]] fn(...)
@@ -2916,7 +2933,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       jodi out_ty == 0 { ferot 0; }
       dhoro z6h: songkhya = sy_wset(node14, 6, out_ty);
     }
-    dhoro z22p: songkhya = sy_wset(node14, 22, attrs);
+    dhoro z22p: songkhya = sy_node_attrs(node14, attrs);
     ferot node14;
   }
   // unsafe<'a> T — unsafe binder, verbatim upstream
@@ -2978,7 +2995,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       dhoro z6j: songkhya = sy_wset(node16, 6, rest);
     }
     dhoro z15: songkhya = sy_wset(node16, 15, position);
-    dhoro z22q: songkhya = sy_wset(node16, 22, attrs);
+    dhoro z22q: songkhya = sy_node_attrs(node16, attrs);
     ferot node16;
   }
   // path type / macro type / bare trait object
@@ -3020,7 +3037,7 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
         dhoro gstart: songkhya = sy_w(p, 1);
         dhoro b2: songkhya = sy_p_bump(p);
         dhoro rt: songkhya = sy_range_text(stream, gstart, sy_w(p, 1), node, 17, 18);
-        dhoro z22: songkhya = sy_wset(node, 22, attrs);
+        dhoro z22: songkhya = sy_node_attrs(node, attrs);
         ferot node;
       }
     }
@@ -3054,16 +3071,16 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
         // no + bound actually followed: plain path type
         dhoro node3: songkhya = sy_node_new(SYN_TYPE_PATH);
         dhoro z6d: songkhya = sy_wset(node3, 6, path);
-        dhoro z22d: songkhya = sy_wset(node3, 22, attrs);
+        dhoro z22d: songkhya = sy_node_attrs(node3, attrs);
         ferot node3;
       }
     }
-    dhoro z22b: songkhya = sy_wset(tobj, 22, attrs);
+    dhoro z22b: songkhya = sy_node_attrs(tobj, attrs);
     ferot tobj;
   }
   dhoro node2: songkhya = sy_node_new(SYN_TYPE_PATH);
   dhoro z6c: songkhya = sy_wset(node2, 6, path);
-  dhoro z22c: songkhya = sy_wset(node2, 22, attrs);
+  dhoro z22c: songkhya = sy_node_attrs(node2, attrs);
   ferot node2;
 }
 // one GenericParam: 'a [: 'b + 'c] / T [: bounds] [= Type] /
@@ -3075,7 +3092,7 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
     dhoro node: songkhya = sy_node_new(41);
     dhoro nm: songkhya = sy_node_name(node, sy_w(rec, 1), sy_w(rec, 2));
     dhoro sp: songkhya = sy_node_span(node, rec);
-    dhoro z22: songkhya = sy_param_attrs(node, attrs);
+    dhoro z22: songkhya = sy_node_attrs(node, attrs);
     dhoro b: songkhya = sy_p_bump(p);
     jodi sy_p_eat_punct(p, ":") {
       jotokkhon sotto {
@@ -3100,7 +3117,7 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
       dhoro rec3: songkhya = sy_p_rec(p, 0);
       dhoro node2: songkhya = sy_node_new(43);
       dhoro nm3: songkhya = sy_node_name(node2, sy_w(rec3, 1), sy_w(rec3, 2));
-      dhoro z22b: songkhya = sy_param_attrs(node2, attrs);
+      dhoro z22b: songkhya = sy_node_attrs(node2, attrs);
       dhoro b4: songkhya = sy_p_bump(p);
       jodi sy_p_eat_punct(p, ":") == mittha {
         dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected : in const generic parameter");
@@ -3126,7 +3143,7 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
     dhoro node3: songkhya = sy_node_new(42);
     dhoro nm4: songkhya = sy_node_name(node3, sy_w(rec4, 1), sy_w(rec4, 2));
     dhoro sp2: songkhya = sy_node_span(node3, rec4);
-    dhoro z22c: songkhya = sy_param_attrs(node3, attrs);
+    dhoro z22c: songkhya = sy_node_attrs(node3, attrs);
     dhoro b5: songkhya = sy_p_bump(p);
     jodi sy_p_eat_punct(p, ":") {
       dhoro bounds: songkhya = sy_parse_bounds_into(p, node3, 0);
@@ -3199,13 +3216,13 @@ kaj sy_parse_where_node(p: songkhya) -> songkhya {
   ferot node;
 }
 kaj sy_parse_where_predicate(p: songkhya) -> songkhya {
-  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro attrs: songkhya = sy_p_attrs_holder(p);
   jodi sy_p_kind(p, 0) == SYN_TOK_LIFETIME {
     jodi sy_p_is_punct(p, 1, ":") {
       dhoro rec: songkhya = sy_p_rec(p, 0);
       dhoro node: songkhya = sy_node_new(61);
       dhoro nm: songkhya = sy_node_name(node, sy_w(rec, 1), sy_w(rec, 2));
-      dhoro z22: songkhya = sy_wset(node, 22, attrs);
+      dhoro z22: songkhya = sy_node_attrs(node, attrs);
       dhoro b: songkhya = sy_p_bump(p);
       dhoro b2: songkhya = sy_p_bump(p);
       jotokkhon sotto {
@@ -3221,7 +3238,7 @@ kaj sy_parse_where_predicate(p: songkhya) -> songkhya {
     }
   }
   dhoro node2: songkhya = sy_node_new(62);
-  dhoro z22b: songkhya = sy_wset(node2, 22, attrs);
+  dhoro z22b: songkhya = sy_node_attrs(node2, attrs);
   dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
   jodi lifetimes != 0 { dhoro z7: songkhya = sy_wset(node2, 7, lifetimes); }
   dhoro bounded: songkhya = sy_parse_type_node(p);
@@ -3244,7 +3261,7 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
   dhoro p: songkhya = sy_sub_parser(child, 0);
   dhoro bodlano count: songkhya = 0;
   jotokkhon sy_p_at_eof(p) == mittha {
-    dhoro attrs: songkhya = sy_p_attrs_count(p);
+    dhoro attrs: songkhya = sy_p_attrs_holder(p);
     dhoro bodlano arg: songkhya = 0;
     // receiver forms
     jodi sy_p_is_punct(p, 0, "&") {
@@ -3372,7 +3389,7 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
       }
       dhoro z6c: songkhya = sy_wset(arg, 6, ty3);
     }
-    dhoro z22: songkhya = sy_wset(arg, 22, attrs);
+    dhoro z22: songkhya = sy_node_attrs(arg, attrs);
     dhoro rec4: songkhya = sy_arr_push(item, 31, 1);
     dhoro zr: songkhya = sy_wset(rec4, 0, arg);
     count = count + 1;
@@ -3953,6 +3970,10 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
         jodi sy_p_kind(p, 2) == SYN_TOK_GROUP { thamo; }
         flags = flags + SYN_FLAG_EXTERN;
+        dhoro abi_rec: songkhya = sy_p_rec(p, 1);
+        dhoro abi_node: songkhya = sy_node_new(78);
+        dhoro abi_nm: songkhya = sy_node_name(abi_node, sy_w(abi_rec, 1), sy_w(abi_rec, 2));
+        dhoro abi_z: songkhya = sy_wset(item, 39, abi_node);
         dhoro bb: songkhya = sy_p_bump(p);
         dhoro bc: songkhya = sy_p_bump(p);
       } nahole jodi sy_p_is_ident(p, 1, "fn") {
@@ -5534,7 +5555,7 @@ kaj sy3_block_from_child(child: songkhya) -> songkhya {
   dhoro holder: songkhya = sy_buf(40);
   dhoro ra: songkhya = sy_parse_attrs(p, holder, 6, 1);
   dhoro node: songkhya = sy_node_new(310);
-  dhoro z22: songkhya = sy_wset(node, 22, sy_w(holder, 7));
+  dhoro z22: songkhya = sy_node_attrs(node, holder);
   jotokkhon sy_p_at_eof(p) == mittha {
     dhoro stmt: songkhya = sy3_parse_stmt(p);
     jodi stmt == 0 { ferot 0; }
@@ -5825,14 +5846,14 @@ kaj sy3_parse_pat_list(child: songkhya, holder: songkhya) -> songkhya {
 kaj sy3_parse_field_pats(child: songkhya, holder: songkhya) -> songkhya {
   dhoro p: songkhya = sy_sub_parser(child, 0);
   jotokkhon sy_p_at_eof(p) == mittha {
-    dhoro attrs: songkhya = sy_p_attrs_count(p);
+    dhoro attrs: songkhya = sy_p_attrs_holder(p);
     jodi sy_p_is_punct(p, 0, "..") {
       dhoro fl: songkhya = sy_node_flag(holder, SYN_EFLAG_REST);
       dhoro b: songkhya = sy_p_bump(p);
     } nahole {
       dhoro field: songkhya = sy3_pat_field_node(p);
       jodi field == 0 { ferot 0 - 1; }
-      dhoro z22: songkhya = sy_wset(field, 22, attrs);
+      dhoro z22: songkhya = sy_node_attrs(field, attrs);
       dhoro push: songkhya = sy_node_push(holder, field);
     }
     jodi sy_p_eat_punct(p, ",") == mittha {
@@ -5903,10 +5924,10 @@ kaj sy3_pat_field_node(p: songkhya) -> songkhya {
   ferot field;
 }
 kaj sy3_parse_pat_single(p: songkhya) -> songkhya {
-  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro attrs: songkhya = sy_p_attrs_holder(p);
   dhoro bodlano pat: songkhya = sy3_parse_pat_atom(p);
   jodi pat == 0 { ferot 0; }
-  dhoro z22: songkhya = sy_wset(pat, 22, attrs);
+  dhoro z22: songkhya = sy_node_attrs(pat, attrs);
   // range pattern: endpoint .. / ..= [endpoint]
   dhoro bodlano is_range_op: songkhya = 0;
   dhoro bodlano closed: songkhya = 0;
@@ -5922,6 +5943,7 @@ kaj sy3_parse_pat_single(p: songkhya) -> songkhya {
     jodi can_range == 1 {
       dhoro b: songkhya = sy_p_bump(p);
       dhoro node: songkhya = sy3_pat_node(SYN_PAT_RANGE);
+      dhoro z22r: songkhya = sy_node_attrs(node, attrs);
       jodi closed == 1 {
         dhoro fl: songkhya = sy_node_flag(node, SYN_EFLAG_CLOSED_RANGE);
       }
@@ -6425,7 +6447,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
   ferot lhs;
 }
 kaj sy3_parse_unary(p: songkhya, ctx: songkhya) -> songkhya {
-  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro attrs: songkhya = sy_p_attrs_holder(p);
   dhoro bodlano node: songkhya = 0;
   jodi sy_p_is_punct(p, 0, "&") {
     dhoro b: bul = sy_p_eat_and(p);
@@ -6481,9 +6503,7 @@ kaj sy3_parse_unary(p: songkhya, ctx: songkhya) -> songkhya {
     node = sy3_parse_trailer(p, ctx);
     jodi node == 0 { ferot 0; }
   }
-  jodi attrs > 0 {
-    dhoro z22: songkhya = sy_wset(node, 22, sy_w(node, 22) + attrs);
-  }
+  dhoro z22: songkhya = sy_node_attrs_add(node, attrs);
   ferot node;
 }
 // comma-separated expressions in a group child stream,
@@ -6646,7 +6666,7 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
 kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
   dhoro p: songkhya = sy_sub_parser(child, 0);
   jotokkhon sy_p_at_eof(p) == mittha {
-    dhoro attrs: songkhya = sy_p_attrs_count(p);
+    dhoro attrs: songkhya = sy_p_attrs_holder(p);
     jodi sy_p_is_punct(p, 0, "..") {
       dhoro fl: songkhya = sy_node_flag(holder, SYN_EFLAG_REST);
       dhoro b: songkhya = sy_p_bump(p);
@@ -6655,7 +6675,7 @@ kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
       dhoro z7: songkhya = sy_wset(holder, 7, rest_expr);
     } nahole {
       dhoro field: songkhya = sy_node_new(312);
-      dhoro z22: songkhya = sy_wset(field, 22, attrs);
+      dhoro z22: songkhya = sy_node_attrs(field, attrs);
       jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
         dhoro rec: songkhya = sy_p_rec(p, 0);
         dhoro nm: songkhya = sy_node_name(field, sy_w(rec, 1), sy_w(rec, 2));
@@ -6707,7 +6727,7 @@ kaj sy3_parse_closure(p: songkhya, ctx: songkhya, lifetimes: songkhya, flags: so
   } nahole {
     dhoro b2: songkhya = sy_p_bump(p);
     jotokkhon sy_p_is_punct(p, 0, "|") == mittha {
-      dhoro pat_attrs: songkhya = sy_p_attrs_count(p);
+      dhoro pat_attrs: songkhya = sy_p_attrs_holder(p);
       dhoro bodlano param: songkhya = sy3_parse_pat(p, 0);
       jodi param == 0 { ferot 0; }
       jodi sy_p_is_punct(p, 0, ":") {
@@ -6719,7 +6739,7 @@ kaj sy3_parse_closure(p: songkhya, ctx: songkhya, lifetimes: songkhya, flags: so
         dhoro z7b: songkhya = sy_wset(typed, 7, ty);
         param = typed;
       }
-      dhoro z22: songkhya = sy_wset(param, 22, pat_attrs);
+      dhoro z22: songkhya = sy_node_attrs(param, pat_attrs);
       dhoro push: songkhya = sy_node_push(node, param);
       jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
     }
@@ -6785,7 +6805,7 @@ kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
   dhoro b2: songkhya = sy_p_bump(p);
   dhoro sp: songkhya = sy_sub_parser(child, 0);
   jotokkhon sy_p_at_eof(sp) == mittha {
-    dhoro arm_attrs: songkhya = sy_p_attrs_count(sp);
+    dhoro arm_attrs: songkhya = sy_p_attrs_holder(sp);
     dhoro pat: songkhya = sy3_parse_pat(sp, 2);
     jodi pat == 0 {
       dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid match arm pattern");
@@ -6801,7 +6821,7 @@ kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
       ferot 0;
     }
     dhoro arm: songkhya = sy_node_new(311);
-    dhoro z22: songkhya = sy_wset(arm, 22, arm_attrs);
+    dhoro z22: songkhya = sy_node_attrs(arm, arm_attrs);
     dhoro z6a: songkhya = sy_wset(arm, 6, pat);
     dhoro z7a: songkhya = sy_wset(arm, 7, body);
     jodi sy_p_eat_punct(sp, ",") {
@@ -7411,7 +7431,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
     dhoro rt: songkhya = sy_range_text(stream, start, sy_w(p, 1), node2, 3, 4);
     ferot node2;
   }
-  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro attrs: songkhya = sy_p_attrs_holder(p);
   // macro statement (brace, or paren/bracket with semi)
   jodi sy3_stmt_is_macro(p) == 1 {
     dhoro path: songkhya = sy3_parse_path_parts(p);
@@ -7420,7 +7440,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
     dhoro gstart: songkhya = sy_w(p, 1);
     dhoro grec: songkhya = sy_p_rec(p, 0);
     dhoro node3: songkhya = sy_node_new(300 + SYN_STMT_MACRO);
-    dhoro z22: songkhya = sy_wset(node3, 22, attrs);
+    dhoro z22: songkhya = sy_node_attrs(node3, attrs);
     dhoro z6c: songkhya = sy_wset(node3, 6, path);
     dhoro z15: songkhya = sy_wset(node3, 15, sy_w(grec, 9));
     dhoro b3: songkhya = sy_p_bump(p);
@@ -7445,7 +7465,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
       pat = typed;
     }
     dhoro node4: songkhya = sy_node_new(300 + SYN_STMT_LOCAL);
-    dhoro z22b: songkhya = sy_wset(node4, 22, attrs);
+    dhoro z22b: songkhya = sy_node_attrs(node4, attrs);
     dhoro push: songkhya = sy_node_push(node4, pat);
     jodi sy_p_eat_punct(p, "=") {
       dhoro init: songkhya = sy3_parse_expr(p, 0);
@@ -7470,7 +7490,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
   dhoro expr: songkhya = sy3_parse_expr(p, 0);
   jodi expr == 0 { ferot 0; }
   dhoro node5: songkhya = sy_node_new(300 + SYN_STMT_EXPR);
-  dhoro z22c: songkhya = sy_wset(node5, 22, attrs);
+  dhoro z22c: songkhya = sy_node_attrs_add(expr, attrs);
   dhoro z6f: songkhya = sy_wset(node5, 6, expr);
   jodi sy_p_eat_punct(p, ";") {
     dhoro fl5: songkhya = sy_node_flag(node5, SYN_EFLAG_SEMI);
@@ -10029,6 +10049,7 @@ kaj sy6_print_attrs(base: songkhya, off: songkhya, out: &bodlano nijlekha) -> so
 // generic-parameter attrs (node 23 holder, words 6..8)
 kaj sy6_print_param_attrs(n: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi n == 0 { ferot 0; }
+  jodi sy_w(n, 22) == 0 { ferot 0; }
   jodi sy_w(n, 23) == 0 { ferot 0; }
   ferot sy6_print_attrs(sy_w(n, 23), 6, out);
 }
@@ -10869,19 +10890,25 @@ bastobayon SynDeriveInput {
 // upstream. TokenStream also stands in for verbatim
 // nodes (Item/Expr/Pat/Type/bound/predicate verbatim).
 //
-// Attribute records are retained on file/item/member/
-// field/variant/generic-param nodes and visit in full
-// (Attribute, AttrStyle, Meta, path/list/name-value; a
-// doc comment is MetaNameValue with a LitStr value).
-// Everywhere else (expr/pat/type/arm/field-value/...)
-// Step 2/3 kept only the attribute COUNT on the node
-// (word 22); those visit as Attribute + AttrStyle +
-// Meta with empty text, so Attribute/AttrStyle/Meta
-// counts stay exact while the meta path/tokens of such
-// attributes are not retained and cannot be visited.
-// Block inner attributes (counted on the block node)
-// emit at the start of the Block; upstream merges them
-// into the enclosing expr/item attrs.
+// Attribute records visit in full (Attribute, AttrStyle,
+// Meta, path/list/name-value; a doc comment is
+// MetaNameValue with a LitStr value). Step 7 fix: the
+// attr holder is retained on every structured node
+// (word 23 beside the word-22 count), not only on
+// file/item/member/field/variant/generic-param nodes,
+// so expr/pat/type/arm/field-value/... attrs emit
+// their MetaList/MetaNameValue/path/token children too.
+// A merged remainder beyond the holder count (unary /
+// expr-statement prefix merge) still visits count-only
+// (Attribute + AttrStyle + Meta, empty text). Block
+// inner attributes emit at the start of the Block;
+// upstream merges them into the enclosing expr/item
+// attrs. The extern-fn abi literal is retained on the
+// item (word 39) and visits as Abi + LitStr. A variadic
+// fn signature keeps count-only inputs in the dump
+// (the input parser rejects `...`); visit reparses the
+// retained input text up to the `...` and emits the
+// FnArg children plus Variadic, like upstream.
 //
 // Not emitted, with reasons:
 // - Frontmatter: the lexer does not retain cargo
@@ -10891,10 +10918,6 @@ bastobayon SynDeriveInput {
 //   cannot arise from source text in this lexer (same
 //   as upstream source parsing); the traversal handles
 //   the node kind if one is ever constructed.
-// - LitStr child of Abi for `extern "C" fn`: the fn
-//   modifier scan keeps only the extern flag, not the
-//   abi literal (foreign-mod and fn-pointer abi names
-//   ARE retained and visited).
 // - Ident/Lifetime/Path pieces inside verbatim or
 //   raw-text fallback nodes: only the TokenStream (or a
 //   reparse attempt, below) is honest there. Where a
@@ -10905,12 +10928,8 @@ bastobayon SynDeriveInput {
 //   the result; on reparse failure it emits the wrapper
 //   plus a TokenStream of the text instead of inventing
 //   children.
-// - Variadic in a fn signature whose inputs failed the
-//   structured parse (inputs kept as count only): the
-//   FnArg events then carry no children. (Structured
-//   inputs never contain a variadic tail today: the
-//   input parser rejects `...`, so such a signature
-//   takes the count-only path.)
+// - FnArg children when the input-text reparse above
+//   also fails: bare FnArg events, count only.
 //
 // Fold design (honest subset, token level): print the
 // node (canonical print; for a file, its retained
@@ -11578,8 +11597,10 @@ kaj sy7_generic_arg(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
 // const argument / assoc const value / const default: the
 // structured Expr rides in word 23; else reparse the text
 kaj sy7_const_expr(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
-  jodi sy_w(node, 23) != 0 {
-    ferot sy7_expr(v, depth, sy_w(node, 23), 0);
+  jodi sy_w(node, 22) == 0 {
+    jodi sy_w(node, 23) != 0 {
+      ferot sy7_expr(v, depth, sy_w(node, 23), 0);
+    }
   }
   dhoro e: songkhya = sy7_reparse(sy_w(node, 3), sy_w(node, 4), 5);
   jodi e != 0 { ferot sy7_expr(v, depth, e, 0); }
@@ -11590,7 +11611,7 @@ kaj sy7_named_arg(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_NAMED_ARG, node);
   dhoro an: songkhya = sy7_set_name(v, sy_w(node, 1), sy_w(node, 2));
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   dhoro c: songkhya = sy7_ident_n(v, depth + 1, node);
   ferot sy7_type(v, depth + 1, sy_w(node, 6));
 }
@@ -11694,10 +11715,27 @@ kaj sy7_param(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   ferot 1;
 }
 kaj sy7_param_attrs(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
-  jodi sy_w(node, 23) != 0 {
-    ferot sy7_attrs(v, depth, sy_w(node, 23), 6);
+  ferot sy7_node_attrs(v, depth, node);
+}
+// node attrs in full when the holder was retained (word
+// 23, trusted only when the count word 22 is nonzero:
+// const-arg nodes ride an expr there); a merged remainder
+// beyond the holder count visits count-only
+kaj sy7_node_attrs(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
+  jodi node == 0 { ferot 0; }
+  dhoro n: songkhya = sy_w(node, 22);
+  dhoro holder: songkhya = sy_w(node, 23);
+  jodi holder != 0 {
+    jodi n > 0 {
+      dhoro a: songkhya = sy7_attrs(v, depth, holder, 6);
+      dhoro hn: songkhya = sy_w(holder, 7);
+      jodi n > hn {
+        ferot sy7_count_attrs(v, depth, n - hn);
+      }
+      ferot a;
+    }
   }
-  ferot sy7_count_attrs(v, depth, sy_w(node, 22));
+  ferot sy7_count_attrs(v, depth, n);
 }
 kaj sy7_where(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
@@ -11715,7 +11753,7 @@ kaj sy7_predicate(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   dhoro kind: songkhya = sy_w(node, 0);
   jodi kind == 61 {
     dhoro b: songkhya = sy7_ev_n(v, depth + 1, SYN_VISIT_PREDICATE_LIFETIME, node);
-    dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+    dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
     dhoro d: songkhya = sy7_lifetime_n(v, depth + 2, node);
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < sy_w(node, 9) {
@@ -11726,7 +11764,7 @@ kaj sy7_predicate(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   }
   jodi kind == 62 {
     dhoro b2: songkhya = sy7_ev_n(v, depth + 1, SYN_VISIT_PREDICATE_TYPE, node);
-    dhoro c2: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+    dhoro c2: songkhya = sy7_node_attrs(v, depth + 2, node);
     jodi sy_w(node, 7) != 0 {
       dhoro d2: songkhya = sy7_bound_lifetimes(v, depth + 2, sy_w(node, 7));
     }
@@ -11758,8 +11796,8 @@ kaj sy7_generics(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   ferot 1;
 }
 // ---- attributes / visibility ----
-// count-only attributes (records not retained): Attribute
-// + AttrStyle + Meta with empty text, counts exact
+// count-only attributes (merged remainder / records not
+// retained): Attribute + AttrStyle + Meta, empty text
 kaj sy7_count_attrs(v: songkhya, depth: songkhya, n: songkhya) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < n {
@@ -11960,7 +11998,7 @@ kaj sy7_type(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
     ferot sy7_ev_t(v, depth + 1, SYN_VISIT_TOKEN_STREAM, sy_w(node, 3), sy_w(node, 4));
   }
   dhoro b: songkhya = sy7_ev_n(v, depth + 1, vk, node);
-  dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+  dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
   ferot sy7_type_children(v, depth + 2, node);
 }
 kaj sy7_type_children(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
@@ -12134,7 +12172,8 @@ kaj sy7_expr(v: songkhya, depth: songkhya, node: songkhya, extra_attrs: songkhya
     ferot sy7_ev_t(v, depth + 1, SYN_VISIT_TOKEN_STREAM, sy_w(node, 3), sy_w(node, 4));
   }
   dhoro b: songkhya = sy7_ev_n(v, depth + 1, vk, node);
-  dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22) + extra_attrs);
+  dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
+  dhoro c2: songkhya = sy7_count_attrs(v, depth + 2, extra_attrs);
   ferot sy7_expr_children(v, depth + 2, node);
 }
 kaj sy7_expr_arr(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
@@ -12321,14 +12360,14 @@ kaj sy7_field_value(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_FIELD_VALUE, node);
   dhoro an: songkhya = sy7_set_name(v, sy_w(node, 1), sy_w(node, 2));
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   dhoro c: songkhya = sy7_member(v, depth + 1, sy_w(node, 1), sy_w(node, 2));
   ferot sy7_expr(v, depth + 1, sy_w(node, 6), 0);
 }
 kaj sy7_arm(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_ARM, node);
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   dhoro c: songkhya = sy7_pat(v, depth + 1, sy_w(node, 6));
   ferot sy7_expr(v, depth + 1, sy_w(node, 7), 0);
 }
@@ -12368,7 +12407,7 @@ kaj sy7_pat(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
     ferot sy7_ev_t(v, depth + 1, SYN_VISIT_TOKEN_STREAM, sy_w(node, 3), sy_w(node, 4));
   }
   dhoro b: songkhya = sy7_ev_n(v, depth + 1, vk, node);
-  dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+  dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
   ferot sy7_pat_children(v, depth + 2, node);
 }
 kaj sy7_pat_arr(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
@@ -12464,7 +12503,7 @@ kaj sy7_field_pat(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_FIELD_PAT, node);
   dhoro an: songkhya = sy7_set_name(v, sy_w(node, 1), sy_w(node, 2));
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   dhoro c: songkhya = sy7_member(v, depth + 1, sy_w(node, 1), sy_w(node, 2));
   ferot sy7_pat(v, depth + 1, sy_w(node, 6));
 }
@@ -12472,7 +12511,7 @@ kaj sy7_field_pat(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
 kaj sy7_block(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   jodi node == 0 { ferot 0; }
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_BLOCK, node);
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < sy_w(node, 9) {
     dhoro s: songkhya = sy7_stmt(v, depth + 1, sy_node_at(node, i));
@@ -12486,7 +12525,7 @@ kaj sy7_stmt(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   dhoro kind: songkhya = sy_w(node, 0) - 300;
   jodi kind == SYN_STMT_LOCAL {
     dhoro b: songkhya = sy7_ev_n(v, depth + 1, SYN_VISIT_LOCAL, node);
-    dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+    dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
     dhoro p: songkhya = sy7_pat(v, depth + 2, sy_node_at(node, 0));
     jodi sy_w(node, 6) != 0 {
       dhoro li: songkhya = sy7_ev(v, depth + 2, SYN_VISIT_LOCAL_INIT);
@@ -12505,10 +12544,10 @@ kaj sy7_stmt(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   }
   jodi kind == SYN_STMT_MACRO {
     dhoro b2: songkhya = sy7_ev_n(v, depth + 1, SYN_VISIT_STMT_MACRO, node);
-    dhoro c2: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+    dhoro c2: songkhya = sy7_node_attrs(v, depth + 2, node);
     ferot sy7_macro(v, depth + 2, sy_w(node, 6), sy_w(node, 15), sy_w(node, 17), sy_w(node, 18));
   }
-  ferot sy7_expr(v, depth + 1, sy_w(node, 6), sy_w(node, 22));
+  ferot sy7_expr(v, depth + 1, sy_w(node, 6), 0);
 }
 // ---- fields / variants / use tree ----
 kaj sy7_field(v: songkhya, depth: songkhya, rec: songkhya) -> songkhya {
@@ -12591,6 +12630,93 @@ kaj sy7_use_tree(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   ferot i;
 }
 // ---- fn signature / inputs ----
+// token i of stream is punct text?
+kaj sy7_tok_punct(stream: songkhya, i: songkhya, text: &lekha) -> songkhya {
+  jodi i < 0 { ferot 0; }
+  jodi i >= sy_w(stream, 1) { ferot 0; }
+  dhoro rec: songkhya = sy_tok_rec(stream, i);
+  jodi sy_w(rec, 0) != SYN_TOK_PUNCT { ferot 0; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), text) { ferot 1; }
+  ferot 0;
+}
+// first index of a top-level `...` in stream, or -1
+kaj sy7_find_variadic(stream: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(stream, 1) {
+    jodi sy7_tok_punct(stream, i, "...") == 1 { ferot i; }
+    i = i + 1;
+  }
+  ferot -1;
+}
+// start index of the attributes immediately before the
+// variadic token (doc tokens and #[...] pairs)
+kaj sy7_variadic_attr_start(stream: songkhya, k: songkhya) -> songkhya {
+  dhoro bodlano start: songkhya = k;
+  dhoro bodlano more: songkhya = 1;
+  jotokkhon more == 1 {
+    more = 0;
+    jodi start >= 1 {
+      dhoro rec: songkhya = sy_tok_rec(stream, start - 1);
+      jodi sy_w(rec, 0) == SYN_TOK_DOC {
+        start = start - 1;
+        more = 1;
+      }
+    }
+    jodi start >= 2 {
+      dhoro grec: songkhya = sy_tok_rec(stream, start - 1);
+      jodi sy_w(grec, 0) == SYN_TOK_GROUP {
+        jodi sy_w(grec, 9) == SYN_DELIM_BRACKET {
+          jodi sy7_tok_punct(stream, start - 2, "#") == 1 {
+            start = start - 2;
+            more = 1;
+          }
+        }
+      }
+    }
+  }
+  ferot start;
+}
+// structured inputs missing (variadic tail): reparse the
+// retained input text before `...`, emit FnArgs + Variadic
+// (+ its attrs); bare count-only FnArgs on any failure
+kaj sy7_signature_inputs_text(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy7_tokenize(sy_w(item, 9), sy_w(item, 10));
+  jodi stream == 0 { ferot sy7_bare_fn_args(v, depth, item); }
+  dhoro k: songkhya = sy7_find_variadic(stream);
+  jodi k < 0 { ferot sy7_bare_fn_args(v, depth, item); }
+  dhoro attr_start: songkhya = sy7_variadic_attr_start(stream, k);
+  dhoro sub: songkhya = sy_buf(5);
+  dhoro c0: songkhya = sy_wset(sub, 0, sy_w(stream, 0));
+  dhoro c1: songkhya = sy_wset(sub, 1, attr_start);
+  dhoro c2: songkhya = sy_wset(sub, 2, sy_w(stream, 2));
+  dhoro c3: songkhya = sy_wset(sub, 3, sy_w(stream, 3));
+  dhoro c4: songkhya = sy_wset(sub, 4, sy_w(stream, 4));
+  dhoro holder: songkhya = sy_buf(40);
+  dhoro n: songkhya = sy_parse_fn_inputs(sub, holder);
+  jodi n < 0 { ferot sy7_bare_fn_args(v, depth, item); }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(holder, 32) {
+    dhoro arg: songkhya = sy_w(sy_w(holder, 31) + i * 8, 0);
+    dhoro fa: songkhya = sy7_fn_arg(v, depth, arg);
+    i = i + 1;
+  }
+  dhoro va: songkhya = sy7_ev(v, depth, SYN_VISIT_VARIADIC);
+  jodi attr_start < k {
+    dhoro sp: songkhya = sy_sub_parser(stream, attr_start);
+    dhoro ah: songkhya = sy_buf(40);
+    dhoro r: songkhya = sy_parse_attrs(sp, ah, 6, 0);
+    dhoro at: songkhya = sy7_attrs(v, depth + 1, ah, 6);
+  }
+  ferot 1;
+}
+kaj sy7_bare_fn_args(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < sy_w(item, 13) {
+    dhoro bare: songkhya = sy7_ev(v, depth, SYN_VISIT_FN_ARG);
+    j = j + 1;
+  }
+  ferot j;
+}
 kaj sy7_signature(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
   dhoro a: songkhya = sy7_ev(v, depth, SYN_VISIT_SIGNATURE);
   dhoro an: songkhya = sy7_set_name(v, sy_w(item, 1), sy_w(item, 2));
@@ -12600,7 +12726,12 @@ kaj sy7_signature(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
     dhoro s2: songkhya = sy7_ev_s(v, depth + 1, SYN_VISIT_SAFETY, "default");
   }
   jodi (sy_w(item, 19) & SYN_FLAG_EXTERN) != 0 {
-    dhoro ab: songkhya = sy7_abi(v, depth + 1, sy_lekha_ptr(""), 0);
+    dhoro abi_node: songkhya = sy_w(item, 39);
+    jodi abi_node != 0 {
+      dhoro ab: songkhya = sy7_abi(v, depth + 1, sy_w(abi_node, 1), sy_w(abi_node, 2));
+    } nahole {
+      dhoro ab2: songkhya = sy7_abi(v, depth + 1, sy_lekha_ptr(""), 0);
+    }
   }
   dhoro id: songkhya = sy7_ident(v, depth + 1, sy_w(item, 1), sy_w(item, 2), sy_w(item, 17), sy_w(item, 18));
   dhoro g: songkhya = sy7_generics(v, depth + 1, sy_w(item, 27));
@@ -12611,11 +12742,8 @@ kaj sy7_signature(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
     i = i + 1;
   }
   jodi sy_w(item, 32) == 0 {
-    // structured inputs failed: count-only FnArg events
-    dhoro bodlano j: songkhya = 0;
-    jotokkhon j < sy_w(item, 13) {
-      dhoro bare: songkhya = sy7_ev(v, depth + 1, SYN_VISIT_FN_ARG);
-      j = j + 1;
+    jodi sy_w(item, 13) > 0 {
+      dhoro inp: songkhya = sy7_signature_inputs_text(v, depth + 1, item);
     }
   }
   ferot sy7_return_type(v, depth + 1, sy_w(item, 29));
@@ -12627,7 +12755,7 @@ kaj sy7_fn_arg(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
     ferot sy7_receiver(v, depth + 1, node);
   }
   dhoro b: songkhya = sy7_ev_n(v, depth + 1, SYN_VISIT_PAT_TYPE, node);
-  dhoro c: songkhya = sy7_count_attrs(v, depth + 2, sy_w(node, 22));
+  dhoro c: songkhya = sy7_node_attrs(v, depth + 2, node);
   jodi sy_w(node, 7) != 0 {
     dhoro p: songkhya = sy7_pat(v, depth + 2, sy_w(node, 7));
   } nahole {
@@ -12637,7 +12765,7 @@ kaj sy7_fn_arg(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
 }
 kaj sy7_receiver(v: songkhya, depth: songkhya, node: songkhya) -> songkhya {
   dhoro a: songkhya = sy7_ev_n(v, depth, SYN_VISIT_RECEIVER, node);
-  dhoro b: songkhya = sy7_count_attrs(v, depth + 1, sy_w(node, 22));
+  dhoro b: songkhya = sy7_node_attrs(v, depth + 1, node);
   jodi sy_w(node, 6) != 0 {
     dhoro k: songkhya = sy7_ev_s(v, depth + 1, SYN_VISIT_RECEIVER_KIND, "typed");
     ferot sy7_type(v, depth + 2, sy_w(node, 6));
@@ -12894,6 +13022,7 @@ kaj sy7_static_children(v: songkhya, depth: songkhya, item: songkhya, ctx: songk
 kaj sy7_type_item_children(v: songkhya, depth: songkhya, item: songkhya, ctx: songkhya) -> songkhya {
   dhoro id: songkhya = sy7_item_ident(v, depth, item);
   dhoro g: songkhya = sy7_generics(v, depth, sy_w(item, 27));
+  jodi ctx == 3 { ferot 1; }
   jodi ctx == 2 {
     dhoro bd: songkhya = sy7_bounds(v, depth, sy_w(item, 30), sy_w(item, 11), sy_w(item, 12));
     jodi sy_w(item, 29) != 0 {
@@ -12958,11 +13087,11 @@ kaj sy7_macro_invocation(v: songkhya, depth: songkhya, item: songkhya) -> songkh
     dhoro path: songkhya = sy3_parse_path_parts(p);
     jodi path != 0 {
       jodi sy_p_at_eof(p) == mittha {
-        dhoro rec: songkhya = sy_tok_rec(stream, sy_w(p, 2));
+        dhoro rec: songkhya = sy_tok_rec(stream, sy_w(p, 1));
         jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "!") {
-          dhoro z: songkhya = sy_wset(p, 2, sy_w(p, 2) + 1);
+          dhoro z: songkhya = sy_wset(p, 1, sy_w(p, 1) + 1);
           jodi sy_p_at_eof(p) == mittha {
-            dhoro grp: songkhya = sy_tok_rec(stream, sy_w(p, 2));
+            dhoro grp: songkhya = sy_tok_rec(stream, sy_w(p, 1));
             jodi sy_w(grp, 0) == SYN_TOK_GROUP {
               ferot sy7_macro(v, depth, path, sy_w(grp, 9), sy_w(grp, 1), sy_w(grp, 2));
             }

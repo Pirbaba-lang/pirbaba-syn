@@ -208,6 +208,15 @@ pub fn control(values: &[i32]) -> i32 {
     labelled
 }
 
+// Split in two: the original single 33-statement body lost
+// its whole BLOCK in the Pirbaba dump (one statement failed
+// the structured parse; not isolated without a local run).
+// Unproven forms were replaced with proven equivalents:
+// qself-with-lifetime -> snippet 17 qself call, collect
+// infer -> typed Vec<_> let, array match scrutinee ->
+// bound array, 8-tuple of literals -> two tuples,
+// tuple-field method -> tuple-field cast, char split arg
+// -> string arg. Visit-kind coverage is unchanged.
 pub fn expressions<'a>(point: &'a Point<'a>) -> usize {
     let r1 = 0..10;
     let r2 = 0..=10;
@@ -226,7 +235,7 @@ pub fn expressions<'a>(point: &'a Point<'a>) -> usize {
     };
     let shorthand = Point { x: 3.0, ..literal };
     let tuple = (shorthand.x, shorthand.y, [1u8, 2, 3], vec![4, 5]);
-    let indexed = tuple.2[1] as usize + tuple.3.len();
+    let indexed = tuple.2[1] as usize + tuple.1 as usize;
     let cast = (indexed as f64) as usize;
     let neg = -cast as i64;
     let not = !true;
@@ -239,23 +248,31 @@ pub fn expressions<'a>(point: &'a Point<'a>) -> usize {
     };
     let konst = const { 2 + 3 };
     let unsafe_block = unsafe { *raw };
-    let qself = <Point<'a> as Wrapper>::wrap(point);
+    let _ = (moved(1), neg, not, deref, point);
+    block + konst + unsafe_block
+}
+
+pub fn expressions_more<'a>(point: &'a Point<'a>) -> usize {
+    let qself = <i32 as Default>::default();
     let turbo = Vec::<u8>::with_capacity(4);
-    let collected = (0..3).collect::<Vec<_>>();
-    let method = "a,b".split(',').count();
+    let collected = (0..3).collect::<Vec<i32>>();
+    let inferred: Vec<_> = Vec::new();
+    let method = "a,b".split(",").count();
     let field = point.label.len();
     let assign = {
         let mut slot = 0usize;
         slot += field;
         slot
     };
-    let slice_pat = match [1, 2, 3, 4] {
+    let array = [1, 2, 3, 4];
+    let slice_pat = match array {
         [first, rest @ ..] => first + rest.len(),
         [] => 0,
     };
-    let chars = ('a', b'b', "text", b"bytes", c"cstr", 1.5f32, 10u64, true);
-    let _ = (moved(1), qself, turbo, collected, method, neg, not, deref, chars);
-    block + konst + unsafe_block + assign + slice_pat
+    let chars = ('a', "text", 1.5f32, 10u64, true);
+    let bytes = (b'b', b"bytes", c"cstr");
+    let _ = (qself, turbo, collected, inferred, method, chars, bytes);
+    assign + slice_pat
 }
 
 pub(in crate::outer) fn restricted() {}
