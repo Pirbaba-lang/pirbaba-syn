@@ -141,5 +141,28 @@ DIFF-RESULTS-PENDING
   `&item_cb` at all 30 call sites (no `&named_fn` or
   `&kaj(...)` usage exists in pirba examples/std to
   prove `&dump_item` valid; fn-value binding is the
-  proven pattern, async_banglish.prr). CI verdict
-  pending.
+  proven pattern, async_banglish.prr).
+- Borrow outcome: the `&kaj(...)` parameter type is
+  rejected on 0.12.0 -- CI run 51029981498 failed at
+  dump_expr.prr:4:160 with "type mismatch" (the
+  `item_fn: &kaj(...)` parameter of dump_path, the
+  first of the 9). So a function-pointer callback can
+  be neither threaded by value (move-only, run
+  51029624854) nor by reference (type mismatch) on
+  0.12.0; expected either form to work as in Rust
+  (`fn` pointers are Copy, `&fn` is a plain reference).
+- Raw-words workaround now applied: the callback is
+  passed as two Copy `songkhya` words,
+  `item_code`/`item_env`, threaded through the same 9
+  dump_expr functions (107 internal call sites) and
+  passed from main at 30 call sites. Each of main's 4
+  caller functions extracts them once from a
+  `kaj(...)` binding of dump_item via
+  `kaj_code`/`kaj_poribesh` inside `onirapod` (the
+  std/vec.prr pattern; neither builtin moves the fn
+  value). dump_stmt's item case calls back through
+  `thikana_dako4(item_code, item_env, ref_addr(out),
+  depth + 1, ref_addr(&item))` inside `onirapod`
+  (code + env + 3 args; `ref_addr(out)` /
+  `ref_addr(&item)` follow std/crypto.prr usage).
+  CI verdict pending.

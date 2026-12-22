@@ -8,13 +8,16 @@ byabohar dump_core;
 // single-file dump, and the merged 1,798-line module
 // segfaulted again (SY1 in docs/PIRBABA_PROBLEMS.md).
 // Item dumpers live in main.prr; dump_stmt reaches them
-// only through the item_fn function-pointer callback
-// threaded through every function that can reach it,
-// which breaks the stmt->item cycle (a circular import
-// of the entry module does not resolve dump_item).
+// only through the item callback, passed as raw code+env
+// words (item_code/item_env) threaded through every
+// function that can reach it, which breaks the
+// stmt->item cycle (a circular import of the entry
+// module does not resolve dump_item). Raw words because
+// a kaj(...) parameter is move-only and an &kaj(...)
+// parameter type is rejected on 0.12.0 (SY1).
 
 // ---------- paths ----------
-kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "PATH leading=");
   jodi path.leading_colon() {
@@ -51,13 +54,13 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: 
       jotokkhon j < path.arg_count(i) {
         dhoro w1: songkhya = line1(out, depth + 2, "INPUT");
         dhoro bodlano aty: SynType = path.arg_type(i, j);
-        dhoro w2: songkhya = dump_type(out, depth + 3, &aty, item_fn);
+        dhoro w2: songkhya = dump_type(out, depth + 3, &aty, item_code, item_env);
         j = j + 1;
       }
       dhoro bodlano oty: SynType = path.output(i);
       jodi oty.is_empty() == mittha {
         dhoro w3: songkhya = line1(out, depth + 2, "OUTPUT");
-        dhoro w4: songkhya = dump_type(out, depth + 3, &oty, item_fn);
+        dhoro w4: songkhya = dump_type(out, depth + 3, &oty, item_code, item_env);
       }
     }
     jodi akind == SYN_ARGS_ANGLE {
@@ -74,7 +77,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: 
         } nahole jodi gk == SYN_GARG_TYPE {
           dhoro g5: songkhya = line1(out, depth + 2, "ARG type");
           dhoro bodlano aty2: SynType = path.arg_type(i, j2);
-          dhoro g6: songkhya = dump_type(out, depth + 3, &aty2, item_fn);
+          dhoro g6: songkhya = dump_type(out, depth + 3, &aty2, item_code, item_env);
         } nahole jodi gk == SYN_GARG_CONST {
           dhoro g7: songkhya = line1(out, depth + 2, "ARG const");
           dhoro bodlano aex: SynExpr = path.arg_expr(i, j2);
@@ -83,7 +86,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: 
             dhoro atok: bul = path.arg_text(i, j2, &bodlano atext);
             dhoro g8: songkhya = dump_tokens_text(out, depth + 3, &atext, 0, nijlekha_doirgho(&atext));
           } nahole {
-            dhoro g9: songkhya = dump_expr(out, depth + 3, &aex, item_fn);
+            dhoro g9: songkhya = dump_expr(out, depth + 3, &aex, item_code, item_env);
           }
         } nahole jodi gk == SYN_GARG_ASSOC_TYPE {
           dhoro g10: songkhya = ln(out, depth + 2);
@@ -104,7 +107,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: 
             }
           }
           dhoro bodlano aty3: SynType = path.arg_type(i, j2);
-          dhoro g16: songkhya = dump_type(out, depth + 3, &aty3, item_fn);
+          dhoro g16: songkhya = dump_type(out, depth + 3, &aty3, item_code, item_env);
         } nahole jodi gk == SYN_GARG_ASSOC_CONST {
           dhoro g17: songkhya = ln(out, depth + 2);
           dhoro g18: songkhya = add(out, "ARG assocconst ");
@@ -125,7 +128,7 @@ kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: 
           jodi aex2.is_empty() {
             dhoro g23: songkhya = dump_tokens_text(out, depth + 3, &atext3, 0, nijlekha_doirgho(&atext3));
           } nahole {
-            dhoro g24: songkhya = dump_expr(out, depth + 3, &aex2, item_fn);
+            dhoro g24: songkhya = dump_expr(out, depth + 3, &aex2, item_code, item_env);
           }
         } nahole jodi gk == SYN_GARG_CONSTRAINT {
           dhoro g25: songkhya = ln(out, depth + 2);
@@ -183,7 +186,7 @@ kaj dump_for_prefix(out: &bodlano nijlekha, depth: songkhya, text: &nijlekha) ->
   dhoro a: songkhya = line1(out, depth, "FOR");
   ferot dump_tokens_text(out, depth + 1, text, 0, hi);
 }
-kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_code: songkhya, item_env: songkhya) -> songkhya {
   jodi ty.is_empty() {
     ferot line1(out, depth, "TYPE Verbatim");
   }
@@ -201,7 +204,7 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
   dhoro flags: songkhya = ty.flags();
   jodi kind == SYN_TYPE_ARRAY {
     dhoro bodlano elem: SynType = ty.elem();
-    dhoro d1: songkhya = dump_type(out, depth + 1, &elem, item_fn);
+    dhoro d1: songkhya = dump_type(out, depth + 1, &elem, item_code, item_env);
     dhoro d2: songkhya = line1(out, depth + 1, "LEN");
     dhoro bodlano len: SynExpr = ty.len_expr();
     jodi len.is_empty() {
@@ -209,7 +212,7 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
       dhoro lok: bul = ty.text(&bodlano ltext);
       dhoro d3: songkhya = dump_tokens_text(out, depth + 2, &ltext, 0, nijlekha_doirgho(&ltext));
     } nahole {
-      dhoro d4: songkhya = dump_expr(out, depth + 2, &len, item_fn);
+      dhoro d4: songkhya = dump_expr(out, depth + 2, &len, item_code, item_env);
     }
   } nahole jodi kind == SYN_TYPE_FN_PTR {
     // abi text is the literal repr; hex its string value
@@ -254,23 +257,23 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
       dhoro w3: songkhya = name_or_dash(out, &iname);
       dhoro w4: songkhya = nl(out);
       dhoro bodlano ity: SynType = ty.elem_at(i);
-      dhoro w5: songkhya = dump_type(out, depth + 2, &ity, item_fn);
+      dhoro w5: songkhya = dump_type(out, depth + 2, &ity, item_code, item_env);
       i = i + 1;
     }
     dhoro bodlano oty: SynType = ty.output();
     jodi oty.is_empty() == mittha {
       dhoro w6: songkhya = line1(out, depth + 1, "OUTPUT");
-      dhoro w7: songkhya = dump_type(out, depth + 2, &oty, item_fn);
+      dhoro w7: songkhya = dump_type(out, depth + 2, &oty, item_code, item_env);
     }
   } nahole jodi kind == SYN_TYPE_GROUP {
     dhoro bodlano elem2: SynType = ty.elem();
-    dhoro d5: songkhya = dump_type(out, depth + 1, &elem2, item_fn);
+    dhoro d5: songkhya = dump_type(out, depth + 1, &elem2, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_PAREN {
     dhoro bodlano elem3: SynType = ty.elem();
-    dhoro d6: songkhya = dump_type(out, depth + 1, &elem3, item_fn);
+    dhoro d6: songkhya = dump_type(out, depth + 1, &elem3, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_SLICE {
     dhoro bodlano elem4: SynType = ty.elem();
-    dhoro d7: songkhya = dump_type(out, depth + 1, &elem4, item_fn);
+    dhoro d7: songkhya = dump_type(out, depth + 1, &elem4, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_IMPL_TRAIT {
     dhoro d8: songkhya = ln(out, depth + 1);
     dhoro d9: songkhya = add(out, "FLAGS dyn=");
@@ -297,7 +300,7 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
     }
   } nahole jodi kind == SYN_TYPE_MACRO {
     dhoro bodlano mpath: SynPath = ty.path();
-    dhoro d18: songkhya = dump_path(out, depth + 1, &mpath, item_fn);
+    dhoro d18: songkhya = dump_path(out, depth + 1, &mpath, item_code, item_env);
     dhoro bodlano mtok: nijlekha = notun();
     dhoro mok: bul = ty.macro_tokens(&bodlano mtok);
     dhoro d19: songkhya = dump_macro_text(out, depth + 1, &mtok);
@@ -308,17 +311,17 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
       dhoro q3: songkhya = addnum(out, ty.qself_position());
       dhoro q4: songkhya = nl(out);
       dhoro bodlano qty: SynType = ty.qself_type();
-      dhoro q5: songkhya = dump_type(out, depth + 2, &qty, item_fn);
+      dhoro q5: songkhya = dump_type(out, depth + 2, &qty, item_code, item_env);
     }
     dhoro bodlano tpath: SynPath = ty.path();
-    dhoro d20: songkhya = dump_path(out, depth + 1, &tpath, item_fn);
+    dhoro d20: songkhya = dump_path(out, depth + 1, &tpath, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_PTR {
     dhoro d21: songkhya = ln(out, depth + 1);
     dhoro d22: songkhya = add(out, "FLAGS mut=");
     dhoro d23: songkhya = flag01(out, flags, SYN_NFLAG_MUT);
     dhoro d24: songkhya = nl(out);
     dhoro bodlano elem5: SynType = ty.elem();
-    dhoro d25: songkhya = dump_type(out, depth + 1, &elem5, item_fn);
+    dhoro d25: songkhya = dump_type(out, depth + 1, &elem5, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_REFERENCE {
     dhoro bodlano lt: nijlekha = notun();
     dhoro lok2: bul = ty.lifetime(&bodlano lt);
@@ -329,12 +332,12 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
     dhoro d30: songkhya = lifetime_or_dash(out, &lt);
     dhoro d31: songkhya = nl(out);
     dhoro bodlano elem6: SynType = ty.elem();
-    dhoro d32: songkhya = dump_type(out, depth + 1, &elem6, item_fn);
+    dhoro d32: songkhya = dump_type(out, depth + 1, &elem6, item_code, item_env);
   } nahole jodi kind == SYN_TYPE_TUPLE {
     dhoro bodlano i4: songkhya = 0;
     jotokkhon i4 < ty.elem_count() {
       dhoro bodlano ety: SynType = ty.elem_at(i4);
-      dhoro d33: songkhya = dump_type(out, depth + 1, &ety, item_fn);
+      dhoro d33: songkhya = dump_type(out, depth + 1, &ety, item_code, item_env);
       i4 = i4 + 1;
     }
   } nahole jodi kind == SYN_TYPE_VERBATIM {
@@ -347,18 +350,18 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &k
 }
 // type tree, or token lines of fallback text when the
 // structured node is missing (raw-capture fallbacks in lib)
-kaj dump_type_or_text(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, text: &nijlekha, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_type_or_text(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, text: &nijlekha, item_code: songkhya, item_env: songkhya) -> songkhya {
   jodi ty.is_empty() == mittha {
-    ferot dump_type(out, depth, ty, item_fn);
+    ferot dump_type(out, depth, ty, item_code, item_env);
   }
   jodi nijlekha_doirgho(text) > 0 {
     ferot dump_tokens_text(out, depth, text, 0, nijlekha_doirgho(text));
   }
-  ferot dump_type(out, depth, ty, item_fn);
+  ferot dump_type(out, depth, ty, item_code, item_env);
 }
 
 // ---------- generics ----------
-kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, whr: &SynGenerics, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, whr: &SynGenerics, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro bodlano params: songkhya = 0;
   jodi gen.is_empty() == mittha { params = gen.param_count(); }
   dhoro bodlano preds: songkhya = 0;
@@ -415,7 +418,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
       dhoro bodlano pty: SynType = gen.param_type(i);
       jodi pty.is_empty() == mittha {
         dhoro p11: songkhya = line1(out, depth + 2, "TYPE");
-        dhoro p12: songkhya = dump_type(out, depth + 3, &pty, item_fn);
+        dhoro p12: songkhya = dump_type(out, depth + 3, &pty, item_code, item_env);
       }
       dhoro bodlano dtext: nijlekha = notun();
       dhoro dok: bul = gen.param_default_text(i, &bodlano dtext);
@@ -428,7 +431,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
         dhoro bodlano dexpr: SynExpr = syn_parse_expr(dview, &bodlano derr);
         jodi derr.is_ok() {
           dhoro p13: songkhya = line1(out, depth + 2, "DEFAULT");
-          dhoro p14: songkhya = dump_expr(out, depth + 3, &dexpr, item_fn);
+          dhoro p14: songkhya = dump_expr(out, depth + 3, &dexpr, item_code, item_env);
         } nahole {
           dhoro p15: songkhya = ln(out, depth + 2);
           dhoro p16: songkhya = add(out, "DEFAULTTEXT ");
@@ -441,7 +444,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
       dhoro bodlano dty: SynType = gen.param_default_type(i);
       jodi dty.is_empty() == mittha {
         dhoro p17: songkhya = line1(out, depth + 2, "DEFAULT");
-        dhoro p18: songkhya = dump_type(out, depth + 3, &dty, item_fn);
+        dhoro p18: songkhya = dump_type(out, depth + 3, &dty, item_code, item_env);
       }
     }
     i = i + 1;
@@ -463,7 +466,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
         dhoro r1: songkhya = line1(out, depth + 2, "PRED type");
         dhoro bodlano pty2: SynType = gen.predicate_type(k);
         jodi use_whr == 1 { pty2 = whr.predicate_type(k); }
-        dhoro r2: songkhya = dump_type(out, depth + 3, &pty2, item_fn);
+        dhoro r2: songkhya = dump_type(out, depth + 3, &pty2, item_code, item_env);
         // GAP: predicate_bound_count exists but there is no
         // predicate bound-text accessor, and the for<...>
         // binder is only in the printed text. PREDTEXT
@@ -554,7 +557,7 @@ kaj dump_expr_qself(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr) -> son
   }
   ferot 0;
 }
-kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_code: songkhya, item_env: songkhya) -> songkhya {
   jodi e.is_empty() {
     ferot line1(out, depth, "EXPR Verbatim");
   }
@@ -625,73 +628,73 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < e.elem_count() {
       dhoro bodlano el: SynExpr = e.elem_at(i);
-      dhoro d1: songkhya = dump_expr(out, depth + 1, &el, item_fn);
+      dhoro d1: songkhya = dump_expr(out, depth + 1, &el, item_code, item_env);
       i = i + 1;
     }
   } nahole jodi kind == SYN_EXPR_TUPLE {
     dhoro bodlano i2: songkhya = 0;
     jotokkhon i2 < e.elem_count() {
       dhoro bodlano el2: SynExpr = e.elem_at(i2);
-      dhoro d2: songkhya = dump_expr(out, depth + 1, &el2, item_fn);
+      dhoro d2: songkhya = dump_expr(out, depth + 1, &el2, item_code, item_env);
       i2 = i2 + 1;
     }
   } nahole jodi kind == SYN_EXPR_ASSIGN {
-    dhoro d3: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
-    dhoro d4: songkhya = dump_expr(out, depth + 1, &c2, item_fn);
+    dhoro d3: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
+    dhoro d4: songkhya = dump_expr(out, depth + 1, &c2, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_BINARY {
-    dhoro d5: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
-    dhoro d6: songkhya = dump_expr(out, depth + 1, &c2, item_fn);
+    dhoro d5: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
+    dhoro d6: songkhya = dump_expr(out, depth + 1, &c2, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_INDEX {
-    dhoro d7: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
-    dhoro d8: songkhya = dump_expr(out, depth + 1, &c2, item_fn);
+    dhoro d7: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
+    dhoro d8: songkhya = dump_expr(out, depth + 1, &c2, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_REPEAT {
-    dhoro d9: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
-    dhoro d10: songkhya = dump_expr(out, depth + 1, &c2, item_fn);
+    dhoro d9: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
+    dhoro d10: songkhya = dump_expr(out, depth + 1, &c2, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_CALL {
-    dhoro d11: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d11: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano i3: songkhya = 0;
     jotokkhon i3 < e.elem_count() {
       dhoro bodlano el3: SynExpr = e.elem_at(i3);
-      dhoro d12: songkhya = dump_expr(out, depth + 1, &el3, item_fn);
+      dhoro d12: songkhya = dump_expr(out, depth + 1, &el3, item_code, item_env);
       i3 = i3 + 1;
     }
   } nahole jodi kind == SYN_EXPR_METHOD_CALL {
-    dhoro d13: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d13: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano i4: songkhya = 0;
     jotokkhon i4 < e.elem_count() {
       dhoro bodlano el4: SynExpr = e.elem_at(i4);
-      dhoro d14: songkhya = dump_expr(out, depth + 1, &el4, item_fn);
+      dhoro d14: songkhya = dump_expr(out, depth + 1, &el4, item_code, item_env);
       i4 = i4 + 1;
     }
   } nahole jodi kind == SYN_EXPR_FIELD {
-    dhoro d15: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d15: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_AWAIT {
-    dhoro d16: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d16: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_TRY {
-    dhoro d17: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d17: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_PAREN {
-    dhoro d18: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d18: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_GROUP {
-    dhoro d19: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d19: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_UNARY {
-    dhoro d20: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d20: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_CAST {
-    dhoro d21: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d21: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro d22: songkhya = line1(out, depth + 1, "TYPE");
     dhoro bodlano cty: SynType = e.type_node();
-    dhoro d23: songkhya = dump_type(out, depth + 2, &cty, item_fn);
+    dhoro d23: songkhya = dump_type(out, depth + 2, &cty, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_REFERENCE {
     dhoro d24: songkhya = ln(out, depth + 1);
     dhoro d25: songkhya = add(out, "FLAGS mut=");
     dhoro d26: songkhya = flag01(out, flags, SYN_NFLAG_MUT);
     dhoro d27: songkhya = nl(out);
-    dhoro d28: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d28: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_RAW_ADDR {
     dhoro d29: songkhya = ln(out, depth + 1);
     dhoro d30: songkhya = add(out, "FLAGS mut=");
     dhoro d31: songkhya = flag01(out, flags, SYN_NFLAG_MUT);
     dhoro d32: songkhya = nl(out);
-    dhoro d33: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d33: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_RANGE {
     dhoro d34: songkhya = ln(out, depth + 1);
     dhoro d35: songkhya = add(out, "FLAGS closed=");
@@ -699,11 +702,11 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
     dhoro d37: songkhya = nl(out);
     jodi c1.is_empty() == mittha {
       dhoro d38: songkhya = line1(out, depth + 1, "START");
-      dhoro d39: songkhya = dump_expr(out, depth + 2, &c1, item_fn);
+      dhoro d39: songkhya = dump_expr(out, depth + 2, &c1, item_code, item_env);
     }
     jodi c2.is_empty() == mittha {
       dhoro d40: songkhya = line1(out, depth + 1, "END");
-      dhoro d41: songkhya = dump_expr(out, depth + 2, &c2, item_fn);
+      dhoro d41: songkhya = dump_expr(out, depth + 2, &c2, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_STRUCT {
     dhoro d42: songkhya = ln(out, depth + 1);
@@ -712,7 +715,7 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
     dhoro d45: songkhya = nl(out);
     dhoro d46: songkhya = dump_expr_qself(out, depth + 1, e);
     dhoro bodlano spath: SynPath = e.path();
-    dhoro d47: songkhya = dump_path(out, depth + 1, &spath, item_fn);
+    dhoro d47: songkhya = dump_path(out, depth + 1, &spath, item_code, item_env);
     dhoro bodlano i5: songkhya = 0;
     jotokkhon i5 < e.field_count() {
       dhoro bodlano fname: nijlekha = notun();
@@ -728,19 +731,19 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
       }
       dhoro f7: songkhya = nl(out);
       dhoro bodlano fex: SynExpr = e.field_expr(i5);
-      dhoro f8: songkhya = dump_expr(out, depth + 2, &fex, item_fn);
+      dhoro f8: songkhya = dump_expr(out, depth + 2, &fex, item_code, item_env);
       i5 = i5 + 1;
     }
     jodi e.has_rest() {
       dhoro f9: songkhya = line1(out, depth + 1, "REST");
       dhoro bodlano rex: SynExpr = e.rest_expr();
       jodi rex.is_empty() == mittha {
-        dhoro f10: songkhya = dump_expr(out, depth + 2, &rex, item_fn);
+        dhoro f10: songkhya = dump_expr(out, depth + 2, &rex, item_code, item_env);
       }
     }
   } nahole jodi kind == SYN_EXPR_MACRO {
     dhoro bodlano mpath: SynPath = e.path();
-    dhoro d48: songkhya = dump_path(out, depth + 1, &mpath, item_fn);
+    dhoro d48: songkhya = dump_path(out, depth + 1, &mpath, item_code, item_env);
     dhoro bodlano mtok: nijlekha = notun();
     dhoro mok: bul = e.macro_tokens(&bodlano mtok);
     dhoro d49: songkhya = dump_macro_text(out, depth + 1, &mtok);
@@ -750,43 +753,43 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
   } nahole jodi kind == SYN_EXPR_PATH {
     dhoro d51: songkhya = dump_expr_qself(out, depth + 1, e);
     dhoro bodlano ppath: SynPath = e.path();
-    dhoro d52: songkhya = dump_path(out, depth + 1, &ppath, item_fn);
+    dhoro d52: songkhya = dump_path(out, depth + 1, &ppath, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_IF {
-    dhoro d53: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d53: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano blk: SynBlock = e.block();
-    dhoro d54: songkhya = dump_block(out, depth + 1, &blk, item_fn);
+    dhoro d54: songkhya = dump_block(out, depth + 1, &blk, item_code, item_env);
     dhoro bodlano els: SynExpr = e.else_expr();
     jodi els.is_empty() == mittha {
       dhoro d55: songkhya = line1(out, depth + 1, "ELSE");
-      dhoro d56: songkhya = dump_expr(out, depth + 2, &els, item_fn);
+      dhoro d56: songkhya = dump_expr(out, depth + 2, &els, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_MATCH {
-    dhoro d57: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d57: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano i6: songkhya = 0;
     jotokkhon i6 < e.arm_count() {
       dhoro d58: songkhya = line1(out, depth + 1, "ARM");
       dhoro bodlano apat: SynPat = e.arm_pat(i6);
-      dhoro d59: songkhya = dump_pat(out, depth + 2, &apat, item_fn);
+      dhoro d59: songkhya = dump_pat(out, depth + 2, &apat, item_code, item_env);
       dhoro bodlano abody: SynExpr = e.arm_body(i6);
-      dhoro d60: songkhya = dump_expr(out, depth + 2, &abody, item_fn);
+      dhoro d60: songkhya = dump_expr(out, depth + 2, &abody, item_code, item_env);
       i6 = i6 + 1;
     }
   } nahole jodi kind == SYN_EXPR_WHILE {
-    dhoro d61: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d61: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano blk2: SynBlock = e.block();
-    dhoro d62: songkhya = dump_block(out, depth + 1, &blk2, item_fn);
+    dhoro d62: songkhya = dump_block(out, depth + 1, &blk2, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_FOR_LOOP {
     dhoro bodlano fpat: SynPat = e.pat();
-    dhoro d63: songkhya = dump_pat(out, depth + 1, &fpat, item_fn);
-    dhoro d64: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d63: songkhya = dump_pat(out, depth + 1, &fpat, item_code, item_env);
+    dhoro d64: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     dhoro bodlano blk3: SynBlock = e.block();
-    dhoro d65: songkhya = dump_block(out, depth + 1, &blk3, item_fn);
+    dhoro d65: songkhya = dump_block(out, depth + 1, &blk3, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_LOOP {
     dhoro bodlano blk4: SynBlock = e.block();
-    dhoro d66: songkhya = dump_block(out, depth + 1, &blk4, item_fn);
+    dhoro d66: songkhya = dump_block(out, depth + 1, &blk4, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_BLOCK {
     dhoro bodlano blk5: SynBlock = e.block();
-    dhoro d67: songkhya = dump_block(out, depth + 1, &blk5, item_fn);
+    dhoro d67: songkhya = dump_block(out, depth + 1, &blk5, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_ASYNC {
     dhoro d68: songkhya = ln(out, depth + 1);
     dhoro d69: songkhya = add(out, "FLAGS move=");
@@ -795,16 +798,16 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
     dhoro d72: songkhya = flag01(out, flags, SYN_EFLAG_MOVE);
     dhoro d73: songkhya = nl(out);
     dhoro bodlano blk6: SynBlock = e.block();
-    dhoro d74: songkhya = dump_block(out, depth + 1, &blk6, item_fn);
+    dhoro d74: songkhya = dump_block(out, depth + 1, &blk6, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_CONST {
     dhoro bodlano blk7: SynBlock = e.block();
-    dhoro d75: songkhya = dump_block(out, depth + 1, &blk7, item_fn);
+    dhoro d75: songkhya = dump_block(out, depth + 1, &blk7, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_UNSAFE {
     dhoro bodlano blk8: SynBlock = e.block();
-    dhoro d76: songkhya = dump_block(out, depth + 1, &blk8, item_fn);
+    dhoro d76: songkhya = dump_block(out, depth + 1, &blk8, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_TRY_BLOCK {
     dhoro bodlano blk9: SynBlock = e.block();
-    dhoro d77: songkhya = dump_block(out, depth + 1, &blk9, item_fn);
+    dhoro d77: songkhya = dump_block(out, depth + 1, &blk9, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_CLOSURE {
     dhoro d78: songkhya = ln(out, depth + 1);
     dhoro d79: songkhya = add(out, "FLAGS move=");
@@ -826,30 +829,30 @@ kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &ka
     jotokkhon i7 < e.param_count() {
       dhoro d88: songkhya = line1(out, depth + 1, "PARAM");
       dhoro bodlano ppat: SynPat = e.param_pat(i7);
-      dhoro d89: songkhya = dump_pat(out, depth + 2, &ppat, item_fn);
+      dhoro d89: songkhya = dump_pat(out, depth + 2, &ppat, item_code, item_env);
       i7 = i7 + 1;
     }
     dhoro bodlano oty: SynType = e.type_node();
     jodi oty.is_empty() == mittha {
       dhoro d90: songkhya = line1(out, depth + 1, "OUTPUT");
-      dhoro d91: songkhya = dump_type(out, depth + 2, &oty, item_fn);
+      dhoro d91: songkhya = dump_type(out, depth + 2, &oty, item_code, item_env);
     }
-    dhoro d92: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d92: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_LET {
     dhoro bodlano lpat: SynPat = e.pat();
-    dhoro d93: songkhya = dump_pat(out, depth + 1, &lpat, item_fn);
-    dhoro d94: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+    dhoro d93: songkhya = dump_pat(out, depth + 1, &lpat, item_code, item_env);
+    dhoro d94: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
   } nahole jodi kind == SYN_EXPR_BREAK {
     jodi c1.is_empty() == mittha {
-      dhoro d95: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+      dhoro d95: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_RETURN {
     jodi c1.is_empty() == mittha {
-      dhoro d96: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+      dhoro d96: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_YIELD {
     jodi c1.is_empty() == mittha {
-      dhoro d97: songkhya = dump_expr(out, depth + 1, &c1, item_fn);
+      dhoro d97: songkhya = dump_expr(out, depth + 1, &c1, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_VERBATIM {
     dhoro bodlano vtext: nijlekha = notun();
@@ -865,7 +868,7 @@ kaj dump_pat_qself(out: &bodlano nijlekha, depth: songkhya, p: &SynPat) -> songk
   jodi (p.flags() & SYN_NFLAG_HAS_QSELF) == 0 { ferot 0; }
   ferot line1(out, depth, "QSELF pos=-1");
 }
-kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_code: songkhya, item_env: songkhya) -> songkhya {
   jodi p.is_empty() {
     ferot line1(out, depth, "PAT Verbatim");
   }
@@ -894,22 +897,22 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
   dhoro bodlano child: SynPat = p.child();
   jodi kind == SYN_PAT_CONST {
     dhoro bodlano blk: SynBlock = p.block();
-    dhoro d1: songkhya = dump_block(out, depth + 1, &blk, item_fn);
+    dhoro d1: songkhya = dump_block(out, depth + 1, &blk, item_code, item_env);
   } nahole jodi kind == SYN_PAT_GUARD {
-    dhoro d2: songkhya = dump_pat(out, depth + 1, &child, item_fn);
+    dhoro d2: songkhya = dump_pat(out, depth + 1, &child, item_code, item_env);
     dhoro d3: songkhya = line1(out, depth + 1, "GUARD");
     dhoro bodlano gex: SynExpr = p.guard_expr();
-    dhoro d4: songkhya = dump_expr(out, depth + 2, &gex, item_fn);
+    dhoro d4: songkhya = dump_expr(out, depth + 2, &gex, item_code, item_env);
   } nahole jodi kind == SYN_PAT_IDENT {
     jodi child.is_empty() == mittha {
-      dhoro d5: songkhya = dump_pat(out, depth + 1, &child, item_fn);
+      dhoro d5: songkhya = dump_pat(out, depth + 1, &child, item_code, item_env);
     }
   } nahole jodi kind == SYN_PAT_LIT {
     dhoro bodlano lit: SynLit = p.lit();
     dhoro d6: songkhya = dump_lit(out, depth + 1, &lit);
   } nahole jodi kind == SYN_PAT_MACRO {
     dhoro bodlano mpath: SynPath = p.path();
-    dhoro d7: songkhya = dump_path(out, depth + 1, &mpath, item_fn);
+    dhoro d7: songkhya = dump_path(out, depth + 1, &mpath, item_code, item_env);
     dhoro bodlano whole: nijlekha = notun();
     dhoro pr: songkhya = p.to_string(&bodlano whole);
     dhoro d8: songkhya = dump_macro_printed(out, depth + 1, &whole, &mpath);
@@ -921,15 +924,15 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < p.elem_count() {
       dhoro bodlano el: SynPat = p.elem_at(i);
-      dhoro d13: songkhya = dump_pat(out, depth + 1, &el, item_fn);
+      dhoro d13: songkhya = dump_pat(out, depth + 1, &el, item_code, item_env);
       i = i + 1;
     }
   } nahole jodi kind == SYN_PAT_PAREN {
-    dhoro d14: songkhya = dump_pat(out, depth + 1, &child, item_fn);
+    dhoro d14: songkhya = dump_pat(out, depth + 1, &child, item_code, item_env);
   } nahole jodi kind == SYN_PAT_PATH {
     dhoro d15: songkhya = dump_pat_qself(out, depth + 1, p);
     dhoro bodlano ppath: SynPath = p.path();
-    dhoro d16: songkhya = dump_path(out, depth + 1, &ppath, item_fn);
+    dhoro d16: songkhya = dump_path(out, depth + 1, &ppath, item_code, item_env);
   } nahole jodi kind == SYN_PAT_RANGE {
     dhoro d17: songkhya = ln(out, depth + 1);
     dhoro d18: songkhya = add(out, "FLAGS closed=");
@@ -938,24 +941,24 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
     dhoro bodlano rex1: SynExpr = p.range_start();
     jodi rex1.is_empty() == mittha {
       dhoro d21: songkhya = line1(out, depth + 1, "START");
-      dhoro d22: songkhya = dump_expr(out, depth + 2, &rex1, item_fn);
+      dhoro d22: songkhya = dump_expr(out, depth + 2, &rex1, item_code, item_env);
     }
     dhoro bodlano rex2: SynExpr = p.range_end();
     jodi rex2.is_empty() == mittha {
       dhoro d23: songkhya = line1(out, depth + 1, "END");
-      dhoro d24: songkhya = dump_expr(out, depth + 2, &rex2, item_fn);
+      dhoro d24: songkhya = dump_expr(out, depth + 2, &rex2, item_code, item_env);
     }
   } nahole jodi kind == SYN_PAT_REFERENCE {
     dhoro d25: songkhya = ln(out, depth + 1);
     dhoro d26: songkhya = add(out, "FLAGS mut=");
     dhoro d27: songkhya = flag01(out, flags, SYN_NFLAG_MUT);
     dhoro d28: songkhya = nl(out);
-    dhoro d29: songkhya = dump_pat(out, depth + 1, &child, item_fn);
+    dhoro d29: songkhya = dump_pat(out, depth + 1, &child, item_code, item_env);
   } nahole jodi kind == SYN_PAT_SLICE {
     dhoro bodlano i2: songkhya = 0;
     jotokkhon i2 < p.elem_count() {
       dhoro bodlano el2: SynPat = p.elem_at(i2);
-      dhoro d30: songkhya = dump_pat(out, depth + 1, &el2, item_fn);
+      dhoro d30: songkhya = dump_pat(out, depth + 1, &el2, item_code, item_env);
       i2 = i2 + 1;
     }
   } nahole jodi kind == SYN_PAT_STRUCT {
@@ -965,7 +968,7 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
     dhoro d34: songkhya = nl(out);
     dhoro d35: songkhya = dump_pat_qself(out, depth + 1, p);
     dhoro bodlano spath: SynPath = p.path();
-    dhoro d36: songkhya = dump_path(out, depth + 1, &spath, item_fn);
+    dhoro d36: songkhya = dump_path(out, depth + 1, &spath, item_code, item_env);
     dhoro bodlano i3: songkhya = 0;
     jotokkhon i3 < p.field_count() {
       dhoro bodlano fname: nijlekha = notun();
@@ -997,31 +1000,31 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
       dhoro f4: songkhya = add(out, " shorthand=");
       dhoro f5: songkhya = addnum(out, shorthand);
       dhoro f6: songkhya = nl(out);
-      dhoro f7: songkhya = dump_pat(out, depth + 2, &fpat, item_fn);
+      dhoro f7: songkhya = dump_pat(out, depth + 2, &fpat, item_code, item_env);
       i3 = i3 + 1;
     }
   } nahole jodi kind == SYN_PAT_TUPLE {
     dhoro bodlano i4: songkhya = 0;
     jotokkhon i4 < p.elem_count() {
       dhoro bodlano el3: SynPat = p.elem_at(i4);
-      dhoro d37: songkhya = dump_pat(out, depth + 1, &el3, item_fn);
+      dhoro d37: songkhya = dump_pat(out, depth + 1, &el3, item_code, item_env);
       i4 = i4 + 1;
     }
   } nahole jodi kind == SYN_PAT_TUPLE_STRUCT {
     dhoro d38: songkhya = dump_pat_qself(out, depth + 1, p);
     dhoro bodlano tpath: SynPath = p.path();
-    dhoro d39: songkhya = dump_path(out, depth + 1, &tpath, item_fn);
+    dhoro d39: songkhya = dump_path(out, depth + 1, &tpath, item_code, item_env);
     dhoro bodlano i5: songkhya = 0;
     jotokkhon i5 < p.elem_count() {
       dhoro bodlano el4: SynPat = p.elem_at(i5);
-      dhoro d40: songkhya = dump_pat(out, depth + 1, &el4, item_fn);
+      dhoro d40: songkhya = dump_pat(out, depth + 1, &el4, item_code, item_env);
       i5 = i5 + 1;
     }
   } nahole jodi kind == SYN_PAT_TYPE {
-    dhoro d41: songkhya = dump_pat(out, depth + 1, &child, item_fn);
+    dhoro d41: songkhya = dump_pat(out, depth + 1, &child, item_code, item_env);
     dhoro d42: songkhya = line1(out, depth + 1, "TYPE");
     dhoro bodlano pty: SynType = p.type_node();
-    dhoro d43: songkhya = dump_type(out, depth + 2, &pty, item_fn);
+    dhoro d43: songkhya = dump_type(out, depth + 2, &pty, item_code, item_env);
   } nahole jodi kind == SYN_PAT_VERBATIM {
     // GAP: SynPat has no text() accessor; to_string is
     // the verbatim token text for this kind.
@@ -1034,7 +1037,7 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(
 }
 
 // ---------- statements / blocks ----------
-kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro kind: songkhya = s.kind();
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "STMT ");
@@ -1056,23 +1059,27 @@ kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: &ka
   dhoro d: songkhya = nl(out);
   jodi kind == SYN_STMT_LOCAL {
     dhoro bodlano pat: SynPat = s.pat();
-    dhoro d1: songkhya = dump_pat(out, depth + 1, &pat, item_fn);
+    dhoro d1: songkhya = dump_pat(out, depth + 1, &pat, item_code, item_env);
     dhoro bodlano init: SynExpr = s.init_expr();
     jodi init.is_empty() == mittha {
       dhoro d2: songkhya = line1(out, depth + 1, "INIT");
-      dhoro d3: songkhya = dump_expr(out, depth + 2, &init, item_fn);
+      dhoro d3: songkhya = dump_expr(out, depth + 2, &init, item_code, item_env);
     }
     dhoro bodlano els: SynBlock = s.else_block();
     jodi els.is_empty() == mittha {
       dhoro d4: songkhya = line1(out, depth + 1, "ELSE");
-      dhoro d5: songkhya = dump_block(out, depth + 2, &els, item_fn);
+      dhoro d5: songkhya = dump_block(out, depth + 2, &els, item_code, item_env);
     }
   } nahole jodi kind == SYN_STMT_ITEM {
     dhoro bodlano item: SynItem = s.item();
-    dhoro d6: songkhya = item_fn(out, depth + 1, &item);
+    // Raw callback words: kaj param is move-only and
+    // &kaj type rejected on 0.12.0 (SY1). thikana_dako4
+    // = code + env + 3 args (out, depth, &item).
+    dhoro bodlano d6: songkhya = 0;
+    onirapod { d6 = thikana_dako4(item_code, item_env, ref_addr(out), depth + 1, ref_addr(&item)); }
   } nahole jodi kind == SYN_STMT_MACRO {
     dhoro bodlano mpath: SynPath = s.path();
-    dhoro d7: songkhya = dump_path(out, depth + 1, &mpath, item_fn);
+    dhoro d7: songkhya = dump_path(out, depth + 1, &mpath, item_code, item_env);
     // GAP: SynStmt has no macro_tokens accessor; recover
     // from to_string (path + "!" + delimited tokens, plus
     // a trailing ";" when semi).
@@ -1088,11 +1095,11 @@ kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: &ka
     dhoro d8: songkhya = dump_macro_printed(out, depth + 1, &trimmed, &mpath);
   } nahole {
     dhoro bodlano ex: SynExpr = s.expr();
-    dhoro d9: songkhya = dump_expr(out, depth + 1, &ex, item_fn);
+    dhoro d9: songkhya = dump_expr(out, depth + 1, &ex, item_code, item_env);
   }
   ferot 0;
 }
-kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "BLOCK stmts=");
   jodi blk.is_empty() {
@@ -1106,7 +1113,7 @@ kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn:
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < blk.stmt_count() {
       dhoro bodlano stmt: SynStmt = blk.stmt_at(i);
-      dhoro g: songkhya = dump_stmt(out, depth + 1, &stmt, item_fn);
+      dhoro g: songkhya = dump_stmt(out, depth + 1, &stmt, item_code, item_env);
       i = i + 1;
     }
   }
@@ -1118,7 +1125,7 @@ kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn:
 // the WHOLE attribute content ("derive (Debug , Clone)",
 // "doc = \"x\""), except doc comments whose tokens are the
 // comment body. Normalize/strip accordingly.
-kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro bodlano norm: nijlekha = notun();
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < nijlekha_doirgho(path) {
@@ -1215,7 +1222,7 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
       dhoro bodlano err2: SynError = syn_error_notun();
       dhoro bodlano ex2: SynExpr = syn_parse_expr(view2, &bodlano err2);
       jodi err2.is_ok() {
-        dhoro f11: songkhya = dump_expr(out, depth + 1, &ex2, item_fn);
+        dhoro f11: songkhya = dump_expr(out, depth + 1, &ex2, item_code, item_env);
       } nahole {
         dhoro f12: songkhya = line1(out, depth + 1, "EXPR_ERROR");
         dhoro f13: songkhya = dump_tokens_text(out, depth + 2, tokens, lo4, hi4);
