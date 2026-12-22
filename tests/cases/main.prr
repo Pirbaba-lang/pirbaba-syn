@@ -828,7 +828,7 @@ kaj meta_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("meta doc comment flag", bul_num(doc.is_doc_comment()), 1);
   dhoro bodlano dlit: SynLit = doc.value_lit(err);
   z = nijlekha_khali(out); ok = dlit.value_string(out, err);
-  pass = pass + eq_text("meta doc value", out, " Doc line.");
+  pass = pass + eq_text("meta doc value", out, "Doc line.");
   dhoro bodlano der: SynMeta = item.attr(1);
   pass = pass + eq_num("meta item derive count", der.list_count(err), 2);
   dhoro bodlano di: SynDeriveInput = item.derive_input();
