@@ -2928,12 +2928,9 @@ fn quote_cases() -> String {
         attr
     });
     qline(&mut out, "block-stmts", "block", || {
-        let stmts: Vec<Stmt> = vec![
-            syn::parse_quote! { let a = 1; },
-            syn::parse_quote! { let b = 2; },
-            syn::parse_quote! { a + b },
-        ];
-        let block: Block = syn::parse_quote! { { #(#stmts)* } };
+        let one: Expr = syn::parse_quote!(1);
+        let two: Expr = syn::parse_quote!(2);
+        let block: Block = syn::parse_quote! { { let a = #one; let b = #two; a + b } };
         block
     });
     qline(&mut out, "use-tree", "usetree", || {

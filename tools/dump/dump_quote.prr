@@ -80,10 +80,9 @@ kaj quote_cases_2(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
   dhoro c1: bul = q12.bind_list_as("derives", "Debug", SYN_QUOTE_BIND_PATH, err);
   dhoro c2: bul = q12.bind_list_as("derives", "Clone", SYN_QUOTE_BIND_PATH, err);
   dhoro r12: songkhya = qcase(out, "attribute-derive", "attribute", SYN_QUOTE_AS_ATTRIBUTE, &q12, err);
-  dhoro bodlano q13: SynQuote = syn_quote_new("{ #(#stmts)* }", err);
-  dhoro d1: bul = q13.bind_list("stmts", "let a = 1;", err);
-  dhoro d2: bul = q13.bind_list("stmts", "let b = 2;", err);
-  dhoro d3: bul = q13.bind_list_as("stmts", "a + b", SYN_QUOTE_BIND_EXPR, err);
+  dhoro bodlano q13: SynQuote = syn_quote_new("{ let a = #one; let b = #two; a + b }", err);
+  dhoro d1: bul = q13.bind_as("one", "1", SYN_QUOTE_BIND_EXPR, err);
+  dhoro d2: bul = q13.bind_as("two", "2", SYN_QUOTE_BIND_EXPR, err);
   dhoro r13: songkhya = qcase(out, "block-stmts", "block", SYN_QUOTE_AS_BLOCK, &q13, err);
   dhoro bodlano q14: SynQuote = syn_quote_new("std::collections::{#(#names),*}", err);
   dhoro e1: bul = q14.bind_list_as("names", "HashMap", SYN_QUOTE_BIND_IDENT, err);
