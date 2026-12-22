@@ -15,6 +15,7 @@ CL45 `boraddo` contents unspecified (explicit zeroing).
 ## Step 1
 
 No new compiler/stdlib problems hit while writing Step 1.
-(CI verdict pending at first push; anything CI surfaces
+(CI green on commit c58a5da, run 50977552057, Pirbaba 0.12.0,
+in-binary cases PASS 144/144; anything later steps surface
 will be logged here as SY1... with a minimal repro before
 the fix round.)
