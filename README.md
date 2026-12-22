@@ -1,0 +1,92 @@
+# pirbaba-syn
+
+A clone of [syn](https://github.com/dtolnay/syn) (the Rust
+syntax parser, v3.0.10) written in
+[Pirbaba](https://github.com/Pirbaba-lang/pirbaba-lang).
+Independent reimplementation for Pirbaba dogfooding;
+behaviour / API-shape copy with attribution, no Rust source
+copied, not affiliated with dtolnay. Every compiler/std
+problem hit is logged in
+[docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
+forwarded to the Pirbaba creator chat.
+
+**Status: Step 1 (package 0.1.0, requires Pirbaba >= 0.12) —
+Rust lexer + TokenStream + first AST item subset.** This is
+not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
+for the honest DONE / PARTIAL / MISSING matrix and
+[docs/API.md](docs/API.md) for the API reference.
+
+One upstream subtlety shapes this repo: syn itself does not
+own the lexer. `TokenStream` / `TokenTree` / `Group` /
+`Punct` / `Literal` / `Span` are
+[proc-macro2](https://github.com/dtolnay/proc-macro2)'s, and
+syn layers the AST on top. Step 1 therefore reimplements
+both layers' cores:
+
+- **Lexer (proc-macro2 layer):** idents (incl. raw `r#`),
+  lifetimes, literals (int/float/str/byte-str/c-str/raw
+  string/char/byte, with suffixes), multi-char punct
+  operators, nested groups `()` `[]` `{}`, plain comments
+  discarded, doc comments as tokens, span per token
+  (line/col/byte), positioned parse errors, TokenStream
+  printing with re-lex roundtrip.
+- **AST (syn layer, subset):** `syn_parse_file` — BOM and
+  shebang handling, inner attributes, and items: `use`,
+  `fn` signatures, `struct`, `enum`, `impl`, `trait`,
+  `const`, `static`, `type` alias, `mod`, `union`,
+  `macro_rules` / macro invocation, `extern crate`,
+  foreign `extern` blocks, trait alias, verbatim fallback.
+  Attributes (outer/inner, Meta path/list/name-value, doc
+  comments), visibility (pub / pub(restricted) / inherited),
+  generics and where-clauses as raw text, fields/variants/
+  members with names and types. Bodies and initializers are
+  captured as token text, not Expr AST (Step 2+ territory).
+
+## Quickstart (English)
+
+Owned text comes back through `nijlekha` out-params (the
+pirbaba-clap pattern). Lean imports only — Pirbaba caps
+total impl methods at ~512 including std (clap CL36), so
+import the std modules you need instead of `use std;`.
+
+```pirbaba
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar syn;
+
+kaj mul() -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano file: SynFile = syn_parse_file(
+    "pub struct Point { pub x: f64, pub y: f64 }", &bodlano err);
+  jodi err.is_ok() == mittha { ferot 1; }
+  dhoro bodlano item: SynItem = file.item(0);
+  // item.kind() == SYN_ITEM_STRUCT, item.member_count() == 2
+  ferot 0;
+}
+```
+
+Banglish and Bangla entry points mirror the English ones
+(1:1:1 law): `syn_token_koro` / `সিন_টোকেন_করো`,
+`syn_file_parse_koro` / `সিন_ফাইল_পার্স_করো`, plus Banglish
+method aliases (`doirgho`, `nam`, `dhoron`, ...). Type
+names stay English because Pirbaba has no type alias
+(pirbaba-clap CL1).
+
+## Build & test
+
+Verification is GitHub Actions CI only (workspace law): CI
+installs the latest released Pirbaba (floor 0.12), builds
+`examples/demo` and `tests/cases`, and runs
+`scripts/run_tests.sh`. No Python anywhere in this repo.
+
+## License
+
+MIT OR Apache-2.0, same as upstream syn
+(`LICENSE-MIT`, `LICENSE-APACHE`).

@@ -1,0 +1,6 @@
+vendor/
+pirbaba.lock
+.pirbaba-cache/
+.pirbaba-prebuilt-objs/
+examples/demo/demo
+tests/cases/syn-cases

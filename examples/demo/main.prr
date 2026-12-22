@@ -1,0 +1,67 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar syn;
+// Demo: parse a small Rust file with pirbaba-syn and list
+// its items (syn::parse_file shape), then tokenize one
+// line and print the TokenStream back.
+kaj print_num(n: songkhya) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano x: songkhya = n;
+  jodi x == 0 { dhoro z: songkhya = chhapao("0"); ferot 0; }
+  jotokkhon x > 0 { rev = rev * 10 + (x % 10); digits = digits + 1; x = x / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro ok: bul = bait_jog(&bodlano out, 48 + (rev % 10));
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot nijlekha_chhapao(&out);
+}
+kaj mul() -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
+  jodi err.is_ok() == mittha {
+    dhoro e: songkhya = bhul_chhapao_line("parse error");
+    ferot 1;
+  }
+  dhoro h: songkhya = chhapao("items: ");
+  dhoro hn: songkhya = print_num(file.item_count());
+  dhoro hnl: songkhya = chhapao_line("");
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < file.item_count() {
+    dhoro bodlano item: SynItem = file.item(i);
+    dhoro bodlano kind_name: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano kind_name);
+    dhoro ok: bul = syn_item_kind_name(item.kind(), &bodlano kind_name);
+    dhoro p1: songkhya = nijlekha_chhapao(&kind_name);
+    dhoro p2: songkhya = chhapao(" ");
+    dhoro bodlano name: nijlekha = nijlekha_notun();
+    dhoro a2: songkhya = nijlekha_shuru(&bodlano name);
+    dhoro ok2: bul = item.name(&bodlano name);
+    dhoro p3: songkhya = nijlekha_chhapao(&name);
+    dhoro p4: songkhya = chhapao(" members=");
+    dhoro p5: songkhya = print_num(item.member_count());
+    dhoro p6: songkhya = chhapao(" attrs=");
+    dhoro p7: songkhya = print_num(item.attr_count());
+    dhoro p8: songkhya = chhapao_line("");
+    i = i + 1;
+  }
+  dhoro bodlano ts: TokenStream = syn_tokenize("let x = a::b::<T>(1);", &bodlano err);
+  dhoro bodlano printed: nijlekha = nijlekha_notun();
+  dhoro a3: songkhya = nijlekha_shuru(&bodlano printed);
+  dhoro pr: songkhya = ts.to_string(&bodlano printed);
+  dhoro q1: songkhya = chhapao("tokens: ");
+  dhoro q2: songkhya = nijlekha_chhapao(&printed);
+  dhoro q3: songkhya = chhapao_line("");
+  ferot 0;
+}

@@ -1,0 +1,423 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar syn;
+// In-binary cases for pirbaba-syn Step 1. Prints PASS n/n,
+// exit 0 only when every case passes.
+kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
+  jodi got == want { ferot 1; }
+  dhoro a: songkhya = bhul_chhapao("FAIL ");
+  dhoro b: songkhya = bhul_chhapao(name);
+  dhoro c: songkhya = bhul_chhapao_line("");
+  ferot 0;
+}
+kaj text_eq(hay: &nijlekha, want: &lekha) -> bul {
+  jodi nijlekha_doirgho(hay) != want.doirgho() { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < want.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(want), i); }
+    jodi nijlekha_bait_e(hay, i) != c { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + needle.doirgho() <= nijlekha_doirgho(hay) {
+    dhoro bodlano ok: songkhya = 1;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < needle.doirgho() {
+      dhoro bodlano c: songkhya = 0;
+      onirapod { c = poro8(lekha_thikana(needle), j); }
+      jodi nijlekha_bait_e(hay, i + j) != c { ok = 0; }
+      j = j + 1;
+    }
+    jodi ok == 1 { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj eq_text(name: &lekha, got: &nijlekha, want: &lekha) -> songkhya {
+  jodi text_eq(got, want) { ferot 1; }
+  dhoro a: songkhya = bhul_chhapao("FAIL ");
+  dhoro b: songkhya = bhul_chhapao(name);
+  dhoro c: songkhya = bhul_chhapao(" got=[");
+  dhoro d: songkhya = nijlekha_chhapao(got);
+  dhoro e: songkhya = bhul_chhapao_line("]");
+  ferot 0;
+}
+kaj has_text(name: &lekha, got: &nijlekha, needle: &lekha) -> songkhya {
+  jodi contains(got, needle) { ferot 1; }
+  dhoro a: songkhya = bhul_chhapao("FAIL ");
+  dhoro b: songkhya = bhul_chhapao(name);
+  dhoro c: songkhya = bhul_chhapao(" got=[");
+  dhoro d: songkhya = nijlekha_chhapao(got);
+  dhoro e: songkhya = bhul_chhapao_line("]");
+  ferot 0;
+}
+kaj fresh() -> nijlekha {
+  dhoro bodlano s: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano s);
+  ferot s;
+}
+kaj tok_text(ts: &TokenStream, i: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro ok: bul = ts.token_text(i, out);
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano out: nijlekha = fresh();
+
+  // ---- lexer: idents, punct ops, literals ----
+  dhoro bodlano ts: TokenStream = syn_tokenize("let mut x = a::b::<T>(1u32, 2.5f64);", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lex ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("lex count", ts.len(), 13);
+  total = total + 1; pass = pass + eq_num("tok0 ident", ts.token_kind(0), SYN_TOK_IDENT);
+  dhoro t1: songkhya = tok_text(&ts, 5, &bodlano out);
+  total = total + 1; pass = pass + eq_text(":: op", &out, "::");
+  dhoro t2: songkhya = tok_text(&ts, 8, &bodlano out);
+  total = total + 1; pass = pass + eq_text("turbofish ::", &out, "::");
+  total = total + 1; pass = pass + eq_num("group kind", ts.token_kind(11), SYN_TOK_GROUP);
+  total = total + 1; pass = pass + eq_num("group delim", ts.token_extra(11), SYN_DELIM_PAREN);
+  dhoro bodlano inner: TokenStream = ts.group_stream(11);
+  total = total + 1; pass = pass + eq_num("group inner count", inner.len(), 3);
+  total = total + 1; pass = pass + eq_num("int lit kind", inner.token_extra(0), SYN_LIT_INT);
+  dhoro t3: songkhya = tok_text(&inner, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("int suffix", &out, "1u32");
+  total = total + 1; pass = pass + eq_num("float lit kind", inner.token_extra(2), SYN_LIT_FLOAT);
+  dhoro t4: songkhya = tok_text(&inner, 2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("float suffix", &out, "2.5f64");
+
+  // ---- raw ident, lifetimes vs char ----
+  dhoro bodlano ts2: TokenStream = syn_tokenize("r#move 'a 'static 'x' '\\n' b'y' '_", &bodlano err);
+  total = total + 1; pass = pass + eq_num("raw/lifetime ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("raw ident kind", ts2.token_kind(0), SYN_TOK_IDENT);
+  total = total + 1; pass = pass + eq_num("raw flag", ts2.token_extra(0), 1);
+  dhoro t5: songkhya = tok_text(&ts2, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("raw text", &out, "r#move");
+  total = total + 1; pass = pass + eq_num("lifetime kind", ts2.token_kind(1), SYN_TOK_LIFETIME);
+  dhoro t6: songkhya = tok_text(&ts2, 2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("static lifetime", &out, "'static");
+  total = total + 1; pass = pass + eq_num("char kind", ts2.token_kind(3), SYN_TOK_LITERAL);
+  total = total + 1; pass = pass + eq_num("char lit", ts2.token_extra(3), SYN_LIT_CHAR);
+  total = total + 1; pass = pass + eq_num("escape char lit", ts2.token_extra(4), SYN_LIT_CHAR);
+  total = total + 1; pass = pass + eq_num("byte lit", ts2.token_extra(5), SYN_LIT_BYTE);
+  total = total + 1; pass = pass + eq_num("underscore lifetime", ts2.token_kind(6), SYN_TOK_LIFETIME);
+
+  // ---- string family ----
+  dhoro bodlano ts3: TokenStream = syn_tokenize("\"hi\\n\" b\"by\" c\"cy\" r\"raw\" r#\"a\"b\"# br##\"x\"## cr#\"z\"#", &bodlano err);
+  total = total + 1; pass = pass + eq_num("strings ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("str count", ts3.len(), 7);
+  total = total + 1; pass = pass + eq_num("str kind", ts3.token_extra(0), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_num("byte str kind", ts3.token_extra(1), SYN_LIT_BYTE_STR);
+  total = total + 1; pass = pass + eq_num("c str kind", ts3.token_extra(2), SYN_LIT_C_STR);
+  total = total + 1; pass = pass + eq_num("raw str kind", ts3.token_extra(3), SYN_LIT_RAW_STR);
+  dhoro t7: songkhya = tok_text(&ts3, 4, &bodlano out);
+  total = total + 1; pass = pass + eq_text("raw hash text", &out, "r#\"a\"b\"#");
+  total = total + 1; pass = pass + eq_num("raw byte str", ts3.token_extra(5), SYN_LIT_BYTE_STR);
+  total = total + 1; pass = pass + eq_num("raw c str", ts3.token_extra(6), SYN_LIT_C_STR);
+
+  // ---- numbers ----
+  dhoro bodlano ts4: TokenStream = syn_tokenize("0xFF_u8 0o17 0b1010 1_000 1e10 1.5e-3 42 1..2 x.0", &bodlano err);
+  total = total + 1; pass = pass + eq_num("numbers ok", err.kind(), 0);
+  dhoro t8: songkhya = tok_text(&ts4, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("hex suffix", &out, "0xFF_u8");
+  total = total + 1; pass = pass + eq_num("exp float", ts4.token_extra(4), SYN_LIT_FLOAT);
+  total = total + 1; pass = pass + eq_num("exp sign float", ts4.token_extra(5), SYN_LIT_FLOAT);
+  dhoro t9: songkhya = tok_text(&ts4, 7, &bodlano out);
+  total = total + 1; pass = pass + eq_text("range not float", &out, "1");
+  dhoro t10: songkhya = tok_text(&ts4, 8, &bodlano out);
+  total = total + 1; pass = pass + eq_text("range op", &out, "..");
+
+  // ---- comments + doc comments ----
+  dhoro bodlano ts5: TokenStream = syn_tokenize("// plain\n/// outer doc\n//! inner doc\n/* block /* nested */ done */ /** block doc */ x", &bodlano err);
+  total = total + 1; pass = pass + eq_num("comments ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("comment tokens", ts5.len(), 4);
+  total = total + 1; pass = pass + eq_num("doc kind", ts5.token_kind(0), SYN_TOK_DOC);
+  total = total + 1; pass = pass + eq_num("doc outer", ts5.token_extra(0), 0);
+  dhoro t11: songkhya = tok_text(&ts5, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("doc body", &out, "outer doc");
+  total = total + 1; pass = pass + eq_num("doc inner", ts5.token_extra(1), 1);
+  dhoro t12: songkhya = tok_text(&ts5, 2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("block doc body", &out, "block doc ");
+
+  // ---- spans ----
+  dhoro bodlano ts6: TokenStream = syn_tokenize("ab\n  cd", &bodlano err);
+  total = total + 1; pass = pass + eq_num("span line", ts6.token_line(1), 2);
+  total = total + 1; pass = pass + eq_num("span col", ts6.token_col(1), 3);
+  total = total + 1; pass = pass + eq_num("span byte", ts6.token_start_byte(1), 5);
+  total = total + 1; pass = pass + eq_num("span end byte", ts6.token_end_byte(1), 7);
+  total = total + 1; pass = pass + eq_num("span end col", ts6.token_end_col(1), 5);
+
+  // ---- punct ops + joint ----
+  dhoro bodlano ts7: TokenStream = syn_tokenize("a+=1 b<<=2 c..=d e->f g=>h i...j", &bodlano err);
+  dhoro t13: songkhya = tok_text(&ts7, 1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("+=", &out, "+=");
+  dhoro t14: songkhya = tok_text(&ts7, 4, &bodlano out);
+  total = total + 1; pass = pass + eq_text("<<=", &out, "<<=");
+  dhoro t15: songkhya = tok_text(&ts7, 7, &bodlano out);
+  total = total + 1; pass = pass + eq_text("..=", &out, "..=");
+  dhoro t16: songkhya = tok_text(&ts7, 16, &bodlano out);
+  total = total + 1; pass = pass + eq_text("...", &out, "...");
+
+  // ---- roundtrip: print, re-lex, same token texts ----
+  dhoro bodlano src8: TokenStream = syn_tokenize("fn f<'a, T: Clone>(x: &'a [T]) -> usize { x.len() + 1 }", &bodlano err);
+  dhoro z8: songkhya = nijlekha_khali(&bodlano out);
+  dhoro pr: songkhya = src8.to_string(&bodlano out);
+  dhoro bodlano printed: nijlekha = fresh();
+  dhoro cp: bul = lekha_jog(&bodlano printed, "fn f < 'a , T : Clone > (x : & 'a [T]) -> usize {x . len () + 1}");
+  total = total + 1; pass = pass + eq_text("printed form", &out, "fn f < 'a , T : Clone > (x : & 'a [T]) -> usize {x . len () + 1}");
+
+  // ---- lexer errors ----
+  dhoro bodlano bad1: TokenStream = syn_tokenize("\"unterminated", &bodlano err);
+  total = total + 1; pass = pass + eq_num("unterminated string", err.kind(), SYN_ERR_UNTERMINATED_STRING);
+  dhoro bodlano bad2: TokenStream = syn_tokenize("fn f( {", &bodlano err);
+  total = total + 1; pass = pass + eq_num("unmatched delim", err.kind(), SYN_ERR_UNMATCHED_DELIMITER);
+  dhoro bodlano bad3: TokenStream = syn_tokenize("/* never closed", &bodlano err);
+  total = total + 1; pass = pass + eq_num("unterminated comment", err.kind(), SYN_ERR_UNTERMINATED_COMMENT);
+  dhoro bodlano bad4: TokenStream = syn_tokenize("a } b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("stray close", err.kind(), SYN_ERR_UNMATCHED_DELIMITER);
+  total = total + 1; pass = pass + eq_num("stray close col", err.col(), 3);
+  dhoro bodlano bad5: TokenStream = syn_tokenize("'ab", &bodlano err);
+  total = total + 1; pass = pass + eq_num("unterminated char", err.kind(), SYN_ERR_UNTERMINATED_CHAR);
+
+  // ---- trilingual entry points ----
+  dhoro bodlano tsbl: TokenStream = syn_token_koro("a b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish tokenize", tsbl.len(), 2);
+  dhoro bodlano tsbn: TokenStream = সিন_টোকেন_করো("a b c", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla tokenize", tsbn.len(), 3);
+
+  // ---- parse_file: full item subset ----
+  dhoro bodlano file: SynFile = syn_parse_file("#!/usr/bin/env rustx\n//! crate docs\n#![allow(dead_code)]\nuse std::collections::HashMap;\nuse std::fmt::{self, Debug};\n/// A point.\n#[derive(Debug, Clone)]\npub struct Point<T> { pub x: T, y: T }\npub struct Pair(pub i32, String);\npub struct Unit;\npub enum Shape { Circle(f64), Rect { w: f64, h: f64 }, None = 3 }\npub trait Draw: Debug { fn draw(&self); const NAME: &'static str; type Out; }\nimpl<T: Clone> Draw for Point<T> { fn draw(&self) {} const NAME: &'static str = \"p\"; type Out = (); }\nimpl Point<i32> { pub fn new(x: i32) -> Self { todo!() } }\npub const MAX: usize = 10;\nstatic mut COUNT: i64 = 0;\npub type Map = HashMap<String, i32>;\npub mod inner { pub fn f() {} struct Hidden; }\nmod decl;\nmacro_rules! m { () => {} }\nextern crate alloc;\nextern \"C\" { fn puts(s: *const u8) -> i32; }\npub async unsafe fn run<'a>(x: &'a str) -> Result<(), Error> where Error: Debug { Ok(()) }\npub(crate) fn helper() {}\nunion U { a: u32, b: f32 }\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("file ok", err.kind(), 0);
+  dhoro z9: songkhya = nijlekha_khali(&bodlano out);
+  dhoro shb: bul = file.shebang(&bodlano out);
+  total = total + 1; pass = pass + eq_text("shebang", &out, "#!/usr/bin/env rustx");
+  total = total + 1; pass = pass + eq_num("inner attrs", file.attr_count(), 2);
+  dhoro z10: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ap: bul = file.attr_path(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("inner doc attr", &out, "doc");
+  dhoro z11: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ap2: bul = file.attr_path(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("inner allow attr", &out, "allow");
+  total = total + 1; pass = pass + eq_num("allow meta list", file.attr_meta(1), SYN_META_LIST);
+  total = total + 1; pass = pass + eq_num("item count", file.item_count(), 20);
+
+  dhoro bodlano it0: SynItem = file.item(0);
+  total = total + 1; pass = pass + eq_num("use kind", it0.kind(), SYN_ITEM_USE);
+  dhoro z12: songkhya = nijlekha_khali(&bodlano out);
+  dhoro d0: bul = it0.detail(&bodlano out);
+  total = total + 1; pass = pass + has_text("use tree", &out, "HashMap");
+  dhoro bodlano it1: SynItem = file.item(1);
+  dhoro z13: songkhya = nijlekha_khali(&bodlano out);
+  dhoro d1: bul = it1.detail(&bodlano out);
+  total = total + 1; pass = pass + has_text("use group", &out, "Debug");
+
+  dhoro bodlano it2: SynItem = file.item(2);
+  total = total + 1; pass = pass + eq_num("struct kind", it2.kind(), SYN_ITEM_STRUCT);
+  dhoro z14: songkhya = nijlekha_khali(&bodlano out);
+  dhoro n2: bul = it2.name(&bodlano out);
+  total = total + 1; pass = pass + eq_text("struct name", &out, "Point");
+  total = total + 1; pass = pass + eq_num("struct vis", it2.vis(), SYN_VIS_PUBLIC);
+  total = total + 1; pass = pass + eq_num("struct attrs", it2.attr_count(), 2);
+  dhoro z15: songkhya = nijlekha_khali(&bodlano out);
+  dhoro at0: bul = it2.attr_path(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("doc attr path", &out, "doc");
+  dhoro z16: songkhya = nijlekha_khali(&bodlano out);
+  dhoro at1: bul = it2.attr_tokens(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("doc attr body", &out, "A point.");
+  dhoro z17: songkhya = nijlekha_khali(&bodlano out);
+  dhoro at2: bul = it2.attr_path(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("derive attr", &out, "derive");
+  dhoro z18: songkhya = nijlekha_khali(&bodlano out);
+  dhoro g2: bul = it2.generics(&bodlano out);
+  total = total + 1; pass = pass + eq_text("struct generics", &out, "T");
+  total = total + 1; pass = pass + eq_num("struct fields", it2.member_count(), 2);
+  dhoro z19: songkhya = nijlekha_khali(&bodlano out);
+  dhoro m0: bul = it2.member_name(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("field name", &out, "x");
+  total = total + 1; pass = pass + eq_num("field vis", it2.member_vis(0), SYN_VIS_PUBLIC);
+  dhoro z20: songkhya = nijlekha_khali(&bodlano out);
+  dhoro mt1: bul = it2.member_type(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("field type", &out, "T");
+  total = total + 1; pass = pass + eq_num("struct named flag", (it2.flags() & SYN_FLAG_NAMED), SYN_FLAG_NAMED);
+
+  dhoro bodlano it3: SynItem = file.item(3);
+  total = total + 1; pass = pass + eq_num("tuple fields", it3.member_count(), 2);
+  total = total + 1; pass = pass + eq_num("tuple flag", (it3.flags() & SYN_FLAG_TUPLE), SYN_FLAG_TUPLE);
+  dhoro z21: songkhya = nijlekha_khali(&bodlano out);
+  dhoro mt3: bul = it3.member_type(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("tuple field type", &out, "String");
+  dhoro bodlano it4: SynItem = file.item(4);
+  total = total + 1; pass = pass + eq_num("unit flag", (it4.flags() & SYN_FLAG_UNIT), SYN_FLAG_UNIT);
+
+  dhoro bodlano it5: SynItem = file.item(5);
+  total = total + 1; pass = pass + eq_num("enum kind", it5.kind(), SYN_ITEM_ENUM);
+  total = total + 1; pass = pass + eq_num("enum variants", it5.member_count(), 3);
+  dhoro z22: songkhya = nijlekha_khali(&bodlano out);
+  dhoro v0: bul = it5.member_name(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("variant name", &out, "Circle");
+  dhoro z23: songkhya = nijlekha_khali(&bodlano out);
+  dhoro vt0: bul = it5.member_type(0, &bodlano out);
+  total = total + 1; pass = pass + has_text("variant tuple", &out, "f64");
+  dhoro z24: songkhya = nijlekha_khali(&bodlano out);
+  dhoro vd2: bul = it5.member_extra(2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("variant discriminant", &out, "3");
+
+  dhoro bodlano it6: SynItem = file.item(6);
+  total = total + 1; pass = pass + eq_num("trait kind", it6.kind(), SYN_ITEM_TRAIT);
+  dhoro z25: songkhya = nijlekha_khali(&bodlano out);
+  dhoro tb: bul = it6.detail(&bodlano out);
+  total = total + 1; pass = pass + eq_text("trait bounds", &out, "Debug");
+  total = total + 1; pass = pass + eq_num("trait members", it6.member_count(), 3);
+  total = total + 1; pass = pass + eq_num("trait fn member", it6.member_kind(0), SYN_MEMBER_FN);
+  total = total + 1; pass = pass + eq_num("trait const member", it6.member_kind(1), SYN_MEMBER_CONST);
+  total = total + 1; pass = pass + eq_num("trait type member", it6.member_kind(2), SYN_MEMBER_TYPE);
+
+  dhoro bodlano it7: SynItem = file.item(7);
+  total = total + 1; pass = pass + eq_num("impl kind", it7.kind(), SYN_ITEM_IMPL);
+  dhoro z26: songkhya = nijlekha_khali(&bodlano out);
+  dhoro itr: bul = it7.extra(&bodlano out);
+  total = total + 1; pass = pass + eq_text("impl trait", &out, "Draw");
+  dhoro z27: songkhya = nijlekha_khali(&bodlano out);
+  dhoro iself: bul = it7.detail(&bodlano out);
+  total = total + 1; pass = pass + has_text("impl self type", &out, "Point");
+  dhoro z28: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ig: bul = it7.generics(&bodlano out);
+  total = total + 1; pass = pass + has_text("impl generics", &out, "Clone");
+  total = total + 1; pass = pass + eq_num("impl members", it7.member_count(), 3);
+
+  dhoro bodlano it8: SynItem = file.item(8);
+  dhoro z29: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ie8: bul = it8.extra(&bodlano out);
+  total = total + 1; pass = pass + eq_text("inherent impl no trait", &out, "");
+  total = total + 1; pass = pass + eq_num("inherent members", it8.member_count(), 1);
+  dhoro z30: songkhya = nijlekha_khali(&bodlano out);
+  dhoro im8: bul = it8.member_name(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("impl fn name", &out, "new");
+
+  dhoro bodlano it9: SynItem = file.item(9);
+  total = total + 1; pass = pass + eq_num("const kind", it9.kind(), SYN_ITEM_CONST);
+  dhoro z31: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ct: bul = it9.detail(&bodlano out);
+  total = total + 1; pass = pass + eq_text("const type", &out, "usize");
+  dhoro z32: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ce: bul = it9.extra(&bodlano out);
+  total = total + 1; pass = pass + eq_text("const expr", &out, "10");
+  dhoro bodlano it10: SynItem = file.item(10);
+  total = total + 1; pass = pass + eq_num("static kind", it10.kind(), SYN_ITEM_STATIC);
+  total = total + 1; pass = pass + eq_num("static mut flag", (it10.flags() & SYN_FLAG_MUT), SYN_FLAG_MUT);
+
+  dhoro bodlano it11: SynItem = file.item(11);
+  total = total + 1; pass = pass + eq_num("type kind", it11.kind(), SYN_ITEM_TYPE);
+  dhoro z33: songkhya = nijlekha_khali(&bodlano out);
+  dhoro tt: bul = it11.detail(&bodlano out);
+  total = total + 1; pass = pass + has_text("type alias target", &out, "HashMap");
+
+  dhoro bodlano it12: SynItem = file.item(12);
+  total = total + 1; pass = pass + eq_num("mod kind", it12.kind(), SYN_ITEM_MOD);
+  total = total + 1; pass = pass + eq_num("mod inline flag", (it12.flags() & SYN_FLAG_INLINE_MOD), SYN_FLAG_INLINE_MOD);
+  total = total + 1; pass = pass + eq_num("mod inner items", it12.member_count(), 2);
+  dhoro bodlano it13: SynItem = file.item(13);
+  total = total + 1; pass = pass + eq_num("mod decl members", it13.member_count(), 0);
+
+  dhoro bodlano it14: SynItem = file.item(14);
+  total = total + 1; pass = pass + eq_num("macro kind", it14.kind(), SYN_ITEM_MACRO);
+  dhoro z34: songkhya = nijlekha_khali(&bodlano out);
+  dhoro mn: bul = it14.name(&bodlano out);
+  total = total + 1; pass = pass + eq_text("macro name", &out, "m");
+
+  dhoro bodlano it15: SynItem = file.item(15);
+  total = total + 1; pass = pass + eq_num("extern crate kind", it15.kind(), SYN_ITEM_EXTERN_CRATE);
+  dhoro bodlano it16: SynItem = file.item(16);
+  total = total + 1; pass = pass + eq_num("foreign mod kind", it16.kind(), SYN_ITEM_FOREIGN_MOD);
+  total = total + 1; pass = pass + eq_num("foreign members", it16.member_count(), 1);
+  dhoro z35: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fm: bul = it16.member_name(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("foreign fn name", &out, "puts");
+
+  dhoro bodlano it17: SynItem = file.item(17);
+  total = total + 1; pass = pass + eq_num("fn kind", it17.kind(), SYN_ITEM_FN);
+  total = total + 1; pass = pass + eq_num("fn async flag", (it17.flags() & SYN_FLAG_ASYNC), SYN_FLAG_ASYNC);
+  total = total + 1; pass = pass + eq_num("fn unsafe flag", (it17.flags() & SYN_FLAG_UNSAFE), SYN_FLAG_UNSAFE);
+  total = total + 1; pass = pass + eq_num("fn inputs", it17.count1(), 1);
+  total = total + 1; pass = pass + eq_num("fn has body", it17.count2(), 1);
+  dhoro z36: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fr: bul = it17.extra(&bodlano out);
+  total = total + 1; pass = pass + has_text("fn return", &out, "Result");
+  dhoro z37: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fw: bul = it17.where_clause(&bodlano out);
+  total = total + 1; pass = pass + has_text("fn where", &out, "Debug");
+  dhoro z38: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fg: bul = it17.generics(&bodlano out);
+  total = total + 1; pass = pass + eq_text("fn generics", &out, "'a");
+
+  // items after the fn: helper + union were items 18,19 in
+  // source order only if count matches; assert via fresh parse
+  dhoro bodlano file2: SynFile = syn_parse_file("pub(crate) fn helper() {}\nunion U { a: u32, b: f32 }\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("file2 ok", err.kind(), 0);
+  dhoro bodlano h0: SynItem = file2.item(0);
+  total = total + 1; pass = pass + eq_num("restricted vis", h0.vis(), SYN_VIS_RESTRICTED);
+  dhoro z39: songkhya = nijlekha_khali(&bodlano out);
+  dhoro hv: bul = h0.vis_text(&bodlano out);
+  total = total + 1; pass = pass + eq_text("restricted vis text", &out, "crate");
+  dhoro bodlano h1: SynItem = file2.item(1);
+  total = total + 1; pass = pass + eq_num("union kind", h1.kind(), SYN_ITEM_UNION);
+  total = total + 1; pass = pass + eq_num("union fields", h1.member_count(), 2);
+
+  // ---- parse errors ----
+  dhoro bodlano badf: SynFile = syn_parse_file("pub struct { x: i32 }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expected ident err", err.kind(), SYN_ERR_EXPECTED_IDENT);
+  total = total + 1; pass = pass + eq_num("err line", err.line(), 1);
+  dhoro bodlano badf2: SynFile = syn_parse_file("fn f() {}\nstruct S {", &bodlano err);
+  total = total + 1; pass = pass + eq_num("lex err in file", err.kind(), SYN_ERR_UNMATCHED_DELIMITER);
+
+  // ---- verbatim + macro invocation items ----
+  dhoro bodlano file3: SynFile = syn_parse_file("thread_local! { static X: i32 = 1; }\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("macro invoke ok", err.kind(), 0);
+  dhoro bodlano v0: SynItem = file3.item(0);
+  total = total + 1; pass = pass + eq_num("macro invoke kind", v0.kind(), SYN_ITEM_MACRO);
+
+  dhoro a: songkhya = chhapao("PASS ");
+  dhoro bodlano num: nijlekha = fresh();
+  // print pass/total via bait loop
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano n: songkhya = pass;
+  jodi n == 0 { dhoro z40: songkhya = chhapao("0"); }
+  jotokkhon n > 0 { rev = rev * 10 + (n % 10); digits = digits + 1; n = n / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro bodlano s: nijlekha = fresh();
+    dhoro ok: bul = bait_jog(&bodlano s, 48 + (rev % 10));
+    dhoro pr2: songkhya = nijlekha_chhapao(&s);
+    rev = rev / 10;
+    i = i + 1;
+  }
+  dhoro slash: songkhya = chhapao("/");
+  dhoro bodlano rev2: songkhya = 0;
+  dhoro bodlano digits2: songkhya = 0;
+  dhoro bodlano n2: songkhya = total;
+  jotokkhon n2 > 0 { rev2 = rev2 * 10 + (n2 % 10); digits2 = digits2 + 1; n2 = n2 / 10; }
+  dhoro bodlano i2: songkhya = 0;
+  jotokkhon i2 < digits2 {
+    dhoro bodlano s2: nijlekha = fresh();
+    dhoro ok2: bul = bait_jog(&bodlano s2, 48 + (rev2 % 10));
+    dhoro pr3: songkhya = nijlekha_chhapao(&s2);
+    rev2 = rev2 / 10;
+    i2 = i2 + 1;
+  }
+  dhoro nl: songkhya = chhapao_line("");
+  jodi pass == total { ferot 0; }
+  ferot 1;
+}

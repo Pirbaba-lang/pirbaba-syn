@@ -1,0 +1,2112 @@
+// pirbaba-syn — a Pirbaba copy of dtolnay/syn (Rust syntax
+// parser), Step 1. Independent reimplementation for Pirbaba
+// dogfooding; no Rust source copied, not affiliated with
+// dtolnay. Upstream reference: syn 3.0.10 @7774c5a (MIT OR
+// Apache-2.0). Note the upstream split: syn itself does not
+// own the lexer — TokenStream/TokenTree/Group/Punct/Literal/
+// Span are proc-macro2's, and syn layers the AST on top.
+// Step 1 therefore reimplements both layers' cores in
+// Pirbaba (Banglish source): (a) a Rust lexer producing a
+// TokenStream (idents incl. raw, lifetimes, literals, punct,
+// groups, doc comments, spans, positioned errors), and
+// (b) a first AST layer parsing a file's item subset (use,
+// fn, struct, enum, impl, trait, const, static, type, mod,
+// union, macro_rules, extern crate/mod, attributes,
+// visibility, generics/where as raw text). Bodies and
+// initializers are captured as token text, not Expr AST —
+// see docs/PARITY.md for the honest have/partial/missing
+// matrix and docs/PIRBABA_PROBLEMS.md for compiler problems
+// hit (SY1...).
+//
+// Design: TokenStream / SynFile / SynItem / SynError are
+// handle structs (one songkhya = address of a word buffer),
+// the pirbaba-clap pattern. Type names stay English (no type
+// alias in Pirbaba, clap CL1); Banglish + Bangla aliases
+// cover the main entry points (1:1:1 law). Owned text comes
+// back through nijlekha out-params, like pirbaba-clap.
+// Lean std imports only (clap CL36 method-cap budget).
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+
+// ---- token kinds (proc-macro2 TokenTree, plus doc/lifetime) ----
+// Upstream proc-macro2 has Group/Ident/Punct/Literal only:
+// lifetimes arrive as Punct('\'', Joint)+Ident and doc
+// comments as #[doc = "..."] attribute tokens. Step 1 keeps
+// LIFETIME and DOC as first-class token kinds instead (a
+// documented deviation, docs/PARITY.md): it makes the AST
+// layer simpler and loses no information.
+sthir SYN_TOK_IDENT: songkhya = 1;
+sthir SYN_TOK_LIFETIME: songkhya = 2;
+sthir SYN_TOK_LITERAL: songkhya = 3;
+sthir SYN_TOK_PUNCT: songkhya = 4;
+sthir SYN_TOK_GROUP: songkhya = 5;
+sthir SYN_TOK_DOC: songkhya = 6;
+sthir token_porichoy: songkhya = 1;
+sthir token_jibonkal: songkhya = 2;
+sthir token_akkhrik: songkhya = 3;
+sthir token_biram: songkhya = 4;
+sthir token_dol: songkhya = 5;
+sthir token_nothi: songkhya = 6;
+স্থির টোকেন_পরিচয়: সংখ্যা = ১;
+স্থির টোকেন_জীবনকাল: সংখ্যা = ২;
+স্থির টোকেন_আক্ষরিক: সংখ্যা = ৩;
+স্থির টোকেন_বিরাম: সংখ্যা = ৪;
+স্থির টোকেন_দল: সংখ্যা = ৫;
+স্থির টোকেন_নথি: সংখ্যা = ৬;
+
+// ---- delimiters (proc-macro2 Delimiter) ----
+sthir SYN_DELIM_PAREN: songkhya = 1;
+sthir SYN_DELIM_BRACKET: songkhya = 2;
+sthir SYN_DELIM_BRACE: songkhya = 3;
+sthir SYN_DELIM_NONE: songkhya = 0;
+
+// ---- literal kinds (syn Lit variants, lexed form) ----
+sthir SYN_LIT_STR: songkhya = 1;
+sthir SYN_LIT_BYTE_STR: songkhya = 2;
+sthir SYN_LIT_C_STR: songkhya = 3;
+sthir SYN_LIT_RAW_STR: songkhya = 4;
+sthir SYN_LIT_CHAR: songkhya = 5;
+sthir SYN_LIT_BYTE: songkhya = 6;
+sthir SYN_LIT_INT: songkhya = 7;
+sthir SYN_LIT_FLOAT: songkhya = 8;
+
+// ---- item kinds (syn Item variants; subset parsed in Step 1) ----
+sthir SYN_ITEM_USE: songkhya = 1;
+sthir SYN_ITEM_FN: songkhya = 2;
+sthir SYN_ITEM_STRUCT: songkhya = 3;
+sthir SYN_ITEM_ENUM: songkhya = 4;
+sthir SYN_ITEM_IMPL: songkhya = 5;
+sthir SYN_ITEM_TRAIT: songkhya = 6;
+sthir SYN_ITEM_CONST: songkhya = 7;
+sthir SYN_ITEM_STATIC: songkhya = 8;
+sthir SYN_ITEM_TYPE: songkhya = 9;
+sthir SYN_ITEM_MOD: songkhya = 10;
+sthir SYN_ITEM_UNION: songkhya = 11;
+sthir SYN_ITEM_MACRO: songkhya = 12;
+sthir SYN_ITEM_EXTERN_CRATE: songkhya = 13;
+sthir SYN_ITEM_FOREIGN_MOD: songkhya = 14;
+sthir SYN_ITEM_TRAIT_ALIAS: songkhya = 15;
+sthir SYN_ITEM_VERBATIM: songkhya = 16;
+
+// ---- visibility (syn Visibility) ----
+sthir SYN_VIS_INHERITED: songkhya = 0;
+sthir SYN_VIS_PUBLIC: songkhya = 1;
+sthir SYN_VIS_RESTRICTED: songkhya = 2;
+
+// ---- attribute meta kinds (syn Meta) ----
+sthir SYN_META_PATH: songkhya = 1;
+sthir SYN_META_LIST: songkhya = 2;
+sthir SYN_META_NAME_VALUE: songkhya = 3;
+
+// ---- member kinds (fields / variants / impl+trait items) ----
+sthir SYN_MEMBER_FIELD: songkhya = 1;
+sthir SYN_MEMBER_VARIANT: songkhya = 2;
+sthir SYN_MEMBER_FN: songkhya = 3;
+sthir SYN_MEMBER_CONST: songkhya = 4;
+sthir SYN_MEMBER_TYPE: songkhya = 5;
+sthir SYN_MEMBER_ITEM: songkhya = 6;
+sthir SYN_MEMBER_MACRO: songkhya = 7;
+
+// ---- error kinds ----
+sthir SYN_ERR_NONE: songkhya = 0;
+sthir SYN_ERR_UNTERMINATED_STRING: songkhya = 1;
+sthir SYN_ERR_UNTERMINATED_COMMENT: songkhya = 2;
+sthir SYN_ERR_UNTERMINATED_CHAR: songkhya = 3;
+sthir SYN_ERR_UNMATCHED_DELIMITER: songkhya = 4;
+sthir SYN_ERR_UNEXPECTED_CHAR: songkhya = 5;
+sthir SYN_ERR_EXPECTED_IDENT: songkhya = 6;
+sthir SYN_ERR_EXPECTED_TOKEN: songkhya = 7;
+sthir SYN_ERR_UNEXPECTED_EOF: songkhya = 8;
+
+// ---- item flag bits (fn modifiers / struct+mod shape) ----
+sthir SYN_FLAG_CONST: songkhya = 1;
+sthir SYN_FLAG_ASYNC: songkhya = 2;
+sthir SYN_FLAG_UNSAFE: songkhya = 4;
+sthir SYN_FLAG_EXTERN: songkhya = 8;
+sthir SYN_FLAG_MUT: songkhya = 16;
+sthir SYN_FLAG_NEGATIVE_IMPL: songkhya = 32;
+sthir SYN_FLAG_UNIT: songkhya = 64;
+sthir SYN_FLAG_TUPLE: songkhya = 128;
+sthir SYN_FLAG_NAMED: songkhya = 256;
+sthir SYN_FLAG_INLINE_MOD: songkhya = 512;
+sthir SYN_FLAG_DEFAULT: songkhya = 1024;
+
+// ---- handle types ----
+kathamo TokenStream { gopon st: songkhya }
+kathamo SynFile { gopon st: songkhya }
+kathamo SynItem { gopon st: songkhya }
+kathamo SynError { gopon st: songkhya }
+
+// Buffer layouts (words):
+// TokenStream: 0 toks_p 1 toks_n 2 toks_cap 3 src_p 4 src_l
+// token (12): 0 kind 1 text_p 2 text_l 3 start_byte 4 end_byte
+//   5 start_line 6 start_col 7 end_line 8 end_col
+//   9 extra (delim / lit kind / raw flag / doc inner flag /
+//   punct joint flag) 10 child stream buf (groups) 11 spare
+// SynError: 0 kind 1 msg_p 2 msg_l 3 line 4 col 5 byte
+// SynFile: 0 items_p 1 items_n 2 items_cap 3 shebang_p
+//   4 shebang_l 5 attrs_p 6 attrs_n 7 attrs_cap 8 src_p 9 src_l
+// item (28): 0 kind 1 name_p 2 name_l 3 vis 4 vis_p 5 vis_l
+//   6 attrs_p 7 attrs_n 8 attrs_cap 9 detail_p 10 detail_l
+//   11 extra_p 12 extra_l 13 count1 14 count2 15 start_byte
+//   16 end_byte 17 start_line 18 start_col 19 flags
+//   20 generics_p 21 generics_l 22 where_p 23 where_l
+//   24 members_p 25 members_n 26 members_cap 27 spare
+// attr (6): 0 inner flag 1 path_p 2 path_l 3 tokens_p
+//   4 tokens_l 5 meta kind
+// member (8): 0 kind 1 name_p 2 name_l 3 type_p 4 type_l
+//   5 vis 6 extra_p 7 extra_l
+// lexer (12): 0 src_p 1 src_l 2 pos 3 line 4 col
+//   5 err_kind 6 err_p 7 err_l 8 err_line 9 err_col
+//   10 err_byte 11 spare
+// parser (6): 0 stream buf 1 idx 2 err_kind 3 err_p
+//   4 err_l 5 err_token_idx
+
+shorashori kaj sy_w(buf: songkhya, idx: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { ferot poro64(buf, idx); }
+}
+shorashori kaj sy_wset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { dhoro r: songkhya = lekho64(buf, idx, v); ferot v; }
+}
+shorashori kaj sy_b(p: songkhya, i: songkhya) -> songkhya {
+  jodi p == 0 { ferot 0; }
+  onirapod { ferot poro8(p, i); }
+}
+// zeroed word buffer; boraddo contents are unspecified on
+// 0.12 (clap CL45), so zero explicitly, always.
+kaj sy_buf(words: songkhya) -> songkhya {
+  dhoro buf: songkhya = boraddo(words * 8);
+  jodi buf == 0 { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < words {
+    dhoro z: songkhya = sy_wset(buf, i, 0);
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj sy_dup(p: songkhya, len: songkhya) -> songkhya {
+  dhoro buf: songkhya = boraddo(len + 1);
+  jodi buf == 0 { ferot 0; }
+  jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(buf, p, len); } }
+  onirapod { dhoro z: songkhya = lekho8(buf, len, 0); }
+  ferot buf;
+}
+kaj sy_lekha_ptr(s: &lekha) -> songkhya {
+  onirapod { ferot lekha_thikana(s); }
+}
+kaj sy_dup_lekha(s: &lekha) -> songkhya {
+  ferot sy_dup(sy_lekha_ptr(s), s.doirgho());
+}
+kaj sy_set_text(buf: songkhya, pidx: songkhya, lidx: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro z: songkhya = sy_wset(buf, pidx, sy_dup(p, len));
+  dhoro z2: songkhya = sy_wset(buf, lidx, len);
+  ferot buf;
+}
+kaj sy_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
+  jodi len != qlen { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    jodi sy_b(p, i) != sy_b(q, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj sy_eq_lekha(p: songkhya, len: songkhya, s: &lekha) -> bul {
+  ferot sy_ptr_eq(p, len, sy_lekha_ptr(s), s.doirgho());
+}
+// append ptr/len bytes to a nijlekha out-param
+kaj sy_jog_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro ok: bul = bait_jog(out, sy_b(p, i));
+    i = i + 1;
+  }
+  ferot len;
+}
+kaj sy_jog(out: &bodlano nijlekha, s: &lekha) -> songkhya {
+  dhoro ok: bul = lekha_jog(out, s);
+  ferot s.doirgho();
+}
+kaj sy_jog_num(out: &bodlano nijlekha, x: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = x;
+  jodi n < 0 { dhoro a: songkhya = sy_jog(out, "-"); n = 0 - n; }
+  jodi n == 0 { ferot sy_jog(out, "0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  jotokkhon n > 0 { rev = rev * 10 + (n % 10); digits = digits + 1; n = n / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro ok: bul = bait_jog(out, 48 + (rev % 10));
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot digits;
+}
+// growable word-array push: arr buf words (p, n, cap) at
+// base+off.., record stride words; returns record address.
+kaj sy_arr_push(base: songkhya, off: songkhya, stride: songkhya) -> songkhya {
+  dhoro n: songkhya = sy_w(base, off + 1);
+  dhoro cap: songkhya = sy_w(base, off + 2);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = sy_buf(ncap * stride);
+    dhoro op: songkhya = sy_w(base, off);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * stride * 8); } }
+    }
+    dhoro z: songkhya = sy_wset(base, off, np);
+    dhoro z2: songkhya = sy_wset(base, off + 2, ncap);
+  }
+  dhoro z3: songkhya = sy_wset(base, off + 1, n + 1);
+  ferot sy_w(base, off) + n * stride * 8;
+}
+kaj sy_err_make(kind: songkhya, msg: &lekha, line: songkhya, col: songkhya, byte: songkhya) -> songkhya {
+  dhoro e: songkhya = sy_buf(6);
+  dhoro z0: songkhya = sy_wset(e, 0, kind);
+  dhoro z1: songkhya = sy_set_text(e, 1, 2, sy_lekha_ptr(msg), msg.doirgho());
+  dhoro z3: songkhya = sy_wset(e, 3, line);
+  dhoro z4: songkhya = sy_wset(e, 4, col);
+  dhoro z5: songkhya = sy_wset(e, 5, byte);
+  ferot e;
+}
+
+// ================= lexer (proc-macro2 layer) =================
+kaj sy_is_space(c: songkhya) -> bul {
+  jodi c == 32 { ferot sotto; }
+  jodi c == 9 { ferot sotto; }
+  jodi c == 10 { ferot sotto; }
+  jodi c == 13 { ferot sotto; }
+  ferot mittha;
+}
+kaj sy_is_digit(c: songkhya) -> bul {
+  jodi c >= 48 { jodi c <= 57 { ferot sotto; } }
+  ferot mittha;
+}
+kaj sy_is_alpha(c: songkhya) -> bul {
+  jodi c >= 65 { jodi c <= 90 { ferot sotto; } }
+  jodi c >= 97 { jodi c <= 122 { ferot sotto; } }
+  ferot mittha;
+}
+// Ident start/continue: ASCII + any non-ASCII byte. This is
+// deliberately wider than Rust's XID tables (unicode-ident
+// upstream): Step 1 accepts every UTF-8 ident and does not
+// validate XID or reject confusables (docs/PARITY.md).
+kaj sy_is_ident_start(c: songkhya) -> bul {
+  jodi sy_is_alpha(c) { ferot sotto; }
+  jodi c == 95 { ferot sotto; }
+  jodi c >= 128 { ferot sotto; }
+  ferot mittha;
+}
+kaj sy_is_ident_cont(c: songkhya) -> bul {
+  jodi sy_is_ident_start(c) { ferot sotto; }
+  jodi sy_is_digit(c) { ferot sotto; }
+  ferot mittha;
+}
+kaj sy_is_hex(c: songkhya) -> bul {
+  jodi sy_is_digit(c) { ferot sotto; }
+  jodi c >= 97 { jodi c <= 102 { ferot sotto; } }
+  jodi c >= 65 { jodi c <= 70 { ferot sotto; } }
+  ferot mittha;
+}
+kaj sy_lx_peek(lx: songkhya, ahead: songkhya) -> songkhya {
+  dhoro pos: songkhya = sy_w(lx, 2) + ahead;
+  jodi pos >= sy_w(lx, 1) { ferot 0 - 1; }
+  ferot sy_b(sy_w(lx, 0), pos);
+}
+kaj sy_lx_bump(lx: songkhya) -> songkhya {
+  dhoro pos: songkhya = sy_w(lx, 2);
+  jodi pos >= sy_w(lx, 1) { ferot 0 - 1; }
+  dhoro c: songkhya = sy_b(sy_w(lx, 0), pos);
+  dhoro z: songkhya = sy_wset(lx, 2, pos + 1);
+  jodi c == 10 {
+    dhoro z2: songkhya = sy_wset(lx, 3, sy_w(lx, 3) + 1);
+    dhoro z3: songkhya = sy_wset(lx, 4, 1);
+  } nahole {
+    // column counts codepoints, not bytes: continuation
+    // bytes (128..191) do not advance the column.
+    jodi c < 128 { dhoro z4: songkhya = sy_wset(lx, 4, sy_w(lx, 4) + 1); }
+    nahole jodi c >= 192 { dhoro z5: songkhya = sy_wset(lx, 4, sy_w(lx, 4) + 1); }
+  }
+  ferot c;
+}
+kaj sy_lx_err(lx: songkhya, kind: songkhya, msg: &lekha) -> bul {
+  jodi sy_w(lx, 5) != 0 { ferot mittha; }
+  dhoro z0: songkhya = sy_wset(lx, 5, kind);
+  dhoro z1: songkhya = sy_set_text(lx, 6, 7, sy_lekha_ptr(msg), msg.doirgho());
+  dhoro z8: songkhya = sy_wset(lx, 8, sy_w(lx, 3));
+  dhoro z9: songkhya = sy_wset(lx, 9, sy_w(lx, 4));
+  dhoro z10: songkhya = sy_wset(lx, 10, sy_w(lx, 2));
+  ferot mittha;
+}
+// push one token; text is src[start..end]
+kaj sy_tok_push(stream: songkhya, kind: songkhya, src: songkhya, start: songkhya, end: songkhya, sl: songkhya, sc: songkhya, el: songkhya, ec: songkhya, extra: songkhya, child: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_arr_push(stream, 0, 12);
+  dhoro z0: songkhya = sy_wset(rec, 0, kind);
+  dhoro z1: songkhya = sy_set_text(rec, 1, 2, src + start, end - start);
+  dhoro z3: songkhya = sy_wset(rec, 3, start);
+  dhoro z4: songkhya = sy_wset(rec, 4, end);
+  dhoro z5: songkhya = sy_wset(rec, 5, sl);
+  dhoro z6: songkhya = sy_wset(rec, 6, sc);
+  dhoro z7: songkhya = sy_wset(rec, 7, el);
+  dhoro z8: songkhya = sy_wset(rec, 8, ec);
+  dhoro z9: songkhya = sy_wset(rec, 9, extra);
+  dhoro z10: songkhya = sy_wset(rec, 10, child);
+  ferot rec;
+}
+kaj sy_stream_new(src_p: songkhya, src_l: songkhya) -> songkhya {
+  dhoro s: songkhya = sy_buf(5);
+  dhoro z3: songkhya = sy_wset(s, 3, src_p);
+  dhoro z4: songkhya = sy_wset(s, 4, src_l);
+  ferot s;
+}
+// skip whitespace and plain comments; emit DOC tokens for
+// doc comments. Returns 0 ok, 1 error. Doc token text is
+// the comment body (markers stripped, one leading space
+// stripped like rustc); extra = 1 for inner (//! /*!).
+kaj sy_skip_ws(lx: songkhya, stream: songkhya) -> songkhya {
+  jotokkhon sotto {
+    dhoro c: songkhya = sy_lx_peek(lx, 0);
+    jodi c == 0 - 1 { ferot 0; }
+    jodi sy_is_space(c) { dhoro b: songkhya = sy_lx_bump(lx); }
+    nahole jodi c == 47 {
+      dhoro c2: songkhya = sy_lx_peek(lx, 1);
+      jodi c2 == 47 {
+        dhoro start: songkhya = sy_w(lx, 2);
+        dhoro sl: songkhya = sy_w(lx, 3);
+        dhoro sc: songkhya = sy_w(lx, 4);
+        dhoro c3: songkhya = sy_lx_peek(lx, 2);
+        dhoro c4: songkhya = sy_lx_peek(lx, 3);
+        dhoro bodlano doc: songkhya = 0;
+        dhoro bodlano inner: songkhya = 0;
+        jodi c3 == 33 { doc = 1; inner = 1; }
+        nahole jodi c3 == 47 { jodi c4 != 47 { doc = 1; } }
+        jotokkhon sy_lx_peek(lx, 0) != 10 {
+          jodi sy_lx_peek(lx, 0) == 0 - 1 { thamo; }
+          dhoro b2: songkhya = sy_lx_bump(lx);
+        }
+        jodi doc == 1 {
+          dhoro bodlano body_start: songkhya = start + 3;
+          jodi sy_b(sy_w(lx, 0), body_start) == 32 { body_start = body_start + 1; }
+          dhoro rec: songkhya = sy_tok_push(stream, SYN_TOK_DOC, sy_w(lx, 0), body_start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), inner, 0);
+        }
+      } nahole jodi c2 == 42 {
+        dhoro start2: songkhya = sy_w(lx, 2);
+        dhoro sl2: songkhya = sy_w(lx, 3);
+        dhoro sc2: songkhya = sy_w(lx, 4);
+        dhoro c3b: songkhya = sy_lx_peek(lx, 2);
+        dhoro c4b: songkhya = sy_lx_peek(lx, 3);
+        dhoro bodlano doc2: songkhya = 0;
+        dhoro bodlano inner2: songkhya = 0;
+        jodi c3b == 33 { doc2 = 1; inner2 = 1; }
+        nahole jodi c3b == 42 { jodi c4b != 42 { jodi c4b != 47 { doc2 = 1; } } }
+        dhoro b3: songkhya = sy_lx_bump(lx);
+        dhoro b4: songkhya = sy_lx_bump(lx);
+        dhoro bodlano depth: songkhya = 1;
+        jotokkhon depth > 0 {
+          dhoro d: songkhya = sy_lx_peek(lx, 0);
+          jodi d == 0 - 1 {
+            dhoro e: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_COMMENT, "unterminated block comment");
+            ferot 1;
+          }
+          jodi d == 47 {
+            jodi sy_lx_peek(lx, 1) == 42 {
+              dhoro x1: songkhya = sy_lx_bump(lx);
+              dhoro x2: songkhya = sy_lx_bump(lx);
+              depth = depth + 1;
+            } nahole { dhoro x3: songkhya = sy_lx_bump(lx); }
+          } nahole jodi d == 42 {
+            jodi sy_lx_peek(lx, 1) == 47 {
+              dhoro y1: songkhya = sy_lx_bump(lx);
+              dhoro y2: songkhya = sy_lx_bump(lx);
+              depth = depth - 1;
+            } nahole { dhoro y3: songkhya = sy_lx_bump(lx); }
+          } nahole { dhoro y4: songkhya = sy_lx_bump(lx); }
+        }
+        jodi doc2 == 1 {
+          dhoro bodlano bs: songkhya = start2 + 3;
+          jodi sy_b(sy_w(lx, 0), bs) == 32 { bs = bs + 1; }
+          dhoro rec2: songkhya = sy_tok_push(stream, SYN_TOK_DOC, sy_w(lx, 0), bs, sy_w(lx, 2) - 2, sl2, sc2, sy_w(lx, 3), sy_w(lx, 4), inner2, 0);
+        }
+      } nahole { ferot 0; }
+    } nahole { ferot 0; }
+  }
+  ferot 0;
+}
+// consume a "..." body (opening quote already checked at
+// peek 0); returns 0 ok / 1 error. Handles escapes and
+// line-continuation backslash-newline like Rust.
+kaj sy_lex_quoted(lx: songkhya) -> songkhya {
+  dhoro q: songkhya = sy_lx_bump(lx);
+  jotokkhon sotto {
+    dhoro c: songkhya = sy_lx_peek(lx, 0);
+    jodi c == 0 - 1 {
+      dhoro e: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_STRING, "unterminated string literal");
+      ferot 1;
+    }
+    jodi c == 34 { dhoro b: songkhya = sy_lx_bump(lx); ferot 0; }
+    jodi c == 92 {
+      dhoro b2: songkhya = sy_lx_bump(lx);
+      jodi sy_lx_peek(lx, 0) == 0 - 1 {
+        dhoro e2: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_STRING, "unterminated string literal");
+        ferot 1;
+      }
+      dhoro b3: songkhya = sy_lx_bump(lx);
+    } nahole {
+      dhoro b4: songkhya = sy_lx_bump(lx);
+    }
+  }
+  ferot 0;
+}
+// consume raw string body: r###"..."### with `hashes`
+// hashes; peek 0 is the opening quote. 0 ok / 1 error.
+kaj sy_lex_raw_body(lx: songkhya, hashes: songkhya) -> songkhya {
+  dhoro q: songkhya = sy_lx_bump(lx);
+  jotokkhon sotto {
+    dhoro c: songkhya = sy_lx_peek(lx, 0);
+    jodi c == 0 - 1 {
+      dhoro e: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_STRING, "unterminated raw string literal");
+      ferot 1;
+    }
+    jodi c == 34 {
+      dhoro bodlano ok: songkhya = 1;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < hashes {
+        jodi sy_lx_peek(lx, 1 + i) != 35 { ok = 0; }
+        i = i + 1;
+      }
+      jodi ok == 1 {
+        dhoro b: songkhya = sy_lx_bump(lx);
+        dhoro bodlano j: songkhya = 0;
+        jotokkhon j < hashes { dhoro b2: songkhya = sy_lx_bump(lx); j = j + 1; }
+        ferot 0;
+      }
+      dhoro b3: songkhya = sy_lx_bump(lx);
+    } nahole {
+      dhoro b4: songkhya = sy_lx_bump(lx);
+    }
+  }
+  ferot 0;
+}
+// literal suffix: ident chars immediately after a literal
+kaj sy_lex_suffix(lx: songkhya) -> songkhya {
+  jotokkhon sy_is_ident_cont(sy_lx_peek(lx, 0)) {
+    dhoro b: songkhya = sy_lx_bump(lx);
+  }
+  ferot 0;
+}
+kaj sy_lex_number(lx: songkhya) -> songkhya {
+  // returns SYN_LIT_INT or SYN_LIT_FLOAT
+  dhoro bodlano is_float: songkhya = 0;
+  dhoro c0: songkhya = sy_lx_peek(lx, 0);
+  dhoro c1: songkhya = sy_lx_peek(lx, 1);
+  jodi c0 == 48 {
+    jodi c1 == 120 {
+      dhoro a: songkhya = sy_lx_bump(lx);
+      dhoro a2: songkhya = sy_lx_bump(lx);
+      jotokkhon sy_is_hex(sy_lx_peek(lx, 0)) { dhoro x: songkhya = sy_lx_bump(lx); }
+      jotokkhon sy_lx_peek(lx, 0) == 95 { dhoro x2: songkhya = sy_lx_bump(lx); jotokkhon sy_is_hex(sy_lx_peek(lx, 0)) { dhoro x3: songkhya = sy_lx_bump(lx); } }
+      dhoro s: songkhya = sy_lex_suffix(lx);
+      ferot SYN_LIT_INT;
+    }
+    jodi c1 == 111 {
+      dhoro a3: songkhya = sy_lx_bump(lx);
+      dhoro a4: songkhya = sy_lx_bump(lx);
+      jotokkhon sy_lx_peek(lx, 0) >= 48 { jodi sy_lx_peek(lx, 0) <= 55 { dhoro x4: songkhya = sy_lx_bump(lx); } nahole { thamo; } }
+      jotokkhon sy_lx_peek(lx, 0) == 95 { dhoro x5: songkhya = sy_lx_bump(lx); jotokkhon sy_lx_peek(lx, 0) >= 48 { jodi sy_lx_peek(lx, 0) <= 55 { dhoro x6: songkhya = sy_lx_bump(lx); } nahole { thamo; } } }
+      dhoro s2: songkhya = sy_lex_suffix(lx);
+      ferot SYN_LIT_INT;
+    }
+    jodi c1 == 98 {
+      dhoro a5: songkhya = sy_lx_bump(lx);
+      dhoro a6: songkhya = sy_lx_bump(lx);
+      jotokkhon sotto {
+        dhoro bc: songkhya = sy_lx_peek(lx, 0);
+        jodi bc == 48 { dhoro x7: songkhya = sy_lx_bump(lx); }
+        nahole jodi bc == 49 { dhoro x8: songkhya = sy_lx_bump(lx); }
+        nahole jodi bc == 95 { dhoro x9: songkhya = sy_lx_bump(lx); }
+        nahole { thamo; }
+      }
+      dhoro s3: songkhya = sy_lex_suffix(lx);
+      ferot SYN_LIT_INT;
+    }
+  }
+  jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d: songkhya = sy_lx_bump(lx); }
+  jotokkhon sy_lx_peek(lx, 0) == 95 {
+    dhoro d2: songkhya = sy_lx_bump(lx);
+    jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d3: songkhya = sy_lx_bump(lx); }
+  }
+  // fraction: '.' only when a digit follows (not `1..2`,
+  // not `1.method()`)
+  jodi sy_lx_peek(lx, 0) == 46 {
+    jodi sy_is_digit(sy_lx_peek(lx, 1)) {
+      is_float = 1;
+      dhoro d4: songkhya = sy_lx_bump(lx);
+      jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d5: songkhya = sy_lx_bump(lx); }
+      jotokkhon sy_lx_peek(lx, 0) == 95 {
+        dhoro d6: songkhya = sy_lx_bump(lx);
+        jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d7: songkhya = sy_lx_bump(lx); }
+      }
+    }
+  }
+  // exponent
+  dhoro e: songkhya = sy_lx_peek(lx, 0);
+  jodi e == 101 {
+    dhoro bodlano ahead: songkhya = 1;
+    dhoro sgn: songkhya = sy_lx_peek(lx, 1);
+    jodi sgn == 43 { ahead = 2; }
+    jodi sgn == 45 { ahead = 2; }
+    jodi sy_is_digit(sy_lx_peek(lx, ahead)) {
+      is_float = 1;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < ahead { dhoro eb: songkhya = sy_lx_bump(lx); i = i + 1; }
+      jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro eb2: songkhya = sy_lx_bump(lx); }
+      jotokkhon sy_lx_peek(lx, 0) == 95 {
+        dhoro eb3: songkhya = sy_lx_bump(lx);
+        jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro eb4: songkhya = sy_lx_bump(lx); }
+      }
+    }
+  }
+  jodi e == 69 {
+    dhoro bodlano ahead2: songkhya = 1;
+    dhoro sgn2: songkhya = sy_lx_peek(lx, 1);
+    jodi sgn2 == 43 { ahead2 = 2; }
+    jodi sgn2 == 45 { ahead2 = 2; }
+    jodi sy_is_digit(sy_lx_peek(lx, ahead2)) {
+      is_float = 1;
+      dhoro bodlano i2: songkhya = 0;
+      jotokkhon i2 < ahead2 { dhoro ec: songkhya = sy_lx_bump(lx); i2 = i2 + 1; }
+      jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro ec2: songkhya = sy_lx_bump(lx); }
+    }
+  }
+  dhoro s4: songkhya = sy_lex_suffix(lx);
+  jodi is_float == 1 { ferot SYN_LIT_FLOAT; }
+  ferot SYN_LIT_INT;
+}
+// punct: maximal-munch multi-char operators. Deviation
+// from proc-macro2 (which emits one Punct per char with
+// Joint/Alone spacing): Step 1 emits one token per operator
+// ("::", "->", "..=", "<<=", ...), extra = 1 when the next
+// byte is immediately adjacent (joint). docs/PARITY.md.
+kaj sy_is_punct_char(c: songkhya) -> bul {
+  jodi c == 33 { ferot sotto; }
+  jodi c == 35 { ferot sotto; }
+  jodi c == 36 { ferot sotto; }
+  jodi c == 37 { ferot sotto; }
+  jodi c == 38 { ferot sotto; }
+  jodi c == 42 { ferot sotto; }
+  jodi c == 43 { ferot sotto; }
+  jodi c == 44 { ferot sotto; }
+  jodi c == 45 { ferot sotto; }
+  jodi c == 46 { ferot sotto; }
+  jodi c == 47 { ferot sotto; }
+  jodi c == 58 { ferot sotto; }
+  jodi c == 59 { ferot sotto; }
+  jodi c == 60 { ferot sotto; }
+  jodi c == 61 { ferot sotto; }
+  jodi c == 62 { ferot sotto; }
+  jodi c == 63 { ferot sotto; }
+  jodi c == 64 { ferot sotto; }
+  jodi c == 94 { ferot sotto; }
+  jodi c == 124 { ferot sotto; }
+  jodi c == 126 { ferot sotto; }
+  ferot mittha;
+}
+// length of the operator starting at peek 0 (1..3), longest
+// match from the Rust operator table; single chars that
+// never join (, ; ? @ $ ~ #) stay length 1.
+kaj sy_punct_len(lx: songkhya) -> songkhya {
+  dhoro a: songkhya = sy_lx_peek(lx, 0);
+  dhoro b: songkhya = sy_lx_peek(lx, 1);
+  dhoro c: songkhya = sy_lx_peek(lx, 2);
+  // three-char: <<= >>= ..= ...
+  jodi a == 60 { jodi b == 60 { jodi c == 61 { ferot 3; } } }
+  jodi a == 62 { jodi b == 62 { jodi c == 61 { ferot 3; } } }
+  jodi a == 46 { jodi b == 46 { jodi c == 61 { ferot 3; } } }
+  jodi a == 46 { jodi b == 46 { jodi c == 46 { ferot 3; } } }
+  // two-char
+  jodi a == 58 { jodi b == 58 { ferot 2; } }
+  jodi a == 45 { jodi b == 62 { ferot 2; } }
+  jodi a == 61 { jodi b == 62 { ferot 2; } }
+  jodi a == 46 { jodi b == 46 { ferot 2; } }
+  jodi a == 60 { jodi b == 60 { ferot 2; } }
+  jodi a == 62 { jodi b == 62 { ferot 2; } }
+  jodi a == 60 { jodi b == 61 { ferot 2; } }
+  jodi a == 62 { jodi b == 61 { ferot 2; } }
+  jodi a == 61 { jodi b == 61 { ferot 2; } }
+  jodi a == 33 { jodi b == 61 { ferot 2; } }
+  jodi a == 38 { jodi b == 38 { ferot 2; } }
+  jodi a == 124 { jodi b == 124 { ferot 2; } }
+  jodi a == 43 { jodi b == 61 { ferot 2; } }
+  jodi a == 45 { jodi b == 61 { ferot 2; } }
+  jodi a == 42 { jodi b == 61 { ferot 2; } }
+  jodi a == 47 { jodi b == 61 { ferot 2; } }
+  jodi a == 37 { jodi b == 61 { ferot 2; } }
+  jodi a == 38 { jodi b == 61 { ferot 2; } }
+  jodi a == 124 { jodi b == 61 { ferot 2; } }
+  jodi a == 94 { jodi b == 61 { ferot 2; } }
+  ferot 1;
+}
+kaj sy_delim_open(c: songkhya) -> songkhya {
+  jodi c == 40 { ferot SYN_DELIM_PAREN; }
+  jodi c == 91 { ferot SYN_DELIM_BRACKET; }
+  jodi c == 123 { ferot SYN_DELIM_BRACE; }
+  ferot 0;
+}
+kaj sy_delim_close(c: songkhya) -> songkhya {
+  jodi c == 41 { ferot SYN_DELIM_PAREN; }
+  jodi c == 93 { ferot SYN_DELIM_BRACKET; }
+  jodi c == 125 { ferot SYN_DELIM_BRACE; }
+  ferot 0;
+}
+// count hashes after a raw-string prefix; peek 0 at first
+// hash or quote. Returns hashes, or -1 when not raw form.
+kaj sy_raw_hashes(lx: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon sy_lx_peek(lx, i) == 35 { i = i + 1; }
+  jodi sy_lx_peek(lx, i) == 34 { ferot i; }
+  ferot 0 - 1;
+}
+// lex into stream until EOF (close_delim 0) or the matching
+// close delimiter (consumed by caller check: this fn stops
+// BEFORE consuming it and returns 0; caller bumps it).
+// Returns 0 ok, 1 error (lexer err fields set).
+kaj sy_lex_into(lx: songkhya, stream: songkhya, close_delim: songkhya) -> songkhya {
+  jotokkhon sotto {
+    dhoro sw: songkhya = sy_skip_ws(lx, stream);
+    jodi sw != 0 { ferot 1; }
+    dhoro c: songkhya = sy_lx_peek(lx, 0);
+    jodi c == 0 - 1 {
+      jodi close_delim != 0 {
+        dhoro e: bul = sy_lx_err(lx, SYN_ERR_UNMATCHED_DELIMITER, "unmatched delimiter: unexpected end of input");
+        ferot 1;
+      }
+      ferot 0;
+    }
+    dhoro close_kind: songkhya = sy_delim_close(c);
+    jodi close_kind != 0 {
+      jodi close_kind == close_delim { ferot 0; }
+      dhoro e2: bul = sy_lx_err(lx, SYN_ERR_UNMATCHED_DELIMITER, "unmatched closing delimiter");
+      ferot 1;
+    }
+    dhoro start: songkhya = sy_w(lx, 2);
+    dhoro sl: songkhya = sy_w(lx, 3);
+    dhoro sc: songkhya = sy_w(lx, 4);
+    dhoro src: songkhya = sy_w(lx, 0);
+    dhoro open_kind: songkhya = sy_delim_open(c);
+    jodi open_kind != 0 {
+      dhoro b: songkhya = sy_lx_bump(lx);
+      dhoro child: songkhya = sy_stream_new(src, sy_w(lx, 1));
+      dhoro inner_start: songkhya = sy_w(lx, 2);
+      dhoro r: songkhya = sy_lex_into(lx, child, open_kind);
+      jodi r != 0 { ferot 1; }
+      dhoro inner_end: songkhya = sy_w(lx, 2);
+      dhoro b2: songkhya = sy_lx_bump(lx);
+      // group text = inner source slice (delimiters excluded)
+      dhoro rec: songkhya = sy_tok_push(stream, SYN_TOK_GROUP, src, inner_start, inner_end, sl, sc, sy_w(lx, 3), sy_w(lx, 4), open_kind, child);
+      dhoro z: songkhya = sy_wset(rec, 3, start);
+      dhoro z2: songkhya = sy_wset(rec, 4, sy_w(lx, 2));
+    } nahole jodi sy_is_digit(c) {
+      dhoro lk: songkhya = sy_lex_number(lx);
+      dhoro rec2: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), lk, 0);
+    } nahole jodi c == 34 {
+      dhoro r2: songkhya = sy_lex_quoted(lx);
+      jodi r2 != 0 { ferot 1; }
+      dhoro sfx: songkhya = sy_lex_suffix(lx);
+      dhoro rec3: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_STR, 0);
+    } nahole jodi c == 39 {
+      // lifetime vs char literal: 'ident not closed by '
+      // is a lifetime; 'x', '\n', '\'' are char literals.
+      dhoro c1: songkhya = sy_lx_peek(lx, 1);
+      dhoro bodlano is_lifetime: songkhya = 0;
+      jodi sy_is_ident_start(c1) {
+        dhoro bodlano j: songkhya = 1;
+        jotokkhon sy_is_ident_cont(sy_lx_peek(lx, j)) { j = j + 1; }
+        jodi sy_lx_peek(lx, j) != 39 { is_lifetime = 1; }
+        // '_ is a lifetime, '_' a char
+        jodi c1 == 95 { jodi j == 2 { jodi sy_lx_peek(lx, 2) != 39 { is_lifetime = 1; } } }
+      }
+      jodi is_lifetime == 1 {
+        dhoro b3: songkhya = sy_lx_bump(lx);
+        jotokkhon sy_is_ident_cont(sy_lx_peek(lx, 0)) { dhoro b4: songkhya = sy_lx_bump(lx); }
+        dhoro rec4: songkhya = sy_tok_push(stream, SYN_TOK_LIFETIME, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), 0, 0);
+      } nahole {
+        dhoro b5: songkhya = sy_lx_bump(lx);
+        jodi sy_lx_peek(lx, 0) == 92 {
+          dhoro b6: songkhya = sy_lx_bump(lx);
+          jodi sy_lx_peek(lx, 0) == 117 {
+            // \u{...}
+            jotokkhon sotto {
+              dhoro u: songkhya = sy_lx_peek(lx, 0);
+              jodi u == 0 - 1 { thamo; }
+              dhoro b7: songkhya = sy_lx_bump(lx);
+              jodi u == 125 { thamo; }
+            }
+          } nahole {
+            dhoro b8: songkhya = sy_lx_bump(lx);
+            // \xNN
+            jodi sy_is_hex(sy_lx_peek(lx, 0)) { dhoro b9: songkhya = sy_lx_bump(lx); }
+            jodi sy_is_hex(sy_lx_peek(lx, 0)) { dhoro ba: songkhya = sy_lx_bump(lx); }
+          }
+        } nahole {
+          // one codepoint
+          dhoro cc: songkhya = sy_lx_bump(lx);
+          jotokkhon sotto {
+            dhoro nb: songkhya = sy_lx_peek(lx, 0);
+            jodi nb >= 128 { jodi nb < 192 { dhoro bb: songkhya = sy_lx_bump(lx); } nahole { thamo; } } nahole { thamo; }
+          }
+        }
+        jodi sy_lx_peek(lx, 0) != 39 {
+          dhoro e3: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_CHAR, "unterminated character literal");
+          ferot 1;
+        }
+        dhoro bc: songkhya = sy_lx_bump(lx);
+        dhoro sfx2: songkhya = sy_lex_suffix(lx);
+        dhoro rec5: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_CHAR, 0);
+      }
+    } nahole jodi sy_is_ident_start(c) {
+      // prefixed literals / raw idents: r#ident, r#".."#, r"..",
+      // br#.., b"..", b'x', c"..", cr#..
+      dhoro c1b: songkhya = sy_lx_peek(lx, 1);
+      dhoro c2b: songkhya = sy_lx_peek(lx, 2);
+      dhoro bodlano handled: songkhya = 0;
+      jodi c == 114 {
+        jodi c1b == 35 {
+          jodi sy_is_ident_start(c2b) {
+            // raw ident r#foo (also r#_ )
+            dhoro p1: songkhya = sy_lx_bump(lx);
+            dhoro p2: songkhya = sy_lx_bump(lx);
+            jotokkhon sy_is_ident_cont(sy_lx_peek(lx, 0)) { dhoro p3: songkhya = sy_lx_bump(lx); }
+            dhoro rec6: songkhya = sy_tok_push(stream, SYN_TOK_IDENT, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), 1, 0);
+            handled = 1;
+          } nahole {
+            dhoro bodlano hashes: songkhya = 0;
+            jotokkhon sy_lx_peek(lx, 1 + hashes) == 35 { hashes = hashes + 1; }
+            jodi sy_lx_peek(lx, 1 + hashes) == 34 {
+              dhoro bodlano k: songkhya = 0;
+              jotokkhon k < 1 + hashes { dhoro p4: songkhya = sy_lx_bump(lx); k = k + 1; }
+              dhoro r3: songkhya = sy_lex_raw_body(lx, hashes);
+              jodi r3 != 0 { ferot 1; }
+              dhoro sfx3: songkhya = sy_lex_suffix(lx);
+              dhoro rec7: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_RAW_STR, 0);
+              handled = 1;
+            }
+          }
+        } nahole jodi c1b == 34 {
+          dhoro p5: songkhya = sy_lx_bump(lx);
+          dhoro r4: songkhya = sy_lex_raw_body(lx, 0);
+          jodi r4 != 0 { ferot 1; }
+          dhoro sfx4: songkhya = sy_lex_suffix(lx);
+          dhoro rec8: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_RAW_STR, 0);
+          handled = 1;
+        }
+      }
+      jodi handled == 0 {
+        jodi c == 98 {
+          jodi c1b == 34 {
+            dhoro p6: songkhya = sy_lx_bump(lx);
+            dhoro r5: songkhya = sy_lex_quoted(lx);
+            jodi r5 != 0 { ferot 1; }
+            dhoro sfx5: songkhya = sy_lex_suffix(lx);
+            dhoro rec9: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_BYTE_STR, 0);
+            handled = 1;
+          } nahole jodi c1b == 39 {
+            dhoro p7: songkhya = sy_lx_bump(lx);
+            dhoro p8: songkhya = sy_lx_bump(lx);
+            jodi sy_lx_peek(lx, 0) == 92 {
+              dhoro p9: songkhya = sy_lx_bump(lx);
+              dhoro pa: songkhya = sy_lx_bump(lx);
+              jodi sy_is_hex(sy_lx_peek(lx, 0)) { dhoro pb: songkhya = sy_lx_bump(lx); }
+              jodi sy_is_hex(sy_lx_peek(lx, 0)) { dhoro pc: songkhya = sy_lx_bump(lx); }
+            } nahole {
+              dhoro pd: songkhya = sy_lx_bump(lx);
+            }
+            jodi sy_lx_peek(lx, 0) != 39 {
+              dhoro e4: bul = sy_lx_err(lx, SYN_ERR_UNTERMINATED_CHAR, "unterminated byte literal");
+              ferot 1;
+            }
+            dhoro pe: songkhya = sy_lx_bump(lx);
+            dhoro sfx6: songkhya = sy_lex_suffix(lx);
+            dhoro reca: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_BYTE, 0);
+            handled = 1;
+          } nahole jodi c1b == 114 {
+            dhoro bodlano hashes2: songkhya = 0;
+            jotokkhon sy_lx_peek(lx, 2 + hashes2) == 35 { hashes2 = hashes2 + 1; }
+            jodi sy_lx_peek(lx, 2 + hashes2) == 34 {
+              dhoro bodlano k2: songkhya = 0;
+              jotokkhon k2 < 2 + hashes2 { dhoro pf: songkhya = sy_lx_bump(lx); k2 = k2 + 1; }
+              dhoro r6: songkhya = sy_lex_raw_body(lx, hashes2);
+              jodi r6 != 0 { ferot 1; }
+              dhoro sfx7: songkhya = sy_lex_suffix(lx);
+              dhoro recb: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_BYTE_STR, 0);
+              handled = 1;
+            }
+          }
+        }
+      }
+      jodi handled == 0 {
+        jodi c == 99 {
+          jodi c1b == 34 {
+            dhoro p10: songkhya = sy_lx_bump(lx);
+            dhoro r7: songkhya = sy_lex_quoted(lx);
+            jodi r7 != 0 { ferot 1; }
+            dhoro sfx8: songkhya = sy_lex_suffix(lx);
+            dhoro recc: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_C_STR, 0);
+            handled = 1;
+          } nahole jodi c1b == 114 {
+            dhoro bodlano hashes3: songkhya = 0;
+            jotokkhon sy_lx_peek(lx, 2 + hashes3) == 35 { hashes3 = hashes3 + 1; }
+            jodi sy_lx_peek(lx, 2 + hashes3) == 34 {
+              dhoro bodlano k3: songkhya = 0;
+              jotokkhon k3 < 2 + hashes3 { dhoro p11: songkhya = sy_lx_bump(lx); k3 = k3 + 1; }
+              dhoro r8: songkhya = sy_lex_raw_body(lx, hashes3);
+              jodi r8 != 0 { ferot 1; }
+              dhoro sfx9: songkhya = sy_lex_suffix(lx);
+              dhoro recd: songkhya = sy_tok_push(stream, SYN_TOK_LITERAL, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), SYN_LIT_C_STR, 0);
+              handled = 1;
+            }
+          }
+        }
+      }
+      jodi handled == 0 {
+        jotokkhon sy_is_ident_cont(sy_lx_peek(lx, 0)) { dhoro p12: songkhya = sy_lx_bump(lx); }
+        dhoro rece: songkhya = sy_tok_push(stream, SYN_TOK_IDENT, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), 0, 0);
+      }
+    } nahole jodi sy_is_punct_char(c) {
+      dhoro plen: songkhya = sy_punct_len(lx);
+      dhoro bodlano i3: songkhya = 0;
+      jotokkhon i3 < plen { dhoro p13: songkhya = sy_lx_bump(lx); i3 = i3 + 1; }
+      dhoro bodlano joint: songkhya = 0;
+      jodi sy_is_punct_char(sy_lx_peek(lx, 0)) { joint = 1; }
+      jodi sy_delim_open(sy_lx_peek(lx, 0)) != 0 { joint = 1; }
+      dhoro recf: songkhya = sy_tok_push(stream, SYN_TOK_PUNCT, src, start, sy_w(lx, 2), sl, sc, sy_w(lx, 3), sy_w(lx, 4), joint, 0);
+    } nahole {
+      dhoro e5: bul = sy_lx_err(lx, SYN_ERR_UNEXPECTED_CHAR, "unexpected character");
+      ferot 1;
+    }
+  }
+  ferot 0;
+}
+// tokenize src (ptr/len, already dup'd by caller ownership
+// rules: stream keeps src ptr for group slices). On error
+// returns 0 and fills err fields via lx out words.
+kaj sy_tokenize_buf(src_p: songkhya, src_l: songkhya, err_out: songkhya) -> songkhya {
+  dhoro lx: songkhya = sy_buf(12);
+  dhoro z0: songkhya = sy_wset(lx, 0, src_p);
+  dhoro z1: songkhya = sy_wset(lx, 1, src_l);
+  dhoro z3: songkhya = sy_wset(lx, 3, 1);
+  dhoro z4: songkhya = sy_wset(lx, 4, 1);
+  dhoro stream: songkhya = sy_stream_new(src_p, src_l);
+  dhoro r: songkhya = sy_lex_into(lx, stream, 0);
+  jodi r != 0 {
+    jodi err_out != 0 {
+      dhoro e: songkhya = sy_buf(6);
+      dhoro a0: songkhya = sy_wset(e, 0, sy_w(lx, 5));
+      dhoro a1: songkhya = sy_wset(e, 1, sy_w(lx, 6));
+      dhoro a2: songkhya = sy_wset(e, 2, sy_w(lx, 7));
+      dhoro a3: songkhya = sy_wset(e, 3, sy_w(lx, 8));
+      dhoro a4: songkhya = sy_wset(e, 4, sy_w(lx, 9));
+      dhoro a5: songkhya = sy_wset(e, 5, sy_w(lx, 10));
+      dhoro a6: songkhya = sy_wset(err_out, 0, e);
+    }
+    ferot 0;
+  }
+  ferot stream;
+}
+
+// ================= TokenStream API =================
+// syn::parse_str::<TokenStream> equivalent. On success
+// err.st is set 0; on failure returns an empty stream and
+// err holds kind/message/line/col/byte.
+kaj syn_tokenize(src: &lekha, err: &bodlano SynError) -> TokenStream {
+  dhoro src_p: songkhya = sy_dup_lekha(src);
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(src_p, src.doirgho(), err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot TokenStream { st: sy_stream_new(src_p, src.doirgho()) };
+  }
+  err.st = 0;
+  ferot TokenStream { st: stream };
+}
+kaj syn_token_koro(src: &lekha, err: &bodlano SynError) -> TokenStream {
+  ferot syn_tokenize(src, err);
+}
+কাজ সিন_টোকেন_করো(src: &lekha, err: &bodlano SynError) -> TokenStream {
+  ferot syn_tokenize(src, err);
+}
+kaj sy_tok_rec(stream: songkhya, i: songkhya) -> songkhya {
+  jodi stream == 0 { ferot 0; }
+  jodi i < 0 { ferot 0; }
+  jodi i >= sy_w(stream, 1) { ferot 0; }
+  ferot sy_w(stream, 0) + i * 12 * 8;
+}
+// print a stream proc-macro2-style: tokens separated by a
+// space, groups with delimiters. Not byte-exact source
+// (upstream printing also normalizes spacing); re-lexing
+// the output yields the same token texts (roundtrip test).
+kaj sy_print_stream(stream: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro n: songkhya = sy_w(stream, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    jodi i > 0 { dhoro sp: songkhya = sy_jog(out, " "); }
+    dhoro rec: songkhya = sy_tok_rec(stream, i);
+    dhoro kind: songkhya = sy_w(rec, 0);
+    jodi kind == SYN_TOK_GROUP {
+      dhoro delim: songkhya = sy_w(rec, 9);
+      jodi delim == SYN_DELIM_PAREN { dhoro o1: songkhya = sy_jog(out, "("); }
+      jodi delim == SYN_DELIM_BRACKET { dhoro o2: songkhya = sy_jog(out, "["); }
+      jodi delim == SYN_DELIM_BRACE { dhoro o3: songkhya = sy_jog(out, "{"); }
+      dhoro inner: songkhya = sy_print_stream(sy_w(rec, 10), out);
+      jodi delim == SYN_DELIM_PAREN { dhoro c1: songkhya = sy_jog(out, ")"); }
+      jodi delim == SYN_DELIM_BRACKET { dhoro c2: songkhya = sy_jog(out, "]"); }
+      jodi delim == SYN_DELIM_BRACE { dhoro c3: songkhya = sy_jog(out, "}"); }
+    } nahole jodi kind == SYN_TOK_DOC {
+      jodi sy_w(rec, 9) == 1 { dhoro d1: songkhya = sy_jog(out, "//! "); }
+      nahole { dhoro d2: songkhya = sy_jog(out, "/// "); }
+      dhoro d3: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    } nahole {
+      dhoro t: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    }
+    i = i + 1;
+  }
+  ferot n;
+}
+bastobayon TokenStream {
+  kaj len(&ami) -> songkhya { ferot sy_w(ami.st, 1); }
+  kaj doirgho(&ami) -> songkhya { ferot ami.len(); }
+  kaj is_empty(&ami) -> bul { jodi ami.len() == 0 { ferot sotto; } ferot mittha; }
+  kaj khali_ki(&ami) -> bul { ferot ami.is_empty(); }
+  kaj token_kind(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 0);
+  }
+  kaj token_text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    ferot sotto;
+  }
+  kaj token_extra(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 9);
+  }
+  kaj token_start_byte(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot sy_w(rec, 3);
+  }
+  kaj token_end_byte(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot sy_w(rec, 4);
+  }
+  kaj token_line(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 5);
+  }
+  kaj token_col(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 6);
+  }
+  kaj token_end_line(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 7);
+  }
+  kaj token_end_col(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 8);
+  }
+  // child stream of a group token (empty stream otherwise)
+  kaj group_stream(&ami, i: songkhya) -> TokenStream {
+    dhoro rec: songkhya = sy_tok_rec(ami.st, i);
+    jodi rec == 0 { ferot TokenStream { st: sy_stream_new(0, 0) }; }
+    jodi sy_w(rec, 0) != SYN_TOK_GROUP { ferot TokenStream { st: sy_stream_new(0, 0) }; }
+    ferot TokenStream { st: sy_w(rec, 10) };
+  }
+  kaj dol_stream(&ami, i: songkhya) -> TokenStream { ferot ami.group_stream(i); }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot sy_print_stream(ami.st, out);
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot ami.to_string(out);
+  }
+}
+bastobayon SynError {
+  kaj is_ok(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj kind(&ami) -> songkhya { ferot sy_w(ami.st, 0); }
+  kaj line(&ami) -> songkhya { ferot sy_w(ami.st, 3); }
+  kaj col(&ami) -> songkhya { ferot sy_w(ami.st, 4); }
+  kaj byte(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
+  kaj message(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 1), sy_w(ami.st, 2));
+    ferot sotto;
+  }
+  kaj barta(&ami, out: &bodlano nijlekha) -> bul { ferot ami.message(out); }
+}
+kaj syn_error_notun() -> SynError { ferot SynError { st: 0 }; }
+kaj syn_bhul_notun() -> SynError { ferot SynError { st: 0 }; }
+
+// ================= AST layer (syn item subset) =================
+kaj sy_p_rec(p: songkhya, ahead: songkhya) -> songkhya {
+  ferot sy_tok_rec(sy_w(p, 0), sy_w(p, 1) + ahead);
+}
+kaj sy_p_kind(p: songkhya, ahead: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_p_rec(p, ahead);
+  jodi rec == 0 { ferot 0; }
+  ferot sy_w(rec, 0);
+}
+kaj sy_p_is(p: songkhya, ahead: songkhya, text: &lekha) -> bul {
+  dhoro rec: songkhya = sy_p_rec(p, ahead);
+  jodi rec == 0 { ferot mittha; }
+  ferot sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), text);
+}
+kaj sy_p_is_ident(p: songkhya, ahead: songkhya, text: &lekha) -> bul {
+  jodi sy_p_kind(p, ahead) != SYN_TOK_IDENT { ferot mittha; }
+  ferot sy_p_is(p, ahead, text);
+}
+kaj sy_p_is_punct(p: songkhya, ahead: songkhya, text: &lekha) -> bul {
+  jodi sy_p_kind(p, ahead) != SYN_TOK_PUNCT { ferot mittha; }
+  ferot sy_p_is(p, ahead, text);
+}
+kaj sy_p_bump(p: songkhya) -> songkhya {
+  dhoro idx: songkhya = sy_w(p, 1);
+  dhoro z: songkhya = sy_wset(p, 1, idx + 1);
+  ferot idx;
+}
+kaj sy_p_err(p: songkhya, kind: songkhya, msg: &lekha) -> songkhya {
+  jodi sy_w(p, 2) != 0 { ferot 1; }
+  dhoro z2: songkhya = sy_wset(p, 2, kind);
+  dhoro z3: songkhya = sy_set_text(p, 3, 4, sy_lekha_ptr(msg), msg.doirgho());
+  dhoro z5: songkhya = sy_wset(p, 5, sy_w(p, 1));
+  ferot 1;
+}
+// join token texts [a,b) of stream with single spaces
+// (groups printed with delimiters) into buf pidx/lidx.
+kaj sy_range_text(stream: songkhya, a: songkhya, b: songkhya, buf: songkhya, pidx: songkhya, lidx: songkhya) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano i: songkhya = a;
+  jotokkhon i < b {
+    jodi i > a { dhoro sp: songkhya = sy_jog(&bodlano out, " "); }
+    dhoro rec: songkhya = sy_tok_rec(stream, i);
+    jodi rec != 0 {
+      jodi sy_w(rec, 0) == SYN_TOK_GROUP {
+        dhoro delim: songkhya = sy_w(rec, 9);
+        jodi delim == SYN_DELIM_PAREN { dhoro o1: songkhya = sy_jog(&bodlano out, "("); }
+        jodi delim == SYN_DELIM_BRACKET { dhoro o2: songkhya = sy_jog(&bodlano out, "["); }
+        jodi delim == SYN_DELIM_BRACE { dhoro o3: songkhya = sy_jog(&bodlano out, "{"); }
+        dhoro inner_n: songkhya = sy_w(sy_w(rec, 10), 1);
+        dhoro tmp: songkhya = sy_buf(2);
+        dhoro rt: songkhya = sy_range_text(sy_w(rec, 10), 0, inner_n, tmp, 0, 1);
+        dhoro j1: songkhya = sy_jog_ptr(&bodlano out, sy_w(tmp, 0), sy_w(tmp, 1));
+        jodi delim == SYN_DELIM_PAREN { dhoro c1: songkhya = sy_jog(&bodlano out, ")"); }
+        jodi delim == SYN_DELIM_BRACKET { dhoro c2: songkhya = sy_jog(&bodlano out, "]"); }
+        jodi delim == SYN_DELIM_BRACE { dhoro c3: songkhya = sy_jog(&bodlano out, "}"); }
+      } nahole jodi sy_w(rec, 0) == SYN_TOK_DOC {
+        jodi sy_w(rec, 9) == 1 { dhoro d1: songkhya = sy_jog(&bodlano out, "//! "); }
+        nahole { dhoro d2: songkhya = sy_jog(&bodlano out, "/// "); }
+        dhoro d3: songkhya = sy_jog_ptr(&bodlano out, sy_w(rec, 1), sy_w(rec, 2));
+      } nahole {
+        dhoro t: songkhya = sy_jog_ptr(&bodlano out, sy_w(rec, 1), sy_w(rec, 2));
+      }
+    }
+    i = i + 1;
+  }
+  dhoro len: songkhya = nijlekha_doirgho(&out);
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(&out); }
+  dhoro z: songkhya = sy_set_text(buf, pidx, lidx, ptr, len);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  ferot len;
+}
+// capture tokens until a stop condition at this level;
+// returns start idx, parser left at the stop token.
+// stop flags: 1 semi 2 eq 4 brace-group 8 comma
+kaj sy_capture(p: songkhya, stops: songkhya) -> songkhya {
+  dhoro start: songkhya = sy_w(p, 1);
+  jotokkhon sotto {
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    jodi rec == 0 { thamo; }
+    dhoro kind: songkhya = sy_w(rec, 0);
+    jodi kind == SYN_TOK_PUNCT {
+      jodi (stops & 1) != 0 { jodi sy_p_is_punct(p, 0, ";") { thamo; } }
+      jodi (stops & 2) != 0 { jodi sy_p_is_punct(p, 0, "=") { thamo; } }
+      jodi (stops & 8) != 0 { jodi sy_p_is_punct(p, 0, ",") { thamo; } }
+    }
+    jodi kind == SYN_TOK_GROUP {
+      jodi (stops & 4) != 0 { jodi sy_w(rec, 9) == SYN_DELIM_BRACE { thamo; } }
+    }
+    dhoro b: songkhya = sy_p_bump(p);
+  }
+  ferot start;
+}
+kaj sy_expect_punct(p: songkhya, text: &lekha) -> songkhya {
+  jodi sy_p_is_punct(p, 0, text) { dhoro b: songkhya = sy_p_bump(p); ferot 0; }
+  ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected token");
+}
+// one attribute record into arr at base+off (stride 6)
+kaj sy_attr_push(base: songkhya, off: songkhya, inner: songkhya, path_p: songkhya, path_l: songkhya, tok_p: songkhya, tok_l: songkhya, meta: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_arr_push(base, off, 6);
+  dhoro z0: songkhya = sy_wset(rec, 0, inner);
+  dhoro z1: songkhya = sy_set_text(rec, 1, 2, path_p, path_l);
+  dhoro z3: songkhya = sy_set_text(rec, 3, 4, tok_p, tok_l);
+  dhoro z5: songkhya = sy_wset(rec, 5, meta);
+  ferot rec;
+}
+// parse attributes into arr base+off. inner_mode 1 parses
+// #![..] + //! docs (file level); 0 parses #[..] + ///.
+kaj sy_parse_attrs(p: songkhya, base: songkhya, off: songkhya, inner_mode: songkhya) -> songkhya {
+  jotokkhon sotto {
+    jodi sy_p_kind(p, 0) == SYN_TOK_DOC {
+      dhoro rec: songkhya = sy_p_rec(p, 0);
+      jodi sy_w(rec, 9) == inner_mode {
+        dhoro a: songkhya = sy_attr_push(base, off, inner_mode, sy_lekha_ptr("doc"), 3, sy_w(rec, 1), sy_w(rec, 2), SYN_META_NAME_VALUE);
+        dhoro b: songkhya = sy_p_bump(p);
+      } nahole { thamo; }
+    } nahole jodi sy_p_is_punct(p, 0, "#") {
+      dhoro bodlano ahead: songkhya = 1;
+      jodi inner_mode == 1 {
+        jodi sy_p_is_punct(p, 1, "!") { ahead = 2; } nahole { thamo; }
+      } nahole {
+        jodi sy_p_is_punct(p, 1, "!") { thamo; }
+      }
+      jodi sy_p_kind(p, ahead) != SYN_TOK_GROUP { thamo; }
+      dhoro grec: songkhya = sy_p_rec(p, ahead);
+      jodi sy_w(grec, 9) != SYN_DELIM_BRACKET { thamo; }
+      // meta: path = leading ident(::ident)*; then group =>
+      // list, '=' => name-value, else path.
+      dhoro child: songkhya = sy_w(grec, 10);
+      dhoro cn: songkhya = sy_w(child, 1);
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < cn {
+        dhoro jr: songkhya = sy_tok_rec(child, j);
+        jodi sy_w(jr, 0) == SYN_TOK_IDENT { j = j + 1; }
+        nahole jodi sy_eq_lekha(sy_w(jr, 1), sy_w(jr, 2), "::") { j = j + 1; }
+        nahole { thamo; }
+      }
+      dhoro bodlano meta: songkhya = SYN_META_PATH;
+      jodi j < cn {
+        dhoro jr2: songkhya = sy_tok_rec(child, j);
+        jodi sy_w(jr2, 0) == SYN_TOK_GROUP { meta = SYN_META_LIST; }
+        nahole jodi sy_eq_lekha(sy_w(jr2, 1), sy_w(jr2, 2), "=") { meta = SYN_META_NAME_VALUE; }
+      }
+      dhoro tmp: songkhya = sy_buf(4);
+      dhoro rt1: songkhya = sy_range_text(child, 0, j, tmp, 0, 1);
+      dhoro rt2: songkhya = sy_range_text(child, 0, cn, tmp, 2, 3);
+      dhoro a2: songkhya = sy_attr_push(base, off, inner_mode, sy_w(tmp, 0), sy_w(tmp, 1), sy_w(tmp, 2), sy_w(tmp, 3), meta);
+      dhoro bodlano k: songkhya = 0;
+      jotokkhon k <= ahead { dhoro b2: songkhya = sy_p_bump(p); k = k + 1; }
+    } nahole { thamo; }
+  }
+  ferot 0;
+}
+// visibility into item rec words 3..5; returns vis kind
+kaj sy_parse_vis(p: songkhya, item: songkhya) -> songkhya {
+  jodi sy_p_is_ident(p, 0, "pub") == mittha {
+    dhoro z: songkhya = sy_wset(item, 3, SYN_VIS_INHERITED);
+    ferot SYN_VIS_INHERITED;
+  }
+  dhoro b: songkhya = sy_p_bump(p);
+  jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
+    dhoro grec: songkhya = sy_p_rec(p, 0);
+    jodi sy_w(grec, 9) == SYN_DELIM_PAREN {
+      dhoro child: songkhya = sy_w(grec, 10);
+      dhoro rt: songkhya = sy_range_text(child, 0, sy_w(child, 1), item, 4, 5);
+      dhoro z2: songkhya = sy_wset(item, 3, SYN_VIS_RESTRICTED);
+      dhoro b2: songkhya = sy_p_bump(p);
+      ferot SYN_VIS_RESTRICTED;
+    }
+  }
+  dhoro z3: songkhya = sy_wset(item, 3, SYN_VIS_PUBLIC);
+  ferot SYN_VIS_PUBLIC;
+}
+// generics <...> raw inner text into item 20/21 ("" absent)
+kaj sy_parse_generics(p: songkhya, item: songkhya) -> songkhya {
+  jodi sy_p_is_punct(p, 0, "<") == mittha { ferot 0; }
+  dhoro b: songkhya = sy_p_bump(p);
+  dhoro start: songkhya = sy_w(p, 1);
+  dhoro bodlano depth: songkhya = 1;
+  jotokkhon depth > 0 {
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    jodi rec == 0 {
+      ferot sy_p_err(p, SYN_ERR_UNEXPECTED_EOF, "unterminated generics");
+    }
+    jodi sy_w(rec, 0) == SYN_TOK_PUNCT {
+      // count angle chars in pure </> operator tokens
+      dhoro tp: songkhya = sy_w(rec, 1);
+      dhoro tl: songkhya = sy_w(rec, 2);
+      dhoro bodlano pure: songkhya = 1;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < tl {
+        dhoro ch: songkhya = sy_b(tp, i);
+        jodi ch != 60 { jodi ch != 62 { pure = 0; } }
+        i = i + 1;
+      }
+      jodi pure == 1 {
+        dhoro bodlano j: songkhya = 0;
+        jotokkhon j < tl {
+          jodi sy_b(tp, j) == 60 { depth = depth + 1; }
+          nahole { depth = depth - 1; }
+          j = j + 1;
+        }
+        jodi depth == 0 {
+          dhoro rt: songkhya = sy_range_text(sy_w(p, 0), start, sy_w(p, 1), item, 20, 21);
+          dhoro b2: songkhya = sy_p_bump(p);
+          ferot 0;
+        }
+      }
+    }
+    dhoro b3: songkhya = sy_p_bump(p);
+  }
+  ferot 0;
+}
+// where clause raw text into item 22/23; stops before
+// brace group / ';' / '=' / paren group (struct tuple)
+kaj sy_parse_where(p: songkhya, item: songkhya) -> songkhya {
+  jodi sy_p_is_ident(p, 0, "where") == mittha { ferot 0; }
+  dhoro b: songkhya = sy_p_bump(p);
+  dhoro start: songkhya = sy_capture(p, 1 + 2 + 4);
+  dhoro rt: songkhya = sy_range_text(sy_w(p, 0), start, sy_w(p, 1), item, 22, 23);
+  ferot 0;
+}
+kaj sy_member_push(item: songkhya, kind: songkhya, name_p: songkhya, name_l: songkhya, type_p: songkhya, type_l: songkhya, vis: songkhya, extra_p: songkhya, extra_l: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_arr_push(item, 24, 8);
+  dhoro z0: songkhya = sy_wset(rec, 0, kind);
+  dhoro z1: songkhya = sy_set_text(rec, 1, 2, name_p, name_l);
+  dhoro z3: songkhya = sy_set_text(rec, 3, 4, type_p, type_l);
+  dhoro z5: songkhya = sy_wset(rec, 5, vis);
+  dhoro z6: songkhya = sy_set_text(rec, 6, 7, extra_p, extra_l);
+  ferot rec;
+}
+// split child stream top-level commas; for each non-empty
+// range call the field/variant interpretation inline here
+// via mode: 1 named fields, 2 tuple fields, 3 variants,
+// 4 fn inputs (count only, handled by caller ranges too).
+// Returns count; members pushed into item when mode != 4.
+kaj sy_split_members(item: songkhya, child: songkhya, mode: songkhya) -> songkhya {
+  dhoro n: songkhya = sy_w(child, 1);
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano start: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= n {
+    dhoro bodlano at_end: songkhya = 0;
+    jodi i == n { at_end = 1; }
+    dhoro bodlano is_comma: songkhya = 0;
+    jodi at_end == 0 {
+      dhoro rec: songkhya = sy_tok_rec(child, i);
+      jodi sy_w(rec, 0) == SYN_TOK_PUNCT {
+        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ",") { is_comma = 1; }
+      }
+    }
+    jodi at_end == 1 { is_comma = 1; }
+    jodi is_comma == 1 {
+      jodi start < i {
+        count = count + 1;
+        jodi mode != 4 {
+          dhoro r: songkhya = sy_member_from_range(item, child, start, i, mode);
+        }
+      }
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  ferot count;
+}
+kaj sy_member_from_range(item: songkhya, child: songkhya, a: songkhya, b: songkhya, mode: songkhya) -> songkhya {
+  // skip leading attrs/docs in the range
+  dhoro bodlano j: songkhya = a;
+  jotokkhon j < b {
+    dhoro rec: songkhya = sy_tok_rec(child, j);
+    jodi sy_w(rec, 0) == SYN_TOK_DOC { j = j + 1; }
+    nahole jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "#") { j = j + 2; }
+    nahole { thamo; }
+  }
+  dhoro bodlano vis: songkhya = SYN_VIS_INHERITED;
+  jodi j < b {
+    dhoro rec2: songkhya = sy_tok_rec(child, j);
+    jodi sy_eq_lekha(sy_w(rec2, 1), sy_w(rec2, 2), "pub") {
+      vis = SYN_VIS_PUBLIC;
+      j = j + 1;
+      jodi j < b {
+        dhoro rec3: songkhya = sy_tok_rec(child, j);
+        jodi sy_w(rec3, 0) == SYN_TOK_GROUP {
+          jodi sy_w(rec3, 9) == SYN_DELIM_PAREN { vis = SYN_VIS_RESTRICTED; j = j + 1; }
+        }
+      }
+    }
+  }
+  dhoro tmp: songkhya = sy_buf(6);
+  jodi mode == 2 {
+    // tuple field: whole range is the type, name = index
+    dhoro rt: songkhya = sy_range_text(child, j, b, tmp, 2, 3);
+    dhoro m: songkhya = sy_member_push(item, SYN_MEMBER_FIELD, sy_lekha_ptr(""), 0, sy_w(tmp, 2), sy_w(tmp, 3), vis, sy_lekha_ptr(""), 0);
+    ferot 0;
+  }
+  // named field / variant: first ident is the name
+  dhoro bodlano name_p: songkhya = sy_lekha_ptr("");
+  dhoro bodlano name_l: songkhya = 0;
+  dhoro bodlano rest: songkhya = j;
+  jodi j < b {
+    dhoro rec4: songkhya = sy_tok_rec(child, j);
+    jodi sy_w(rec4, 0) == SYN_TOK_IDENT {
+      name_p = sy_w(rec4, 1);
+      name_l = sy_w(rec4, 2);
+      rest = j + 1;
+    }
+  }
+  jodi mode == 3 {
+    // variant: optional (types) / {fields} group, = disc
+    dhoro bodlano type_a: songkhya = rest;
+    dhoro bodlano type_b: songkhya = rest;
+    dhoro bodlano disc_a: songkhya = b;
+    dhoro bodlano k: songkhya = rest;
+    jotokkhon k < b {
+      dhoro rec5: songkhya = sy_tok_rec(child, k);
+      jodi sy_w(rec5, 0) == SYN_TOK_PUNCT {
+        jodi sy_eq_lekha(sy_w(rec5, 1), sy_w(rec5, 2), "=") { disc_a = k + 1; thamo; }
+      }
+      k = k + 1;
+    }
+    jodi rest < disc_a {
+      jodi rest < b {
+        dhoro rec6: songkhya = sy_tok_rec(child, rest);
+        jodi sy_w(rec6, 0) == SYN_TOK_GROUP {
+          type_a = rest;
+          type_b = rest + 1;
+        }
+      }
+    }
+    dhoro rt2: songkhya = sy_range_text(child, type_a, type_b, tmp, 2, 3);
+    dhoro rt3: songkhya = sy_range_text(child, disc_a, b, tmp, 4, 5);
+    dhoro m2: songkhya = sy_member_push(item, SYN_MEMBER_VARIANT, name_p, name_l, sy_w(tmp, 2), sy_w(tmp, 3), vis, sy_w(tmp, 4), sy_w(tmp, 5));
+    ferot 0;
+  }
+  // named field: name : type
+  dhoro bodlano type_start: songkhya = rest;
+  jodi rest < b {
+    dhoro rec7: songkhya = sy_tok_rec(child, rest);
+    jodi sy_eq_lekha(sy_w(rec7, 1), sy_w(rec7, 2), ":") { type_start = rest + 1; }
+  }
+  dhoro rt4: songkhya = sy_range_text(child, type_start, b, tmp, 2, 3);
+  dhoro m3: songkhya = sy_member_push(item, SYN_MEMBER_FIELD, name_p, name_l, sy_w(tmp, 2), sy_w(tmp, 3), vis, sy_lekha_ptr(""), 0);
+  ferot 0;
+}
+
+kaj sy_item_new(file: songkhya, kind: songkhya, first_rec: songkhya) -> songkhya {
+  dhoro item: songkhya = sy_arr_push(file, 0, 28);
+  dhoro z0: songkhya = sy_wset(item, 0, kind);
+  jodi first_rec != 0 {
+    dhoro z15: songkhya = sy_wset(item, 15, sy_w(first_rec, 3));
+    dhoro z17: songkhya = sy_wset(item, 17, sy_w(first_rec, 5));
+    dhoro z18: songkhya = sy_wset(item, 18, sy_w(first_rec, 6));
+  }
+  ferot item;
+}
+kaj sy_item_name(p: songkhya, item: songkhya) -> songkhya {
+  jodi sy_p_kind(p, 0) != SYN_TOK_IDENT {
+    ferot sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected identifier");
+  }
+  dhoro rec: songkhya = sy_p_rec(p, 0);
+  dhoro z: songkhya = sy_set_text(item, 1, 2, sy_w(rec, 1), sy_w(rec, 2));
+  dhoro b: songkhya = sy_p_bump(p);
+  ferot 0;
+}
+kaj sy_item_finish(p: songkhya, item: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_p_rec(p, 0 - 1);
+  jodi rec != 0 {
+    dhoro z: songkhya = sy_wset(item, 16, sy_w(rec, 4));
+  }
+  ferot 0;
+}
+// parse items from parser stream into file buf until EOF.
+// Returns 0 ok / 1 error. Used for files and for
+// impl/trait/mod/foreign bodies (child streams).
+kaj sy_parse_items(p: songkhya, file: songkhya) -> songkhya {
+  jotokkhon sotto {
+    dhoro rec0: songkhya = sy_p_rec(p, 0);
+    jodi rec0 == 0 { ferot 0; }
+    // stray semicolons between items are legal Rust
+    jodi sy_p_is_punct(p, 0, ";") { dhoro bs: songkhya = sy_p_bump(p); }
+    nahole {
+      dhoro r: songkhya = sy_parse_one_item(p, file);
+      jodi r != 0 { ferot 1; }
+    }
+  }
+  ferot 0;
+}
+// convert parsed sub-items (temp file) into members of item
+kaj sy_items_to_members(item: songkhya, sub: songkhya) -> songkhya {
+  dhoro n: songkhya = sy_w(sub, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro it: songkhya = sy_w(sub, 0) + i * 28 * 8;
+    dhoro ik: songkhya = sy_w(it, 0);
+    dhoro bodlano mk: songkhya = SYN_MEMBER_ITEM;
+    jodi ik == SYN_ITEM_FN { mk = SYN_MEMBER_FN; }
+    jodi ik == SYN_ITEM_CONST { mk = SYN_MEMBER_CONST; }
+    jodi ik == SYN_ITEM_STATIC { mk = SYN_MEMBER_CONST; }
+    jodi ik == SYN_ITEM_TYPE { mk = SYN_MEMBER_TYPE; }
+    jodi ik == SYN_ITEM_MACRO { mk = SYN_MEMBER_MACRO; }
+    dhoro m: songkhya = sy_member_push(item, mk, sy_w(it, 1), sy_w(it, 2), sy_w(it, 9), sy_w(it, 10), sy_w(it, 3), sy_w(it, 11), sy_w(it, 12));
+    i = i + 1;
+  }
+  dhoro z: songkhya = sy_wset(item, 13, n);
+  ferot n;
+}
+kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
+  dhoro start_idx: songkhya = sy_w(p, 1);
+  dhoro first_rec: songkhya = sy_p_rec(p, 0);
+  // attrs first into a temp holder, moved into the item
+  dhoro holder: songkhya = sy_buf(28);
+  dhoro ra: songkhya = sy_parse_attrs(p, holder, 6, 0);
+  // provisional item (kind fixed at dispatch)
+  dhoro item: songkhya = sy_item_new(file, SYN_ITEM_VERBATIM, first_rec);
+  dhoro a0: songkhya = sy_wset(item, 6, sy_w(holder, 6));
+  dhoro a1: songkhya = sy_wset(item, 7, sy_w(holder, 7));
+  dhoro a2: songkhya = sy_wset(item, 8, sy_w(holder, 8));
+  dhoro vis: songkhya = sy_parse_vis(p, item);
+  dhoro bodlano flags: songkhya = 0;
+  // modifiers
+  jotokkhon sotto {
+    jodi sy_p_is_ident(p, 0, "const") {
+      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_CONST; dhoro b1: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "async") { flags = flags + SYN_FLAG_CONST; dhoro b2: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "unsafe") { flags = flags + SYN_FLAG_CONST; dhoro b3: songkhya = sy_p_bump(p); }
+      nahole { thamo; }
+    } nahole jodi sy_p_is_ident(p, 0, "async") {
+      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_ASYNC; dhoro b4: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "unsafe") { flags = flags + SYN_FLAG_ASYNC; dhoro b5: songkhya = sy_p_bump(p); }
+      nahole { thamo; }
+    } nahole jodi sy_p_is_ident(p, 0, "unsafe") {
+      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_UNSAFE; dhoro b6: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "trait") { flags = flags + SYN_FLAG_UNSAFE; dhoro b7: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "impl") { flags = flags + SYN_FLAG_UNSAFE; dhoro b8: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "extern") { flags = flags + SYN_FLAG_UNSAFE; dhoro b9: songkhya = sy_p_bump(p); }
+      nahole { thamo; }
+    } nahole jodi sy_p_is_ident(p, 0, "default") {
+      flags = flags + SYN_FLAG_DEFAULT;
+      dhoro ba: songkhya = sy_p_bump(p);
+    } nahole jodi sy_p_is_ident(p, 0, "extern") {
+      jodi sy_p_is_ident(p, 1, "crate") { thamo; }
+      jodi sy_p_kind(p, 1) == SYN_TOK_GROUP { thamo; }
+      jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+        jodi sy_p_kind(p, 2) == SYN_TOK_GROUP { thamo; }
+        flags = flags + SYN_FLAG_EXTERN;
+        dhoro bb: songkhya = sy_p_bump(p);
+        dhoro bc: songkhya = sy_p_bump(p);
+      } nahole jodi sy_p_is_ident(p, 1, "fn") {
+        flags = flags + SYN_FLAG_EXTERN;
+        dhoro bd: songkhya = sy_p_bump(p);
+      } nahole { thamo; }
+    } nahole { thamo; }
+  }
+  dhoro zf: songkhya = sy_wset(item, 19, flags);
+  dhoro stream: songkhya = sy_w(p, 0);
+  // ---- dispatch ----
+  jodi sy_p_is_ident(p, 0, "use") {
+    dhoro z: songkhya = sy_wset(item, 0, SYN_ITEM_USE);
+    dhoro b: songkhya = sy_p_bump(p);
+    dhoro a: songkhya = sy_capture(p, 1);
+    dhoro rt: songkhya = sy_range_text(stream, a, sy_w(p, 1), item, 9, 10);
+    dhoro bodlano idents: songkhya = 0;
+    dhoro bodlano i: songkhya = a;
+    jotokkhon i < sy_w(p, 1) {
+      jodi sy_w(sy_tok_rec(stream, i), 0) == SYN_TOK_IDENT { idents = idents + 1; }
+      i = i + 1;
+    }
+    dhoro z13: songkhya = sy_wset(item, 13, idents);
+    dhoro e: songkhya = sy_expect_punct(p, ";");
+    jodi e != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "fn") {
+    dhoro z2: songkhya = sy_wset(item, 0, SYN_ITEM_FN);
+    dhoro b2: songkhya = sy_p_bump(p);
+    dhoro rn: songkhya = sy_item_name(p, item);
+    jodi rn != 0 { ferot 1; }
+    dhoro rg: songkhya = sy_parse_generics(p, item);
+    jodi rg != 0 { ferot 1; }
+    jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn inputs");
+    }
+    dhoro grec: songkhya = sy_p_rec(p, 0);
+    dhoro child: songkhya = sy_w(grec, 10);
+    dhoro rt2: songkhya = sy_range_text(child, 0, sy_w(child, 1), item, 9, 10);
+    dhoro inputs: songkhya = sy_split_members(item, child, 4);
+    dhoro z13b: songkhya = sy_wset(item, 13, inputs);
+    dhoro b3: songkhya = sy_p_bump(p);
+    // return type
+    jodi sy_p_is_punct(p, 0, "->") {
+      dhoro b4: songkhya = sy_p_bump(p);
+      dhoro a2: songkhya = sy_w(p, 1);
+      jotokkhon sotto {
+        dhoro rec: songkhya = sy_p_rec(p, 0);
+        jodi rec == 0 { thamo; }
+        jodi sy_p_is_ident(p, 0, "where") { thamo; }
+        jodi sy_p_is_punct(p, 0, ";") { thamo; }
+        jodi sy_w(rec, 0) == SYN_TOK_GROUP {
+          jodi sy_w(rec, 9) == SYN_DELIM_BRACE { thamo; }
+        }
+        dhoro b5: songkhya = sy_p_bump(p);
+      }
+      dhoro rt3: songkhya = sy_range_text(stream, a2, sy_w(p, 1), item, 11, 12);
+    }
+    dhoro rw: songkhya = sy_parse_where(p, item);
+    jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
+      dhoro z14: songkhya = sy_wset(item, 14, 1);
+      dhoro b6: songkhya = sy_p_bump(p);
+    } nahole {
+      dhoro e2: songkhya = sy_expect_punct(p, ";");
+      jodi e2 != 0 { ferot 1; }
+    }
+  } nahole jodi sy_p_is_ident(p, 0, "struct") {
+    dhoro r: songkhya = sy_parse_struct_like(p, item, SYN_ITEM_STRUCT);
+    jodi r != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "union") {
+    dhoro r2: songkhya = sy_parse_struct_like(p, item, SYN_ITEM_UNION);
+    jodi r2 != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "enum") {
+    dhoro z3: songkhya = sy_wset(item, 0, SYN_ITEM_ENUM);
+    dhoro b7: songkhya = sy_p_bump(p);
+    dhoro rn2: songkhya = sy_item_name(p, item);
+    jodi rn2 != 0 { ferot 1; }
+    dhoro rg2: songkhya = sy_parse_generics(p, item);
+    jodi rg2 != 0 { ferot 1; }
+    dhoro rw2: songkhya = sy_parse_where(p, item);
+    jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected enum body");
+    }
+    dhoro grec2: songkhya = sy_p_rec(p, 0);
+    dhoro child2: songkhya = sy_w(grec2, 10);
+    dhoro rt4: songkhya = sy_range_text(child2, 0, sy_w(child2, 1), item, 9, 10);
+    dhoro vars: songkhya = sy_split_members(item, child2, 3);
+    dhoro z13c: songkhya = sy_wset(item, 13, vars);
+    dhoro b8: songkhya = sy_p_bump(p);
+  } nahole jodi sy_p_is_ident(p, 0, "impl") {
+    dhoro z4: songkhya = sy_wset(item, 0, SYN_ITEM_IMPL);
+    dhoro b9: songkhya = sy_p_bump(p);
+    dhoro rg3: songkhya = sy_parse_generics(p, item);
+    jodi rg3 != 0 { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "!") {
+      dhoro z19: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_NEGATIVE_IMPL);
+      dhoro ba2: songkhya = sy_p_bump(p);
+    }
+    dhoro a3: songkhya = sy_capture(p, 4);
+    // split at top-level `for`: trait .. for .. self type
+    dhoro bodlano for_idx: songkhya = 0 - 1;
+    dhoro bodlano i2: songkhya = a3;
+    jotokkhon i2 < sy_w(p, 1) {
+      dhoro rec2: songkhya = sy_tok_rec(stream, i2);
+      jodi sy_w(rec2, 0) == SYN_TOK_IDENT {
+        jodi sy_eq_lekha(sy_w(rec2, 1), sy_w(rec2, 2), "for") { for_idx = i2; }
+      }
+      i2 = i2 + 1;
+    }
+    jodi for_idx >= 0 {
+      dhoro rt5: songkhya = sy_range_text(stream, a3, for_idx, item, 11, 12);
+      dhoro rt6: songkhya = sy_range_text(stream, for_idx + 1, sy_w(p, 1), item, 9, 10);
+    } nahole {
+      dhoro rt7: songkhya = sy_range_text(stream, a3, sy_w(p, 1), item, 9, 10);
+    }
+    dhoro r3: songkhya = sy_parse_body_members(p, item);
+    jodi r3 != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "trait") {
+    dhoro bb2: songkhya = sy_p_bump(p);
+    jodi sy_p_is_ident(p, 1, "=") {
+      // trait alias: trait X = Bounds;
+      dhoro z5: songkhya = sy_wset(item, 0, SYN_ITEM_TRAIT_ALIAS);
+      dhoro rn3: songkhya = sy_item_name(p, item);
+      jodi rn3 != 0 { ferot 1; }
+      dhoro rg4: songkhya = sy_parse_generics(p, item);
+      jodi rg4 != 0 { ferot 1; }
+      dhoro e3: songkhya = sy_expect_punct(p, "=");
+      jodi e3 != 0 { ferot 1; }
+      dhoro a4: songkhya = sy_capture(p, 1);
+      dhoro rt8: songkhya = sy_range_text(stream, a4, sy_w(p, 1), item, 9, 10);
+      dhoro e4: songkhya = sy_expect_punct(p, ";");
+      jodi e4 != 0 { ferot 1; }
+    } nahole {
+      dhoro z6: songkhya = sy_wset(item, 0, SYN_ITEM_TRAIT);
+      dhoro rn4: songkhya = sy_item_name(p, item);
+      jodi rn4 != 0 { ferot 1; }
+      dhoro rg5: songkhya = sy_parse_generics(p, item);
+      jodi rg5 != 0 { ferot 1; }
+      jodi sy_p_is_punct(p, 0, ":") {
+        dhoro bc2: songkhya = sy_p_bump(p);
+        dhoro a5: songkhya = sy_capture(p, 4);
+        // bounds may run into where clause: trim at where
+        dhoro bodlano endb: songkhya = sy_w(p, 1);
+        dhoro bodlano i3: songkhya = a5;
+        jotokkhon i3 < endb {
+          dhoro rec3: songkhya = sy_tok_rec(stream, i3);
+          jodi sy_w(rec3, 0) == SYN_TOK_IDENT {
+            jodi sy_eq_lekha(sy_w(rec3, 1), sy_w(rec3, 2), "where") {
+              dhoro rt9: songkhya = sy_range_text(stream, a5, i3, item, 9, 10);
+              dhoro rt10: songkhya = sy_range_text(stream, i3 + 1, endb, item, 22, 23);
+              i3 = endb;
+            }
+          }
+          i3 = i3 + 1;
+        }
+        jodi sy_w(item, 10) == 0 {
+          dhoro rt11: songkhya = sy_range_text(stream, a5, endb, item, 9, 10);
+        }
+      } nahole {
+        dhoro rw3: songkhya = sy_parse_where(p, item);
+      }
+      dhoro r4: songkhya = sy_parse_body_members(p, item);
+      jodi r4 != 0 { ferot 1; }
+    }
+  } nahole jodi sy_p_is_ident(p, 0, "const") {
+    dhoro r5: songkhya = sy_parse_const_like(p, item, SYN_ITEM_CONST);
+    jodi r5 != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "static") {
+    dhoro r6: songkhya = sy_parse_const_like(p, item, SYN_ITEM_STATIC);
+    jodi r6 != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "type") {
+    dhoro z7: songkhya = sy_wset(item, 0, SYN_ITEM_TYPE);
+    dhoro bd2: songkhya = sy_p_bump(p);
+    dhoro rn5: songkhya = sy_item_name(p, item);
+    jodi rn5 != 0 { ferot 1; }
+    dhoro rg6: songkhya = sy_parse_generics(p, item);
+    jodi rg6 != 0 { ferot 1; }
+    dhoro rw4: songkhya = sy_parse_where(p, item);
+    jodi sy_p_is_punct(p, 0, "=") {
+      dhoro be: songkhya = sy_p_bump(p);
+      dhoro a6: songkhya = sy_capture(p, 1);
+      dhoro rt12: songkhya = sy_range_text(stream, a6, sy_w(p, 1), item, 9, 10);
+    }
+    dhoro e5: songkhya = sy_expect_punct(p, ";");
+    jodi e5 != 0 { ferot 1; }
+  } nahole jodi sy_p_is_ident(p, 0, "mod") {
+    dhoro z8: songkhya = sy_wset(item, 0, SYN_ITEM_MOD);
+    dhoro bf: songkhya = sy_p_bump(p);
+    dhoro rn6: songkhya = sy_item_name(p, item);
+    jodi rn6 != 0 { ferot 1; }
+    jodi sy_p_is_punct(p, 0, ";") {
+      dhoro bg: songkhya = sy_p_bump(p);
+    } nahole jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
+      dhoro z19b: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_INLINE_MOD);
+      dhoro r7: songkhya = sy_parse_body_members(p, item);
+      jodi r7 != 0 { ferot 1; }
+    } nahole {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ; or mod body");
+    }
+  } nahole jodi sy_p_is_ident(p, 0, "macro_rules") {
+    dhoro z9: songkhya = sy_wset(item, 0, SYN_ITEM_MACRO);
+    dhoro bh: songkhya = sy_p_bump(p);
+    dhoro e6: songkhya = sy_expect_punct(p, "!");
+    jodi e6 != 0 { ferot 1; }
+    dhoro rn7: songkhya = sy_item_name(p, item);
+    jodi rn7 != 0 { ferot 1; }
+    jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
+      dhoro grec3: songkhya = sy_p_rec(p, 0);
+      dhoro child3: songkhya = sy_w(grec3, 10);
+      dhoro rt13: songkhya = sy_range_text(child3, 0, sy_w(child3, 1), item, 9, 10);
+      dhoro z13d: songkhya = sy_wset(item, 13, sy_w(grec3, 9));
+      dhoro bi: songkhya = sy_p_bump(p);
+    }
+    jodi sy_p_is_punct(p, 0, ";") { dhoro bj: songkhya = sy_p_bump(p); }
+  } nahole jodi sy_p_is_ident(p, 0, "macro") {
+    dhoro z10: songkhya = sy_wset(item, 0, SYN_ITEM_MACRO);
+    dhoro bk: songkhya = sy_p_bump(p);
+    dhoro rn8: songkhya = sy_item_name(p, item);
+    jodi rn8 != 0 { ferot 1; }
+    jotokkhon sy_p_kind(p, 0) == SYN_TOK_GROUP {
+      dhoro grec4: songkhya = sy_p_rec(p, 0);
+      dhoro child4: songkhya = sy_w(grec4, 10);
+      dhoro rt14: songkhya = sy_range_text(child4, 0, sy_w(child4, 1), item, 9, 10);
+      dhoro bl: songkhya = sy_p_bump(p);
+    }
+  } nahole jodi sy_p_is_ident(p, 0, "extern") {
+    jodi sy_p_is_ident(p, 1, "crate") {
+      dhoro z11: songkhya = sy_wset(item, 0, SYN_ITEM_EXTERN_CRATE);
+      dhoro bm: songkhya = sy_p_bump(p);
+      dhoro bn: songkhya = sy_p_bump(p);
+      dhoro rn9: songkhya = sy_item_name(p, item);
+      jodi rn9 != 0 { ferot 1; }
+      dhoro a7: songkhya = sy_capture(p, 1);
+      dhoro rt15: songkhya = sy_range_text(stream, a7, sy_w(p, 1), item, 9, 10);
+      dhoro e7: songkhya = sy_expect_punct(p, ";");
+      jodi e7 != 0 { ferot 1; }
+    } nahole {
+      // foreign mod: extern "C" { ... } / extern { ... }
+      dhoro z12: songkhya = sy_wset(item, 0, SYN_ITEM_FOREIGN_MOD);
+      dhoro bo: songkhya = sy_p_bump(p);
+      jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
+        dhoro rec4: songkhya = sy_p_rec(p, 0);
+        dhoro zt: songkhya = sy_set_text(item, 9, 10, sy_w(rec4, 1), sy_w(rec4, 2));
+        dhoro bp: songkhya = sy_p_bump(p);
+      }
+      dhoro r8: songkhya = sy_parse_body_members(p, item);
+      jodi r8 != 0 { ferot 1; }
+    }
+  } nahole {
+    // macro invocation item or verbatim fallback (syn
+    // Item::Verbatim): capture to ';' or brace group incl.
+    dhoro a8: songkhya = start_idx;
+    dhoro bodlano saw_bang: songkhya = 0;
+    jotokkhon sotto {
+      dhoro rec5: songkhya = sy_p_rec(p, 0);
+      jodi rec5 == 0 { thamo; }
+      jodi sy_p_is_punct(p, 0, "!") { saw_bang = 1; }
+      jodi sy_p_is_punct(p, 0, ";") { dhoro bq: songkhya = sy_p_bump(p); thamo; }
+      jodi sy_w(rec5, 0) == SYN_TOK_GROUP {
+        jodi sy_w(rec5, 9) == SYN_DELIM_BRACE {
+          dhoro br: songkhya = sy_p_bump(p);
+          jodi sy_p_is_punct(p, 0, ";") { dhoro bs2: songkhya = sy_p_bump(p); }
+          thamo;
+        }
+      }
+      dhoro bt: songkhya = sy_p_bump(p);
+    }
+    jodi saw_bang == 1 {
+      dhoro z13e: songkhya = sy_wset(item, 0, SYN_ITEM_MACRO);
+    }
+    dhoro rt16: songkhya = sy_range_text(stream, a8, sy_w(p, 1), item, 9, 10);
+    jodi sy_w(p, 1) == start_idx {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
+    }
+  }
+  dhoro fin: songkhya = sy_item_finish(p, item);
+  ferot 0;
+}
+kaj sy_parse_struct_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy_w(p, 0);
+  dhoro z: songkhya = sy_wset(item, 0, kind);
+  dhoro b: songkhya = sy_p_bump(p);
+  dhoro rn: songkhya = sy_item_name(p, item);
+  jodi rn != 0 { ferot 1; }
+  dhoro rg: songkhya = sy_parse_generics(p, item);
+  jodi rg != 0 { ferot 1; }
+  dhoro rw: songkhya = sy_parse_where(p, item);
+  jodi sy_p_is_punct(p, 0, ";") {
+    dhoro z19: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_UNIT);
+    dhoro b2: songkhya = sy_p_bump(p);
+    ferot 0;
+  }
+  jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
+    ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected struct body");
+  }
+  dhoro grec: songkhya = sy_p_rec(p, 0);
+  dhoro child: songkhya = sy_w(grec, 10);
+  dhoro rt: songkhya = sy_range_text(child, 0, sy_w(child, 1), item, 9, 10);
+  jodi sy_w(grec, 9) == SYN_DELIM_PAREN {
+    dhoro z19b: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_TUPLE);
+    dhoro n: songkhya = sy_split_members(item, child, 2);
+    dhoro z13: songkhya = sy_wset(item, 13, n);
+    dhoro b3: songkhya = sy_p_bump(p);
+    dhoro rw2: songkhya = sy_parse_where(p, item);
+    dhoro e: songkhya = sy_expect_punct(p, ";");
+    jodi e != 0 { ferot 1; }
+    ferot 0;
+  }
+  dhoro z19c: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_NAMED);
+  dhoro n2: songkhya = sy_split_members(item, child, 1);
+  dhoro z13b: songkhya = sy_wset(item, 13, n2);
+  dhoro b4: songkhya = sy_p_bump(p);
+  ferot 0;
+}
+kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy_w(p, 0);
+  dhoro z: songkhya = sy_wset(item, 0, kind);
+  dhoro b: songkhya = sy_p_bump(p);
+  jodi kind == SYN_ITEM_STATIC {
+    jodi sy_p_is_ident(p, 0, "mut") {
+      dhoro z19: songkhya = sy_wset(item, 19, sy_w(item, 19) + SYN_FLAG_MUT);
+      dhoro b2: songkhya = sy_p_bump(p);
+    }
+  }
+  // name may be `_` for const
+  jodi sy_p_is_ident(p, 0, "_") {
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    dhoro zt: songkhya = sy_set_text(item, 1, 2, sy_w(rec, 1), sy_w(rec, 2));
+    dhoro b3: songkhya = sy_p_bump(p);
+  } nahole {
+    dhoro rn: songkhya = sy_item_name(p, item);
+    jodi rn != 0 { ferot 1; }
+  }
+  dhoro e: songkhya = sy_expect_punct(p, ":");
+  jodi e != 0 { ferot 1; }
+  dhoro a: songkhya = sy_capture(p, 1 + 2);
+  dhoro rt: songkhya = sy_range_text(stream, a, sy_w(p, 1), item, 9, 10);
+  jodi sy_p_is_punct(p, 0, "=") {
+    dhoro b4: songkhya = sy_p_bump(p);
+    dhoro a2: songkhya = sy_capture(p, 1);
+    dhoro rt2: songkhya = sy_range_text(stream, a2, sy_w(p, 1), item, 11, 12);
+  }
+  dhoro e2: songkhya = sy_expect_punct(p, ";");
+  jodi e2 != 0 { ferot 1; }
+  ferot 0;
+}
+// brace group body -> parse sub-items -> members
+kaj sy_parse_body_members(p: songkhya, item: songkhya) -> songkhya {
+  jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
+    ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected body");
+  }
+  dhoro grec: songkhya = sy_p_rec(p, 0);
+  dhoro child: songkhya = sy_w(grec, 10);
+  dhoro sub: songkhya = sy_buf(10);
+  dhoro sp: songkhya = sy_buf(6);
+  dhoro z0: songkhya = sy_wset(sp, 0, child);
+  dhoro r: songkhya = sy_parse_items(sp, sub);
+  jodi r != 0 {
+    // propagate sub-parser error to outer parser
+    dhoro e2: songkhya = sy_wset(p, 2, sy_w(sp, 2));
+    dhoro e3: songkhya = sy_wset(p, 3, sy_w(sp, 3));
+    dhoro e4: songkhya = sy_wset(p, 4, sy_w(sp, 4));
+    dhoro e5: songkhya = sy_wset(p, 5, sy_w(p, 1));
+    ferot 1;
+  }
+  dhoro n: songkhya = sy_items_to_members(item, sub);
+  dhoro b: songkhya = sy_p_bump(p);
+  ferot 0;
+}
+
+// syn::parse_file equivalent: strips BOM, captures a
+// shebang line (#! not followed by [), parses inner
+// attributes, then items. On error returns an empty file
+// and err holds kind/message/line/col/byte.
+kaj syn_parse_file(src: &lekha, err: &bodlano SynError) -> SynFile {
+  dhoro bodlano src_p: songkhya = sy_dup_lekha(src);
+  dhoro bodlano src_l: songkhya = src.doirgho();
+  dhoro file: songkhya = sy_buf(10);
+  // BOM
+  jodi src_l >= 3 {
+    jodi sy_b(src_p, 0) == 239 {
+      jodi sy_b(src_p, 1) == 187 {
+        jodi sy_b(src_p, 2) == 191 {
+          src_p = src_p + 3;
+          src_l = src_l - 3;
+        }
+      }
+    }
+  }
+  // shebang: #! ... where next non-space byte is not [
+  jodi src_l >= 2 {
+    jodi sy_b(src_p, 0) == 35 {
+      jodi sy_b(src_p, 1) == 33 {
+        dhoro bodlano j: songkhya = 2;
+        jotokkhon j < src_l {
+          dhoro c: songkhya = sy_b(src_p, j);
+          jodi c == 32 { j = j + 1; }
+          nahole jodi c == 9 { j = j + 1; }
+          nahole { thamo; }
+        }
+        jodi sy_b(src_p, j) != 91 {
+          dhoro bodlano eol: songkhya = 0;
+          jotokkhon eol < src_l {
+            jodi sy_b(src_p, eol) == 10 { thamo; }
+            eol = eol + 1;
+          }
+          dhoro zs: songkhya = sy_set_text(file, 3, 4, src_p, eol);
+          src_p = src_p + eol;
+          src_l = src_l - eol;
+        }
+      }
+    }
+  }
+  dhoro z8: songkhya = sy_wset(file, 8, src_p);
+  dhoro z9: songkhya = sy_wset(file, 9, src_l);
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(src_p, src_l, err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot SynFile { st: file };
+  }
+  dhoro p: songkhya = sy_buf(6);
+  dhoro zp: songkhya = sy_wset(p, 0, stream);
+  dhoro ra: songkhya = sy_parse_attrs(p, file, 5, 1);
+  dhoro r: songkhya = sy_parse_items(p, file);
+  jodi r != 0 {
+    dhoro rec: songkhya = sy_tok_rec(stream, sy_w(p, 5));
+    dhoro bodlano line: songkhya = 1;
+    dhoro bodlano col: songkhya = 1;
+    dhoro bodlano byte: songkhya = src_l;
+    jodi rec != 0 {
+      line = sy_w(rec, 5);
+      col = sy_w(rec, 6);
+      byte = sy_w(rec, 3);
+    }
+    err.st = sy_err_make(sy_w(p, 2), "parse error", line, col, byte);
+    // keep the parser's own message text
+    dhoro zm: songkhya = sy_wset(err.st, 1, sy_w(p, 3));
+    dhoro zm2: songkhya = sy_wset(err.st, 2, sy_w(p, 4));
+    ferot SynFile { st: file };
+  }
+  err.st = 0;
+  ferot SynFile { st: file };
+}
+kaj syn_file_parse_koro(src: &lekha, err: &bodlano SynError) -> SynFile {
+  ferot syn_parse_file(src, err);
+}
+কাজ সিন_ফাইল_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynFile {
+  ferot syn_parse_file(src, err);
+}
+// ---- SynFile / SynItem API ----
+kaj sy_attr_rec(base: songkhya, off: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 { ferot 0; }
+  jodi i >= sy_w(base, off + 1) { ferot 0; }
+  ferot sy_w(base, off) + i * 6 * 8;
+}
+bastobayon SynFile {
+  kaj item_count(&ami) -> songkhya { ferot sy_w(ami.st, 1); }
+  kaj item_sonkha(&ami) -> songkhya { ferot ami.item_count(); }
+  kaj item(&ami, i: songkhya) -> SynItem {
+    jodi i < 0 { ferot SynItem { st: 0 }; }
+    jodi i >= sy_w(ami.st, 1) { ferot SynItem { st: 0 }; }
+    ferot SynItem { st: sy_w(ami.st, 0) + i * 28 * 8 };
+  }
+  kaj shebang(&ami, out: &bodlano nijlekha) -> bul {
+    jodi sy_w(ami.st, 4) == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 3), sy_w(ami.st, 4));
+    ferot sotto;
+  }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 6); }
+  kaj attr_path(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 5, i);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    ferot sotto;
+  }
+  kaj attr_tokens(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 5, i);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 3), sy_w(rec, 4));
+    ferot sotto;
+  }
+  kaj attr_meta(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 5, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 5);
+  }
+}
+bastobayon SynItem {
+  kaj kind(&ami) -> songkhya { ferot sy_w(ami.st, 0); }
+  kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
+  kaj name(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 1), sy_w(ami.st, 2));
+    ferot sotto;
+  }
+  kaj nam(&ami, out: &bodlano nijlekha) -> bul { ferot ami.name(out); }
+  kaj vis(&ami) -> songkhya { ferot sy_w(ami.st, 3); }
+  kaj vis_text(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 4), sy_w(ami.st, 5));
+    ferot sotto;
+  }
+  kaj detail(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 9), sy_w(ami.st, 10));
+    ferot sotto;
+  }
+  kaj extra(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 11), sy_w(ami.st, 12));
+    ferot sotto;
+  }
+  kaj generics(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 20), sy_w(ami.st, 21));
+    ferot sotto;
+  }
+  kaj where_clause(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 22), sy_w(ami.st, 23));
+    ferot sotto;
+  }
+  kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 19); }
+  kaj count1(&ami) -> songkhya { ferot sy_w(ami.st, 13); }
+  kaj count2(&ami) -> songkhya { ferot sy_w(ami.st, 14); }
+  kaj line(&ami) -> songkhya { ferot sy_w(ami.st, 17); }
+  kaj col(&ami) -> songkhya { ferot sy_w(ami.st, 18); }
+  kaj start_byte(&ami) -> songkhya { ferot sy_w(ami.st, 15); }
+  kaj end_byte(&ami) -> songkhya { ferot sy_w(ami.st, 16); }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 7); }
+  kaj attr_path(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 6, i);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    ferot sotto;
+  }
+  kaj attr_tokens(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 6, i);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 3), sy_w(rec, 4));
+    ferot sotto;
+  }
+  kaj attr_meta(&ami, i: songkhya) -> songkhya {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 6, i);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 5);
+  }
+  kaj member_count(&ami) -> songkhya { ferot sy_w(ami.st, 25); }
+  kaj sodossho_sonkha(&ami) -> songkhya { ferot ami.member_count(); }
+  kaj member_kind(&ami, i: songkhya) -> songkhya {
+    jodi i < 0 { ferot 0; }
+    jodi i >= sy_w(ami.st, 25) { ferot 0; }
+    ferot sy_w(sy_w(ami.st, 24) + i * 8 * 8, 0);
+  }
+  kaj member_name(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    jodi i < 0 { ferot mittha; }
+    jodi i >= sy_w(ami.st, 25) { ferot mittha; }
+    dhoro rec: songkhya = sy_w(ami.st, 24) + i * 8 * 8;
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 1), sy_w(rec, 2));
+    ferot sotto;
+  }
+  kaj member_type(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    jodi i < 0 { ferot mittha; }
+    jodi i >= sy_w(ami.st, 25) { ferot mittha; }
+    dhoro rec: songkhya = sy_w(ami.st, 24) + i * 8 * 8;
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 3), sy_w(rec, 4));
+    ferot sotto;
+  }
+  kaj member_vis(&ami, i: songkhya) -> songkhya {
+    jodi i < 0 { ferot 0; }
+    jodi i >= sy_w(ami.st, 25) { ferot 0; }
+    ferot sy_w(sy_w(ami.st, 24) + i * 8 * 8, 5);
+  }
+  kaj member_extra(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    jodi i < 0 { ferot mittha; }
+    jodi i >= sy_w(ami.st, 25) { ferot mittha; }
+    dhoro rec: songkhya = sy_w(ami.st, 24) + i * 8 * 8;
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 6), sy_w(rec, 7));
+    ferot sotto;
+  }
+}
+// kind name for display (syn Item variant names)
+kaj syn_item_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi kind == SYN_ITEM_USE { dhoro a: songkhya = sy_jog(out, "Use"); ferot sotto; }
+  jodi kind == SYN_ITEM_FN { dhoro b: songkhya = sy_jog(out, "Fn"); ferot sotto; }
+  jodi kind == SYN_ITEM_STRUCT { dhoro c: songkhya = sy_jog(out, "Struct"); ferot sotto; }
+  jodi kind == SYN_ITEM_ENUM { dhoro d: songkhya = sy_jog(out, "Enum"); ferot sotto; }
+  jodi kind == SYN_ITEM_IMPL { dhoro e: songkhya = sy_jog(out, "Impl"); ferot sotto; }
+  jodi kind == SYN_ITEM_TRAIT { dhoro f: songkhya = sy_jog(out, "Trait"); ferot sotto; }
+  jodi kind == SYN_ITEM_CONST { dhoro g: songkhya = sy_jog(out, "Const"); ferot sotto; }
+  jodi kind == SYN_ITEM_STATIC { dhoro h: songkhya = sy_jog(out, "Static"); ferot sotto; }
+  jodi kind == SYN_ITEM_TYPE { dhoro i: songkhya = sy_jog(out, "Type"); ferot sotto; }
+  jodi kind == SYN_ITEM_MOD { dhoro j: songkhya = sy_jog(out, "Mod"); ferot sotto; }
+  jodi kind == SYN_ITEM_UNION { dhoro k: songkhya = sy_jog(out, "Union"); ferot sotto; }
+  jodi kind == SYN_ITEM_MACRO { dhoro l: songkhya = sy_jog(out, "Macro"); ferot sotto; }
+  jodi kind == SYN_ITEM_EXTERN_CRATE { dhoro m: songkhya = sy_jog(out, "ExternCrate"); ferot sotto; }
+  jodi kind == SYN_ITEM_FOREIGN_MOD { dhoro n: songkhya = sy_jog(out, "ForeignMod"); ferot sotto; }
+  jodi kind == SYN_ITEM_TRAIT_ALIAS { dhoro o: songkhya = sy_jog(out, "TraitAlias"); ferot sotto; }
+  jodi kind == SYN_ITEM_VERBATIM { dhoro q: songkhya = sy_jog(out, "Verbatim"); ferot sotto; }
+  ferot mittha;
+}
