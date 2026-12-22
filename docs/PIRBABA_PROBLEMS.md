@@ -19,3 +19,15 @@ No new compiler/stdlib problems hit while writing Step 1.
 in-binary cases PASS 144/144; anything later steps surface
 will be logged here as SY1... with a minimal repro before
 the fix round.)
+
+## Step 2
+
+No new compiler/stdlib problems hit while writing Step 2
+(structured Type/Path/Generics). CI green on commit
+7994811, run 50979614197, Pirbaba 0.12.0, in-binary cases
+PASS 323/323 (144 Step 1 regression + 179 new),
+run_tests.sh 7/7. Two fix rounds were our own bugs, not
+compiler problems: two immutable-variable assignments the
+compiler correctly rejected, bool literals (`PANIC = false`)
+not classified as assoc-const, and negative const defaults
+printing `- 1` instead of `-1`.
