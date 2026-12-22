@@ -14086,14 +14086,17 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
     jodi sy_w(rec, 0) != SYN_TOK_IDENT { thamo; }
     // meta path segments are Idents upstream: strict
     // keywords (impl/ref/move/return/...) reject, path
-    // keywords (crate/self/super) stay legal
+    // keywords (crate/self/super) and unsafe (unsafe
+    // attributes) stay legal
     jodi sy7_is_keyword(sy_w(rec, 1), sy_w(rec, 2)) {
       jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") == mittha {
         jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
           jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "unsafe") == mittha {
             dhoro pf0: songkhya = nijlekha_mukto(&bodlano path);
             dhoro e0: bul = sy8_err(err, "expected nested attribute");
             ferot 0;
+          }
           }
         }
       }
