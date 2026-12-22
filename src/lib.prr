@@ -10772,6 +10772,26 @@ kaj sy6_print_derive(st: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro body: songkhya = sy6_print_derive_body(st, out);
   ferot 1;
 }
+// detail text ends with ", <close>" (trailing comma kept
+// for clone/eq punctuation fidelity, upstream-style)
+kaj sy6_trailing_comma(st: songkhya, close: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_w(st, 9);
+  dhoro bodlano i: songkhya = sy_w(st, 10) - 1;
+  jotokkhon i >= 0 {
+    jodi sy_b(p, i) != 32 { thamo; }
+    i = i - 1;
+  }
+  jodi i < 0 { ferot 0; }
+  jodi sy_b(p, i) != close { ferot 0; }
+  i = i - 1;
+  jotokkhon i >= 0 {
+    jodi sy_b(p, i) != 32 { thamo; }
+    i = i - 1;
+  }
+  jodi i < 0 { ferot 0; }
+  jodi sy_b(p, i) == 44 { ferot 1; }
+  ferot 0;
+}
 kaj sy6_print_derive_body(st: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro kind: songkhya = sy_w(st, 0);
   dhoro flags: songkhya = sy_w(st, 19);
@@ -10785,11 +10805,13 @@ kaj sy6_print_derive_body(st: songkhya, out: &bodlano nijlekha) -> songkhya {
       dhoro vr: songkhya = sy6_print_variant(sy_w(st, 24) + i * 24 * 8, out);
       i = i + 1;
     }
+    jodi sy6_trailing_comma(st, 125) == 1 { dhoro tc: songkhya = sy_jog(out, ","); }
     ferot sy_jog(out, " }");
   }
   jodi (flags & SYN_FLAG_TUPLE) != 0 {
     dhoro o2: songkhya = sy_jog(out, "(");
     dhoro f: songkhya = sy6_print_fields(sy_w(st, 24), sy_w(st, 25), out);
+    jodi sy6_trailing_comma(st, 41) == 1 { dhoro tc2: songkhya = sy_jog(out, ","); }
     dhoro c: songkhya = sy_jog(out, ")");
     dhoro w2: songkhya = sy6_print_where_part(st, out);
     ferot sy_jog(out, ";");
@@ -10802,6 +10824,7 @@ kaj sy6_print_derive_body(st: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi sy_w(st, 25) == 0 { ferot sy_jog(out, " {}"); }
   dhoro o3: songkhya = sy_jog(out, " { ");
   dhoro f2: songkhya = sy6_print_fields(sy_w(st, 24), sy_w(st, 25), out);
+  jodi sy6_trailing_comma(st, 125) == 1 { dhoro tc3: songkhya = sy_jog(out, ","); }
   ferot sy_jog(out, " }");
 }
 
@@ -19227,15 +19250,7 @@ kaj sy14_dbg_item(out: &bodlano nijlekha, item: songkhya, spans: songkhya, depth
   dhoro f3: songkhya = sy14_dbg_field_text(out, "vis_text", sy_w(item, 4), sy_w(item, 5));
   dhoro aa: songkhya = sy_jog(out, ", attrs: ");
   dhoro da: songkhya = sy14_dbg_attrs(out, item, 6);
-  // detail/generics/where text is redundant (and
-  // punctuation-sensitive, e.g. trailing commas) when the
-  // structured members/inputs/nodes are present: eq/clone
-  // must not see it then, like upstream derived Eq.
-  jodi sy_w(item, 25) == 0 {
-    jodi sy_w(item, 32) == 0 {
-      dhoro f4: songkhya = sy14_dbg_field_text(out, "detail", sy_w(item, 9), sy_w(item, 10));
-    }
-  }
+  dhoro f4: songkhya = sy14_dbg_field_text(out, "detail", sy_w(item, 9), sy_w(item, 10));
   dhoro f5: songkhya = sy14_dbg_field_text(out, "extra", sy_w(item, 11), sy_w(item, 12));
   dhoro f6: songkhya = sy14_dbg_field_num(out, "count1", sy_w(item, 13));
   dhoro f7: songkhya = sy14_dbg_field_num(out, "count2", sy_w(item, 14));

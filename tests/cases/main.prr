@@ -1578,8 +1578,8 @@ kaj step14_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + bul_num(syn_ident_is_valid("_"));
   dhoro bodlano xf: SynFile = syn_parse_file("fn αβ() {}", err);
   pass = pass + eq_num("s14 xid ident parse", err.kind(), 0);
-  dhoro bodlano xf2: SynFile = syn_parse_file("fn a‍b() {}", err);
-  pass = pass + bul_num(err.kind() != 0);
+  dhoro bodlano xf2: SynFile = syn_parse_file("fn a😀b() {}", err);
+  pass = pass + eq_num("s14 xid emoji reject", bul_num(err.kind() != 0), 1);
   dhoro bodlano xf3: SynFile = syn_parse_file("fn a·b() {}", err);
   pass = pass + eq_num("s14 xid continue parse", err.kind(), 0);
   ferot pass;
