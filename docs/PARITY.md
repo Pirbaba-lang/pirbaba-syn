@@ -66,7 +66,7 @@ lines, oracle 2,047 lines of Rust).
 | Punctuated | `Punctuated<T,P>` | PARTIAL | Indexed access over params/args/bounds/elems/predicates; no iterator protocol, trailing punct not exposed |
 | visit / visit-mut / fold | generated traversal traits (189 `visit_*`, 190 `visit_*_mut`, 191 `fold_*` methods) | PARTIAL | Step 7 event stream (187/189 kinds emitted; Frontmatter + TypeGroup/ExprGroup cannot arise from source, upstream included). Step 9 hooks: `syn_visit_each` (early stop + subtree pruning) and `syn_visit_prune` over the event stream with a `kaj(ctx, index, kind)` callback; visit-mut/fold token callback walk (`syn_visit_mut_*`, `syn_fold_hook_*` for file/expr/pat/type/path/derive_input/meta; keep/skip-group/replace/remove/stop/error, ctx classified by visit kind, reprint+reparse) + lifetime rename + meta ident rename. Deviation: one hook with kind in ctx, not 189 per-node methods; token-level mutation, macro tokens walked (upstream fold/visit_mut do not descend). Differential VISITMUT counts/hash vs real `syn::visit_mut` exact on corpus |
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
-| parse_quote / custom_keyword / custom_punctuation | macros | MISSING | — |
+| parse_quote / custom_keyword / custom_punctuation | macros | PARTIAL | Step 11 runtime equivalents: `SynQuote` template handle (#name placeholders, repetition `#(#items),*`/`;*`/`*`/`+`/`?`, typed scalar+list bindings, render + parse as expr/type/pat/path/generics/bound/stmt/block/lit/meta/attribute/use-tree/derive-input/file/item, spanned error shift) and `SynCustomKeyword`/`SynCustomPunctuation` over a `SynParseInput` cursor (exact-ident peek, Joint punct peek, upstream `expected` messages, partial operator consumption). Deviations: parse failure is a positioned SynError, never upstream parse_quote! panic; binding values are token text; nested repetition rejected; spans template-relative |
 | meta structured parsing | `Meta` helpers, `parse_args`, `LitStr::parse` | PARTIAL | Step 8: `syn_parse_meta`/`syn_parse_attribute`, `list_count`/`list_item` (Punctuated<Meta, Comma> shape), `parse_args_expr/type/lit/path` + path-list, `require_path_only/list/name_value` (upstream messages), `syn_lit_parse_expr/type/path/meta`; Step 9 `SynMetaIter` (next/remaining/reset, early stop) + `syn_meta_parse_nested` callback (stop/error actions, recurse for nested lists); no user `Parse` impls |
 | Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens + type/path/generics + expr/stmt/pat + lit values/use tree + derive input |
 | syn-3 surface | frontmatter, `Safety`, `gen fn`, contracts | PARTIAL | Frontmatter upstream-exact (never populated in 3.0.10, Step 9); `gen fn` falls to verbatim |
@@ -436,12 +436,42 @@ produced; strict accept/reject parity NOT claimed
 rate above is the counted signal); doc-token lexer
 deviation unchanged (dump normalization only).
 
-## Step 11 candidates (user gate)
+## Step 11: parse_quote / custom tokens
+
+Package 0.11.0, Pirbaba 0.13.1. Runtime equivalents of
+the three macros (Pirbaba has no macro shape for them):
+`SynQuote` template handle with `#name` placeholders,
+quote repetition `#(#items),*` / `;*` / `*` / `+` / `?`
+(separator is one punct token), typed scalar/list
+bindings validated by parsing, `render` (quote!
+equivalent) and parse-as for expr/type/pat/path/
+generics/bound/stmt/block/lit/meta/attribute/use-tree/
+derive-input/file/item (exactly one item), spanned form
+shifting error line/col. `SynCustomKeyword` /
+`SynCustomPunctuation` handles over a `SynParseInput`
+token cursor: exact-ident keyword peek (raw `r#` matches,
+prefix never does), Joint punctuation peek (byte-adjacent
+chars; spaced chars reject like upstream), upstream
+`expected \`...\`` messages, partial consumption of a
+maximal-munch operator (`%%` out of `%%=` leaves `=`
+pending). Deviations: parse failure is a positioned
+SynError, never upstream parse_quote!'s panic; binding
+values are token text, not typed nodes; nested repetition
+is rejected; unused bindings are allowed and counted;
+spans are template-relative (spanned form shifts errors
+only). Differential: 30 quote/custom cases vs real syn
+(`--quote-cases` on both dumpers, no allowlist) plus the
+187-file corpus and both fuzz seeds as regression gates.
+Remaining PARTIAL/MISSING: per-node fold/visit-mut hooks
+(one hook + kind); Group/Verbatim from source; clone/
+extra-traits; feature flags; strict accept/reject parity
+not claimed.
+
+## Step 12 candidates (user gate)
 
 1. 1.0 readiness audit (honest DONE/PARTIAL/MISSING
    against a 1.0 bar, API freeze list, docs/API.md
    completeness, fresh-install consumer proof).
 2. Freeze + registry publish/signing (needs the
    user's explicit gate; signing seed is his).
-3. parse_quote / custom_keyword / custom_punctuation
-   surface.
+3. Per-node fold/visit-mut hooks.

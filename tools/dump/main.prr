@@ -6,6 +6,7 @@ byabohar env;
 byabohar syn;
 byabohar dump_core;
 byabohar dump_expr;
+byabohar dump_quote;
 // syn-dump (Step 5 differential harness, pirbaba side).
 // Usage: syn-dump <file.rs>
 // Prints the canonical dump spec v1 to stdout; the Rust
@@ -873,6 +874,24 @@ kaj mul() -> songkhya {
   jodi pok == mittha {
     dhoro u2: songkhya = bhul_chhapao_line("syn-dump: bad path argument");
     ferot 2;
+  }
+  // Step 11: parse_quote/custom-token differential cases
+  jodi nijlekha_doirgho(&path) == 13 {
+    dhoro bodlano is_qc: songkhya = 1;
+    dhoro qc_text: &lekha = "--quote-cases";
+    dhoro bodlano qi: songkhya = 0;
+    jotokkhon qi < 13 {
+      dhoro bodlano qc_byte: songkhya = 0;
+      onirapod { qc_byte = poro8(lekha_thikana(qc_text), qi); }
+      jodi nijlekha_bait_e(&path, qi) != qc_byte { is_qc = 0; }
+      qi = qi + 1;
+    }
+    jodi is_qc == 1 {
+      dhoro bodlano qout: nijlekha = notun();
+      dhoro qn: songkhya = quote_cases_print(&bodlano qout);
+      dhoro qp: songkhya = nijlekha_chhapao(&qout);
+      ferot 0;
+    }
   }
   dhoro bodlano src: nijlekha = notun();
   dhoro pview: &lekha = nijlekha_lekha(&path);

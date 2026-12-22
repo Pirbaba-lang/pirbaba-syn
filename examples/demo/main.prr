@@ -158,6 +158,31 @@ kaj step9_demo(err: &bodlano SynError) -> songkhya {
   dhoro qa: songkhya = chhapao_line("");
   ferot 0;
 }
+// Step 11: parse_quote template + custom keyword/punct.
+kaj step11_demo(err: &bodlano SynError) -> songkhya {
+  dhoro bodlano q: SynQuote = syn_quote_new("let #name: #ty = #value;", err);
+  dhoro a1: bul = q.bind_ident("name", "total", err);
+  dhoro a2: bul = q.bind_type("ty", "i32", err);
+  dhoro a3: bul = q.bind_expr("value", "40 + 2", err);
+  dhoro bodlano stmt: SynStmt = q.parse_stmt(err);
+  dhoro bodlano text: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano text);
+  dhoro pr: songkhya = stmt.to_string(&bodlano text);
+  dhoro bodlano kw: SynCustomKeyword = syn_custom_keyword_new("whatever", err);
+  dhoro bodlano arrow: SynCustomPunctuation = syn_custom_punctuation_new("<=>", err);
+  dhoro bodlano input: SynParseInput = syn_parse_input_new("whatever <=> true", err);
+  dhoro p1: bul = kw.parse(&bodlano input, err);
+  dhoro p2: bul = arrow.parse(&bodlano input, err);
+  dhoro bodlano rest: nijlekha = nijlekha_notun();
+  dhoro s2: songkhya = nijlekha_shuru(&bodlano rest);
+  dhoro rm: bul = input.remaining(&bodlano rest);
+  dhoro q1: songkhya = chhapao("step11: quote=");
+  dhoro q2: songkhya = nijlekha_chhapao(&text);
+  dhoro q3: songkhya = chhapao(" kw=whatever punct=<=> rest=");
+  dhoro q4: songkhya = nijlekha_chhapao(&rest);
+  dhoro q5: songkhya = chhapao_line("");
+  ferot 0;
+}
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
@@ -243,6 +268,7 @@ kaj mul() -> songkhya {
   dhoro vf: songkhya = visit_fold_demo(&bodlano err);
   dhoro md: songkhya = meta_demo(&bodlano err);
   dhoro sd: songkhya = step9_demo(&bodlano err);
+  dhoro sd11: songkhya = step11_demo(&bodlano err);
   jodi vf != 0 { ferot vf; }
   ferot 0;
 }

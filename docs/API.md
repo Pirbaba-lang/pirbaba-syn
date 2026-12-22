@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 9 (0.9.0)
+# API — pirbaba-syn Step 11 (0.11.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -501,3 +501,78 @@ library fills before each call; read it with the
   `syn_meta_ctx_index/kind/meta/path`. Banglish
   `syn_meta_nested_parse_koro`, Bangla
   `সিন_মেটা_নেস্টেড_পার্স_করো`.
+
+## parse_quote / custom tokens (Step 11)
+
+Pirbaba has no `parse_quote!` macro shape, so the
+equivalent is a runtime template handle. Template text
+uses quote interpolation syntax: `#name` scalar
+placeholders and repetition `#(#items),*` (separator
+optional, quantifier `*` / `+` / `?`).
+
+- `syn_quote_new(template, err) -> SynQuote` (Banglish
+  `syn_quote_notun`, Bangla `সিন_কোট_নতুন`);
+  `syn_quote_spanned_new(template, line, col, err)` —
+  parse_quote_spanned equivalent (error line/col shifted
+  by the base span; node spans stay template-relative).
+- Bindings (values are token text): `bind(name, value,
+  err)`, typed `bind_ident/type/expr/lit/path` (validated
+  by parsing, trailing tokens rejected), generic
+  `bind_as(name, value, SYN_QUOTE_BIND_*, err)`. List
+  bindings for repetition: `bind_list(name, value, err)`
+  appends one item per call, `bind_list_ident/type/expr/
+  lit/path`, `bind_list_as`, and `bind_list_empty(name,
+  err)` declares a zero-item list. Rebinding a scalar
+  replaces it; scalar/list name reuse is an error.
+- `render(out, err) -> bul` — quote! equivalent:
+  expanded token text appended to `out`. Unfilled
+  placeholder, list-as-scalar, mismatched repetition
+  lengths, `+` on empty and `?` on many are positioned
+  errors; unused bindings are allowed (upstream: unused
+  variable) and counted by `unused_count()` after a
+  render. Nested repetition is rejected (documented).
+- Parse as a node kind (expand + parse, trailing tokens
+  rejected, failure is a `SynError`, never a panic —
+  upstream parse_quote! panics): `parse_expr/type/pat/
+  path/generics/bound/stmt/block/lit/meta/attribute/
+  use_tree/derive_input/file/item(err)`. `parse_item`
+  requires exactly one item. Generic form:
+  `syn_parse_quote_as(&q, selector, out, err) -> kind |
+  count | -1` with `SYN_PARSE_AS_*` + `SYN_QUOTE_AS_*`
+  selectors; `out` gets the canonical token-normalized
+  print (item/file: expanded token text). One-call
+  no-binding forms: `syn_parse_quote_expr/type/item`,
+  `syn_parse_quote_spanned_expr` (Banglish
+  `syn_quote_parse_koro_expr`, Bangla
+  `সিন_কোট_পার্স_করো_এক্সপ্র`).
+- Custom keyword: `syn_custom_keyword_new(name, err) ->
+  SynCustomKeyword` (Banglish `syn_custom_keyword_notun`,
+  Bangla `সিন_কাস্টম_কীওয়ার্ড_নতুন`) with `name(out)`,
+  `display(out)` (`` `name` ``), `peek(&input)`,
+  `peek2(&input)`, `parse(&bodlano input, err)`,
+  `line()`/`col()` of the last parse,
+  `to_tokens(out)`. Peek is exact ident equality (raw
+  `r#name` matches), never a prefix; parse error is
+  upstream's ``expected `name` ``.
+- Custom punctuation: `syn_custom_punctuation_new(text,
+  err) -> SynCustomPunctuation` (Banglish
+  `syn_custom_punctuation_notun`, Bangla
+  `সিন_কাস্টম_বিরাম_নতুন`) with `text(out)`,
+  `display(out)`, `len()`, `peek`, `parse`,
+  `line()`/`col()`, `to_tokens(out)`. Every non-final
+  char must be Joint (byte-adjacent); spaced chars do
+  not match, like upstream. A parse may consume part of
+  a maximal-munch operator token (`%%` out of `%%=`),
+  leaving the suffix pending on the cursor.
+- Parse input cursor: `syn_parse_input_new(src, err) ->
+  SynParseInput` (Banglish `syn_parse_input_notun`,
+  Bangla `সিন_পার্স_ইনপুট_নতুন`) with `is_empty()`, `index()`, `line()` /
+  `col()`, `peek_keyword` / `parse_keyword`,
+  `peek_punctuation` / `parse_punctuation`,
+  `peek_ident(name)` / `eat_ident(name)`,
+  `peek_punct_text(text)` / `eat_punct_text(text)`,
+  `bump()` (one token tree / pending punct char),
+  `remaining(out)` (token-normalized).
+- Standalone: `syn_custom_keyword_peek/parse(name, src,
+  err)`, `syn_custom_punctuation_peek/parse(text, src,
+  err)` (Banglish `..._dekho` for peek).

@@ -139,6 +139,12 @@ jobs:
           MUTATION_COUNT: "2500"
           FUZZ_TIMEOUT: "2"
         run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out
+      - name: Differential quote cases (parse_quote/custom tokens, Step 11)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          QUOTE_OUT: /tmp/quote-out
+        run: sh scripts/quote_compare.sh
       - name: Upload diff/fuzz dumps on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -149,6 +155,7 @@ jobs:
             /tmp/fuzz-out/failures
             /tmp/fuzz-out/grammar/manifest.tsv
             /tmp/fuzz-out/mutation/manifest.tsv
+            /tmp/quote-out
           if-no-files-found: ignore
 
   # SY1 probe (not a required gate): does the ORIGINAL

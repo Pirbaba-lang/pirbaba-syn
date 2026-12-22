@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.11.0 — Step 11: parse_quote / custom tokens (2026-12-22)
+
+- `SynQuote` template handle, the runtime equivalent of
+  syn `parse_quote!` / `parse_quote_spanned!` over
+  quote interpolation: `#name` scalar placeholders and
+  repetition `#(#items),*` / `;*` / `*` / `+` / `?`
+  (one-punct-token separator, scalar repeated per
+  iteration, mismatched list lengths rejected). Typed
+  bindings (`bind_ident/type/expr/lit/path`, list forms,
+  `bind_list_empty`) validated by parsing; `render` is
+  the quote! equivalent; parse-as covers expr, type,
+  pat, path, generics, bound, stmt, block, lit, meta,
+  attribute, use-tree, derive-input, file and item
+  (exactly one), plus `syn_parse_quote_as` selector form
+  with canonical token-normalized print. Deviations:
+  parse failure is a positioned `SynError`, never
+  upstream's panic; binding values are token text;
+  nested repetition rejected; unused bindings allowed
+  and counted; spanned form shifts error line/col only.
+- `SynCustomKeyword` / `SynCustomPunctuation` handles
+  over a `SynParseInput` token cursor, mirroring
+  `custom_keyword!` / `custom_punctuation!`: exact-ident
+  keyword peek/peek2/parse (raw `r#` matches, prefix
+  never does), Joint punctuation peek/parse (spaced
+  chars reject), upstream ``expected `...` `` messages,
+  partial consumption of maximal-munch operators
+  (`%%` out of `%%=`), display/to_tokens/line/col,
+  standalone peek/parse helpers, trilingual aliases.
+- Differential: 30 quote/custom cases vs real syn
+  (`--quote-cases` on both dumpers,
+  `scripts/quote_compare.sh`, no allowlist) in the CI
+  differential job; 187-file corpus and both fuzz seeds
+  remain regression gates.
+- +60 in-binary cases (1074 -> 1134), demo step11 line
+  (run_tests 16 -> 17 checks).
+- No new Pirbaba compiler/stdlib problems (SY1/SY2
+  workarounds kept).
+
 ## 0.10.0 — Step 10: corpus widening + differential fuzz (2026-12-22)
 
 - Real corpus widened in CI (exact pins, fetched from

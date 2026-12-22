@@ -1107,6 +1107,191 @@ kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   ferot pass;
 }
 
+// Step 11 parse_quote cases (31)
+kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano q: SynQuote = syn_quote_new("let #name: #ty = #value;", err);
+  pass = pass + eq_num("quote new ok", err.kind(), 0);
+  pass = pass + bul_num(q.bind_ident("name", "total", err));
+  pass = pass + bul_num(q.bind_type("ty", "Vec<i32>", err));
+  pass = pass + bul_num(q.bind_expr("value", "vec![1, 2]", err));
+  dhoro bodlano stmt: SynStmt = q.parse_stmt(err);
+  pass = pass + eq_num("quote stmt ok", err.kind(), 0);
+  pass = pass + eq_num("quote stmt kind", stmt.kind(), SYN_STMT_LOCAL);
+  z = nijlekha_khali(out);
+  dhoro pr: songkhya = stmt.to_string(out);
+  pass = pass + has_text("quote stmt print", out, "let total: Vec<i32>");
+  pass = pass + eq_num("quote unused zero", q.unused_count(), 0);
+  // repetition with separator, scalar repeated
+  dhoro bodlano q2: SynQuote = syn_quote_new("#name(#(#args),*)", err);
+  dhoro b1: bul = q2.bind_ident("name", "sum", err);
+  dhoro b2: bul = q2.bind_list_expr("args", "a + 1", err);
+  dhoro b3: bul = q2.bind_list_expr("args", "b", err);
+  dhoro b4: bul = q2.bind_list_expr("args", "3", err);
+  dhoro bodlano call: SynExpr = q2.parse_expr(err);
+  pass = pass + eq_num("quote rep expr kind", call.kind(), SYN_EXPR_CALL);
+  z = nijlekha_khali(out);
+  dhoro pr2: songkhya = call.to_string(out);
+  pass = pass + eq_text("quote rep print", out, "sum(a + 1, b, 3)");
+  // repetition into item fields, semicolon separator
+  dhoro bodlano q3: SynQuote = syn_quote_new("struct #name { #(#fields),* }", err);
+  dhoro c1: bul = q3.bind_ident("name", "Pair", err);
+  dhoro c2: bul = q3.bind_list("fields", "pub x: i32", err);
+  dhoro c3: bul = q3.bind_list("fields", "y: bool", err);
+  dhoro bodlano item: SynItem = q3.parse_item(err);
+  pass = pass + eq_num("quote item kind", item.kind(), SYN_ITEM_STRUCT);
+  pass = pass + eq_num("quote item members", item.member_count(), 2);
+  // attribute + derive input with repetition
+  dhoro bodlano q4: SynQuote = syn_quote_new("#[derive(#(#derives),*)] pub struct #name;", err);
+  dhoro d1: bul = q4.bind_list_path("derives", "Debug", err);
+  dhoro d2: bul = q4.bind_list_path("derives", "serde::Serialize", err);
+  dhoro d3: bul = q4.bind_ident("name", "Cfg", err);
+  dhoro bodlano derive: SynDeriveInput = q4.parse_derive_input(err);
+  pass = pass + eq_num("quote derive ok", err.kind(), 0);
+  pass = pass + eq_num("quote derive count", derive.derive_count(), 2);
+  // type / pat / path / generics / bound / meta / lit
+  dhoro bodlano q5: SynQuote = syn_quote_new("HashMap<#key, Vec<#value>>", err);
+  dhoro e1: bul = q5.bind_type("key", "String", err);
+  dhoro e2: bul = q5.bind_type("value", "&'a [u8]", err);
+  dhoro bodlano ty: SynType = q5.parse_type(err);
+  pass = pass + eq_num("quote type kind", ty.kind(), SYN_TYPE_PATH);
+  dhoro bodlano q6: SynQuote = syn_quote_new("Some((#first, #second))", err);
+  dhoro f1: bul = q6.bind_ident("first", "x", err);
+  dhoro f2: bul = q6.bind_ident("second", "y", err);
+  dhoro bodlano pat: SynPat = q6.parse_pat(err);
+  pass = pass + eq_num("quote pat kind", pat.kind(), SYN_PAT_TUPLE_STRUCT);
+  dhoro bodlano q7: SynQuote = syn_quote_new("<#ty as #tr>::Output", err);
+  dhoro g1: bul = q7.bind_type("ty", "T", err);
+  dhoro g2: bul = q7.bind_path("tr", "std::fmt::Debug", err);
+  dhoro bodlano pth: SynPath = q7.parse_path(err);
+  pass = pass + eq_num("quote path ok", err.kind(), 0);
+  pass = pass + eq_num("quote path segments", pth.segment_count(), 1);
+  dhoro bodlano q8: SynQuote = syn_quote_new("<#(#params),*> where #(#preds),*", err);
+  dhoro h1: bul = q8.bind_list("params", "T: Clone", err);
+  dhoro h2: bul = q8.bind_list("params", "U", err);
+  dhoro h3: bul = q8.bind_list("preds", "T: Send", err);
+  dhoro h4: bul = q8.bind_list("preds", "U: Sync", err);
+  dhoro bodlano gen: SynGenerics = q8.parse_generics(err);
+  pass = pass + eq_num("quote generics params", gen.param_count(), 2);
+  dhoro bodlano q9: SynQuote = syn_quote_new("::heapsize::HeapSize", err);
+  dhoro bodlano bnd: SynBound = q9.parse_bound(err);
+  pass = pass + eq_num("quote bound kind", bnd.kind(), SYN_BOUND_TRAIT);
+  dhoro bodlano q10: SynQuote = syn_quote_new("cfg_attr(feature = #feat, derive(Debug))", err);
+  dhoro i1: bul = q10.bind_lit("feat", "\"serde\"", err);
+  dhoro bodlano meta: SynMeta = q10.parse_meta(err);
+  pass = pass + eq_num("quote meta kind", meta.kind(), SYN_META_LIST);
+  dhoro bodlano q11: SynQuote = syn_quote_new("#value", err);
+  dhoro j1: bul = q11.bind_lit("value", "0xFFu8", err);
+  dhoro bodlano lit: SynLit = q11.parse_lit(err);
+  pass = pass + eq_num("quote lit parse", lit.parse_i64(err), 255);
+  // errors: unfilled, trailing, bad bind, list-as-scalar
+  dhoro bodlano q12: SynQuote = syn_quote_new("#missing + 1", err);
+  dhoro bodlano bad1: SynExpr = q12.parse_expr(err);
+  pass = pass + eq_num("quote unfilled err", bul_num(err.kind() != 0), 1);
+  z = nijlekha_khali(out);
+  dhoro em: bul = err.message(out);
+  pass = pass + has_text("quote unfilled msg", out, "unfilled placeholder `#missing`");
+  dhoro bodlano q13: SynQuote = syn_quote_new("a b", err);
+  dhoro bodlano bad2: SynExpr = q13.parse_expr(err);
+  pass = pass + eq_num("quote trailing err", bul_num(err.kind() != 0), 1);
+  dhoro bodlano q14: SynQuote = syn_quote_new("#x", err);
+  pass = pass + eq_num("quote bind ident rejects expr", bul_num(q14.bind_ident("x", "a + b", err)), 0);
+  dhoro k1: bul = q14.bind_list("x", "a", err);
+  dhoro bodlano bad3: SynExpr = q14.parse_expr(err);
+  pass = pass + eq_num("quote list as scalar err", bul_num(err.kind() != 0), 1);
+  // unused binding allowed + counted; spanned error shift
+  dhoro bodlano q15: SynQuote = syn_quote_new("1 + 2", err);
+  dhoro l1: bul = q15.bind("unused_name", "zzz", err);
+  dhoro bodlano ok_expr: SynExpr = q15.parse_expr(err);
+  pass = pass + eq_num("quote unused counted", q15.unused_count(), 1);
+  dhoro bodlano bad4: SynExpr = syn_parse_quote_spanned_expr("a b", 10, 5, err);
+  pass = pass + eq_num("quote spanned err line", err.line(), 10);
+  // parse_as canonical print
+  dhoro bodlano q16: SynQuote = syn_quote_new("Vec<#elem>", err);
+  dhoro m1: bul = q16.bind_type("elem", "i32", err);
+  pass = pass + eq_num("quote parse_as type kind", syn_parse_quote_as(&q16, SYN_PARSE_AS_TYPE, out, err), SYN_TYPE_PATH);
+  pass = pass + eq_text("quote parse_as type print", out, "Vec < i32 >");
+  ferot pass;
+}
+
+// Step 11 custom token cases (29)
+kaj custom_token_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano kw: SynCustomKeyword = syn_custom_keyword_new("whatever", err);
+  pass = pass + eq_num("custom kw new ok", err.kind(), 0);
+  z = nijlekha_khali(out);
+  dhoro dn: bul = kw.display(out);
+  pass = pass + eq_text("custom kw display", out, "`whatever`");
+  dhoro bodlano input: SynParseInput = syn_parse_input_new("whatever = true", err);
+  pass = pass + bul_num(kw.peek(&input));
+  pass = pass + bul_num(kw.parse(&bodlano input, err));
+  pass = pass + bul_num(input.eat_punct_text("="));
+  z = nijlekha_khali(out);
+  dhoro rm: bul = input.remaining(out);
+  pass = pass + eq_text("custom kw remaining", out, "true");
+  // prefix is not a match; error message upstream shape
+  dhoro bodlano input2: SynParseInput = syn_parse_input_new("whateverx = 1", err);
+  pass = pass + eq_num("custom kw prefix no peek", bul_num(kw.peek(&input2)), 0);
+  pass = pass + eq_num("custom kw prefix parse fails", bul_num(kw.parse(&bodlano input2, err)), 0);
+  z = nijlekha_khali(out);
+  dhoro em: bul = err.message(out);
+  pass = pass + eq_text("custom kw err msg", out, "expected `whatever`");
+  // bool/str style keys + peek2
+  dhoro bodlano kw_bool: SynCustomKeyword = syn_custom_keyword_new("bool", err);
+  dhoro bodlano input3: SynParseInput = syn_parse_input_new("x bool", err);
+  pass = pass + bul_num(kw_bool.peek2(&input3));
+  pass = pass + eq_num("custom kw peek2 not peek", bul_num(kw_bool.peek(&input3)), 0);
+  // raw ident matches the plain keyword name
+  pass = pass + bul_num(syn_custom_keyword_peek("move", "r#move x", err));
+  pass = pass + eq_num("custom kw invalid name", bul_num(syn_custom_keyword_parse("a b", "a b", err)), 0);
+  // custom punctuation: joint required, spaced fails
+  dhoro bodlano arrow: SynCustomPunctuation = syn_custom_punctuation_new("<=>", err);
+  pass = pass + eq_num("custom punct new ok", err.kind(), 0);
+  pass = pass + eq_num("custom punct len", arrow.len(), 3);
+  dhoro bodlano input4: SynParseInput = syn_parse_input_new("a <=> b", err);
+  dhoro bumped: bul = input4.bump();
+  pass = pass + bul_num(arrow.peek(&input4));
+  pass = pass + bul_num(arrow.parse(&bodlano input4, err));
+  z = nijlekha_khali(out);
+  dhoro rm4: bul = input4.remaining(out);
+  pass = pass + eq_text("custom punct remaining", out, "b");
+  dhoro bodlano input5: SynParseInput = syn_parse_input_new("a < = > b", err);
+  dhoro bumped5: bul = input5.bump();
+  pass = pass + eq_num("custom punct spaced no peek", bul_num(arrow.peek(&input5)), 0);
+  pass = pass + eq_num("custom punct spaced parse fails", bul_num(arrow.parse(&bodlano input5, err)), 0);
+  z = nijlekha_khali(out);
+  dhoro em5: bul = err.message(out);
+  pass = pass + eq_text("custom punct err msg", out, "expected `<=>`");
+  // partial consumption of a maximal-munch token
+  dhoro bodlano pct: SynCustomPunctuation = syn_custom_punctuation_new("%%", err);
+  dhoro bodlano input6: SynParseInput = syn_parse_input_new("%%= x", err);
+  pass = pass + bul_num(pct.parse(&bodlano input6, err));
+  z = nijlekha_khali(out);
+  dhoro rm6: bul = input6.remaining(out);
+  pass = pass + eq_text("custom punct partial remaining", out, "= x");
+  pass = pass + bul_num(input6.eat_punct_text("="));
+  // path separator example from upstream docs
+  dhoro bodlano sep: SynCustomPunctuation = syn_custom_punctuation_new("</>", err);
+  dhoro bodlano input7: SynParseInput = syn_parse_input_new("a::b </> c::d", err);
+  dhoro b71: bul = input7.bump();
+  dhoro b72: bul = input7.bump();
+  dhoro b73: bul = input7.bump();
+  pass = pass + bul_num(sep.parse(&bodlano input7, err));
+  // invalid punctuation definitions
+  dhoro bodlano bad_cp: SynCustomPunctuation = syn_custom_punctuation_new("<a>", err);
+  pass = pass + eq_num("custom punct invalid def", bul_num(bad_cp.is_empty()), 1);
+  dhoro bodlano bad_cp2: SynCustomPunctuation = syn_custom_punctuation_new("", err);
+  pass = pass + eq_num("custom punct empty def", bul_num(bad_cp2.is_empty()), 1);
+  // standalone helpers + trilingual aliases
+  pass = pass + bul_num(syn_custom_punctuation_peek("::", "::std", err));
+  dhoro bodlano kw_bn: SynCustomKeyword = সিন_কাস্টম_কীওয়ার্ড_নতুন("hyan", err);
+  dhoro bodlano input8: SynParseInput = syn_parse_input_notun("hyan na", err);
+  pass = pass + bul_num(kw_bn.peek(&input8));
+  ferot pass;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -2340,6 +2525,8 @@ kaj mul() -> songkhya {
   total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
   total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
   total = total + 17; pass = pass + step10_cases(&bodlano err, &bodlano out);
+  total = total + 31; pass = pass + quote_cases(&bodlano err, &bodlano out);
+  total = total + 29; pass = pass + custom_token_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

@@ -443,3 +443,13 @@ all three jobs: cases 1074/1074, run_tests 16/16,
 corpus exact 187/187 allowlisted 0, grammar fuzz
 2500/2500 exact, mutation agree-accept divergent
 0, crash 0. Inherited CL1/CL36/CL45 unchanged.
+
+## Step 11
+
+parse_quote/custom_keyword/custom_punctuation on
+Pirbaba 0.13.1. **No new compiler/stdlib problems.**
+The template/cursor handles are plain word buffers;
+repetition expansion is token-level recursion over the
+existing lexer. SY1 split workaround kept deferred;
+SY2 define-callee-first kept (fix not in 0.13.1).
+Inherited CL1/CL36/CL45 unchanged.

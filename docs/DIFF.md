@@ -538,3 +538,29 @@ declarative verbatim + macro_rules) join: 98 files.
 Measured (CI run 51088546646, Pirbaba 0.13.1): exact
 98 / allowlisted 0 / divergent 0, corpus 98 files /
 38,532 lines / 1,241,416 bytes.
+
+## Step 11 quote/custom-token cases
+
+`syn-oracle --quote-cases` and `syn-dump --quote-cases`
+print the same 30 case lines (`scripts/quote_compare.sh`
+diffs them byte for byte, no allowlist; CI differential
+job runs it after the fuzz step). 22 QUOTE cases drive
+real syn `parse_quote!` (stmt/expr/item/derive/type/pat/
+path/generics/bound/meta/lit/attribute/block/use-tree/
+file, repetition `,*` `;*` `*` `,+` `?`, scalar repeated
+in repetition) against `SynQuote` + `syn_parse_quote_as`;
+the compared text is the token-normalized print
+(proc-macro2 Display shape: tokens space-separated,
+brace groups padded). Parse-failure cases compare only
+the `err` verdict: upstream parse_quote! panics (the
+oracle catches the panic), pirbaba-syn returns a
+positioned SynError — documented deviation, messages
+are not compared. 8 CUSTOM cases drive real
+`custom_keyword!` / `custom_punctuation!` against
+`SynCustomKeyword` / `SynCustomPunctuation` over
+`SynParseInput`: keyword parse + remaining, prefix
+rejection with exact upstream message, bool-key value,
+`<=>` joint parse, spaced `< = >` rejection with exact
+message, `%%` partial consumption of `%%=`, `</>` path
+separator, `::` parse. Remaining-token text is
+token-normalized on both sides.

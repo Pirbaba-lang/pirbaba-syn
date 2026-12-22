@@ -2791,8 +2791,260 @@ fn dump_visit(out: &mut Out, file: &File) {
 
 // ---------- main ----------
 
+
+// ---------- Step 11: parse_quote / custom token cases ----------
+// Mirrors tools/dump/dump_quote.prr line for line. Real
+// syn parse_quote! panics on parse failure; the harness
+// catches the panic and reports the same `err` line the
+// Pirbaba side reports from its SynError (documented
+// deviation: error value, never panic).
+
+mod kw {
+    syn::custom_keyword!(whatever);
+    syn::custom_keyword!(bool);
+    syn::custom_keyword!(str);
+}
+syn::custom_punctuation!(LeftRightArrow, <=>);
+syn::custom_punctuation!(PathSeparator, </>);
+syn::custom_punctuation!(DoublePercent, %%);
+syn::custom_punctuation!(ColonColon, ::);
+
+fn qline<T: ToTokens>(out: &mut String, id: &str, label: &str, f: impl FnOnce() -> T) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(node) => {
+            let _ = writeln!(out, "QUOTE {} ok {} {}", id, label, node.to_token_stream());
+        }
+        Err(_) => {
+            let _ = writeln!(out, "QUOTE {} err", id);
+        }
+    }
+}
+
+fn cline(
+    out: &mut String,
+    id: &str,
+    src: &str,
+    f: impl Fn(syn::parse::ParseStream) -> syn::Result<String>,
+) {
+    let parser = syn::parse::Parser::parse_str(f, src);
+    match parser {
+        Ok(rest) => {
+            let _ = writeln!(out, "CUSTOM {} ok {}", id, rest);
+        }
+        Err(err) => {
+            let _ = writeln!(out, "CUSTOM {} err {}", id, err);
+        }
+    }
+}
+
+fn quote_cases() -> String {
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut out = String::new();
+    let span = proc_macro2::Span::call_site();
+    qline(&mut out, "stmt-let", "stmt", || {
+        let name = Ident::new("total", span);
+        let ty: Type = syn::parse_quote!(Vec<i32>);
+        let value: Expr = syn::parse_quote!(vec![1, 2]);
+        let stmt: Stmt = syn::parse_quote! { let #name: #ty = #value; };
+        stmt
+    });
+    qline(&mut out, "expr-call", "expr", || {
+        let name = Ident::new("sum", span);
+        let args: Vec<Expr> = vec![
+            syn::parse_quote!(a + 1),
+            syn::parse_quote!(b),
+            syn::parse_quote!(3),
+        ];
+        let expr: Expr = syn::parse_quote! { #name(#(#args),*) };
+        expr
+    });
+    qline(&mut out, "item-struct", "item", || {
+        let name = Ident::new("Pair", span);
+        let fields: Vec<TokenStream> = vec![
+            quote::quote!(pub x: i32),
+            quote::quote!(y: bool),
+        ];
+        let item: Item = syn::parse_quote! { struct #name { #(#fields),* } };
+        item
+    });
+    qline(&mut out, "derive", "derive", || {
+        let derives: Vec<Path> = vec![
+            syn::parse_quote!(Debug),
+            syn::parse_quote!(serde::Serialize),
+        ];
+        let name = Ident::new("Cfg", span);
+        let input: DeriveInput = syn::parse_quote! {
+            #[derive(#(#derives),*)]
+            pub struct #name;
+        };
+        input
+    });
+    qline(&mut out, "type-map", "type", || {
+        let key: Type = syn::parse_quote!(String);
+        let value: Type = syn::parse_quote!(&'a [u8]);
+        let ty: Type = syn::parse_quote! { HashMap<#key, Vec<#value>> };
+        ty
+    });
+    qline(&mut out, "pat-some", "pat", || {
+        let first = Ident::new("x", span);
+        let second = Ident::new("y", span);
+        let pat: Pat = syn::parse_quote! { Some((#first, #second)) };
+        pat
+    });
+    qline(&mut out, "path-qself", "path", || {
+        let ty: Type = syn::parse_quote!(T);
+        let tr: Path = syn::parse_quote!(std::fmt::Debug);
+        let path: Path = syn::parse_quote! { <#ty as #tr>::Output };
+        path
+    });
+    qline(&mut out, "generics-where", "generics", || {
+        let params: Vec<GenericParam> = vec![
+            syn::parse_quote!(T: Clone),
+            syn::parse_quote!(U),
+        ];
+        let preds: Vec<WherePredicate> = vec![
+            syn::parse_quote!(T: Send),
+            syn::parse_quote!(U: Sync),
+        ];
+        let generics: Generics = syn::parse_quote! { <#(#params),*> where #(#preds),* };
+        generics
+    });
+    qline(&mut out, "bound-heapsize", "bound", || {
+        let bound: TypeParamBound = syn::parse_quote!(::heapsize::HeapSize);
+        bound
+    });
+    qline(&mut out, "meta-cfgattr", "meta", || {
+        let feat = LitStr::new("serde", span);
+        let meta: Meta = syn::parse_quote! { cfg_attr(feature = #feat, derive(Debug)) };
+        meta
+    });
+    qline(&mut out, "lit-hex", "lit", || {
+        let value: Lit = syn::parse_quote!(0xFFu8);
+        let lit: Lit = syn::parse_quote! { #value };
+        lit
+    });
+    qline(&mut out, "attribute-derive", "attribute", || {
+        let derives: Vec<Path> = vec![
+            syn::parse_quote!(Debug),
+            syn::parse_quote!(Clone),
+        ];
+        let attr: Attribute = syn::parse_quote! { #[derive(#(#derives),*)] };
+        attr
+    });
+    qline(&mut out, "block-stmts", "block", || {
+        let stmts: Vec<Stmt> = vec![
+            syn::parse_quote! { let a = 1; },
+            syn::parse_quote! { let b = 2; },
+            syn::parse_quote! { a + b },
+        ];
+        let block: Block = syn::parse_quote! { { #(#stmts);* } };
+        block
+    });
+    qline(&mut out, "use-tree", "usetree", || {
+        let names: Vec<Ident> = vec![
+            Ident::new("HashMap", span),
+            Ident::new("BTreeMap", span),
+        ];
+        let tree: UseTree = syn::parse_quote! { std::collections::{#(#names),*} };
+        tree
+    });
+    qline(&mut out, "file-items", "file", || {
+        let items: Vec<Item> = vec![
+            syn::parse_quote! { struct A; },
+            syn::parse_quote! { fn f() { 1; } },
+        ];
+        let file: File = syn::parse_quote! { #(#items)* };
+        file
+    });
+    qline(&mut out, "type-tuple-plus", "type", || {
+        let tys: Vec<Type> = vec![syn::parse_quote!(i32), syn::parse_quote!(bool)];
+        let ty: Type = syn::parse_quote! { (#(#tys),+) };
+        ty
+    });
+    qline(&mut out, "expr-optional-one", "expr", || {
+        let maybe: Vec<Expr> = vec![syn::parse_quote!(x)];
+        let expr: Expr = syn::parse_quote! { #(#maybe)? };
+        expr
+    });
+    qline(&mut out, "expr-optional-zero", "expr", || {
+        let maybe: Vec<Expr> = Vec::new();
+        let expr: Expr = syn::parse_quote! { #(#maybe)? };
+        expr
+    });
+    qline(&mut out, "expr-trailing", "expr", || {
+        let expr: Expr = syn::parse_quote! { a b };
+        expr
+    });
+    qline(&mut out, "item-two", "item", || {
+        let item: Item = syn::parse_quote! { struct A; struct B; };
+        item
+    });
+    qline(&mut out, "item-scalar-repeated", "item", || {
+        let name = Ident::new("Point", span);
+        let fields: Vec<Ident> = vec![Ident::new("x", span), Ident::new("y", span)];
+        let ty: Type = syn::parse_quote!(i32);
+        let item: Item = syn::parse_quote! { struct #name { #(#fields: #ty),* } };
+        item
+    });
+    qline(&mut out, "expr-rep-plus-empty", "expr", || {
+        let args: Vec<Expr> = Vec::new();
+        let expr: Expr = syn::parse_quote! { f(#(#args),+) };
+        expr
+    });
+    cline(&mut out, "kw-whatever", "whatever = true", |input| {
+        input.parse::<kw::whatever>()?;
+        input.parse::<Token![=]>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "kw-prefix", "whateverx = 1", |input| {
+        input.parse::<kw::whatever>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "kw-bool-value", "bool = true", |input| {
+        input.parse::<kw::bool>()?;
+        input.parse::<Token![=]>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "punct-arrow", "a <=> b", |input| {
+        input.parse::<Ident>()?;
+        input.parse::<LeftRightArrow>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "punct-spaced", "a < = > b", |input| {
+        input.parse::<Ident>()?;
+        input.parse::<LeftRightArrow>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "punct-partial", "%%= x", |input| {
+        input.parse::<DoublePercent>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "punct-sep", "a::b </> c::d", |input| {
+        input.parse::<Path>()?;
+        input.parse::<PathSeparator>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    cline(&mut out, "punct-colon", "::std", |input| {
+        input.parse::<ColonColon>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(rest.to_string())
+    });
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.len() == 2 && args[1] == "--quote-cases" {
+        print!("{}", quote_cases());
+        return;
+    }
     if args.len() != 2 {
         eprintln!("usage: syn-oracle <file.rs>");
         exit(2);

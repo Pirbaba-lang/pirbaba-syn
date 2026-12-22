@@ -1,0 +1,193 @@
+byabohar alloc;
+byabohar string;
+byabohar syn;
+byabohar dump_core;
+// dump_quote.prr -- Step 11 differential cases for
+// parse_quote / custom_keyword / custom_punctuation.
+// The Rust oracle prints the same lines from real syn
+// (parse_quote! / custom_keyword! / custom_punctuation!);
+// scripts/quote_compare.sh diffs them byte for byte.
+// Line shape: QUOTE <id> ok <label> <normalized tokens>
+//             QUOTE <id> err
+//             CUSTOM <id> ok <remaining tokens>
+//             CUSTOM <id> err <message>
+
+kaj qcase(out: &bodlano nijlekha, id: &lekha, label: &lekha, selector: songkhya, q: &SynQuote, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano text: nijlekha = notun();
+  dhoro kind: songkhya = syn_parse_quote_as(q, selector, &bodlano text, err);
+  dhoro a: songkhya = add(out, "QUOTE ");
+  dhoro b: songkhya = add(out, id);
+  jodi kind < 0 {
+    dhoro c: songkhya = add(out, " err");
+    ferot nl(out);
+  }
+  dhoro d: songkhya = add(out, " ok ");
+  dhoro e: songkhya = add(out, label);
+  dhoro f: songkhya = add(out, " ");
+  dhoro g: songkhya = addn(out, &text);
+  ferot nl(out);
+}
+kaj quote_cases_1(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano q1: SynQuote = syn_quote_new("let #name: #ty = #value;", err);
+  dhoro a1: bul = q1.bind_ident("name", "total", err);
+  dhoro a2: bul = q1.bind_type("ty", "Vec<i32>", err);
+  dhoro a3: bul = q1.bind_expr("value", "vec![1, 2]", err);
+  dhoro r1: songkhya = qcase(out, "stmt-let", "stmt", SYN_PARSE_AS_STMT, &q1, err);
+  dhoro bodlano q2: SynQuote = syn_quote_new("#name(#(#args),*)", err);
+  dhoro b1: bul = q2.bind_ident("name", "sum", err);
+  dhoro b2: bul = q2.bind_list_expr("args", "a + 1", err);
+  dhoro b3: bul = q2.bind_list_expr("args", "b", err);
+  dhoro b4: bul = q2.bind_list_expr("args", "3", err);
+  dhoro r2: songkhya = qcase(out, "expr-call", "expr", SYN_PARSE_AS_EXPR, &q2, err);
+  dhoro bodlano q3: SynQuote = syn_quote_new("struct #name { #(#fields),* }", err);
+  dhoro c1: bul = q3.bind_ident("name", "Pair", err);
+  dhoro c2: bul = q3.bind_list("fields", "pub x: i32", err);
+  dhoro c3: bul = q3.bind_list("fields", "y: bool", err);
+  dhoro r3: songkhya = qcase(out, "item-struct", "item", SYN_QUOTE_AS_ITEM, &q3, err);
+  dhoro bodlano q4: SynQuote = syn_quote_new("#[derive(#(#derives),*)] pub struct #name;", err);
+  dhoro d1: bul = q4.bind_list_path("derives", "Debug", err);
+  dhoro d2: bul = q4.bind_list_path("derives", "serde::Serialize", err);
+  dhoro d3: bul = q4.bind_ident("name", "Cfg", err);
+  dhoro r4: songkhya = qcase(out, "derive", "derive", SYN_QUOTE_AS_DERIVE_INPUT, &q4, err);
+  dhoro bodlano q5: SynQuote = syn_quote_new("HashMap<#key, Vec<#value>>", err);
+  dhoro e1: bul = q5.bind_type("key", "String", err);
+  dhoro e2: bul = q5.bind_type("value", "&'a [u8]", err);
+  dhoro r5: songkhya = qcase(out, "type-map", "type", SYN_PARSE_AS_TYPE, &q5, err);
+  dhoro bodlano q6: SynQuote = syn_quote_new("Some((#first, #second))", err);
+  dhoro f1: bul = q6.bind_ident("first", "x", err);
+  dhoro f2: bul = q6.bind_ident("second", "y", err);
+  dhoro r6: songkhya = qcase(out, "pat-some", "pat", SYN_QUOTE_AS_PAT, &q6, err);
+  dhoro bodlano q7: SynQuote = syn_quote_new("<#ty as #tr>::Output", err);
+  dhoro g1: bul = q7.bind_type("ty", "T", err);
+  dhoro g2: bul = q7.bind_path("tr", "std::fmt::Debug", err);
+  dhoro r7: songkhya = qcase(out, "path-qself", "path", SYN_PARSE_AS_PATH, &q7, err);
+  dhoro bodlano q8: SynQuote = syn_quote_new("<#(#params),*> where #(#preds),*", err);
+  dhoro h1: bul = q8.bind_list("params", "T: Clone", err);
+  dhoro h2: bul = q8.bind_list("params", "U", err);
+  dhoro h3: bul = q8.bind_list("preds", "T: Send", err);
+  dhoro h4: bul = q8.bind_list("preds", "U: Sync", err);
+  dhoro r8: songkhya = qcase(out, "generics-where", "generics", SYN_QUOTE_AS_GENERICS, &q8, err);
+  ferot 8;
+}
+kaj quote_cases_2(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano q9: SynQuote = syn_quote_new("::heapsize::HeapSize", err);
+  dhoro r9: songkhya = qcase(out, "bound-heapsize", "bound", SYN_QUOTE_AS_BOUND, &q9, err);
+  dhoro bodlano q10: SynQuote = syn_quote_new("cfg_attr(feature = #feat, derive(Debug))", err);
+  dhoro a1: bul = q10.bind_lit("feat", "\"serde\"", err);
+  dhoro r10: songkhya = qcase(out, "meta-cfgattr", "meta", SYN_PARSE_AS_META, &q10, err);
+  dhoro bodlano q11: SynQuote = syn_quote_new("#value", err);
+  dhoro b1: bul = q11.bind_lit("value", "0xFFu8", err);
+  dhoro r11: songkhya = qcase(out, "lit-hex", "lit", SYN_PARSE_AS_LIT, &q11, err);
+  dhoro bodlano q12: SynQuote = syn_quote_new("#[derive(#(#derives),*)]", err);
+  dhoro c1: bul = q12.bind_list_path("derives", "Debug", err);
+  dhoro c2: bul = q12.bind_list_path("derives", "Clone", err);
+  dhoro r12: songkhya = qcase(out, "attribute-derive", "attribute", SYN_QUOTE_AS_ATTRIBUTE, &q12, err);
+  dhoro bodlano q13: SynQuote = syn_quote_new("{ #(#stmts);* }", err);
+  dhoro d1: bul = q13.bind_list("stmts", "let a = 1", err);
+  dhoro d2: bul = q13.bind_list("stmts", "let b = 2", err);
+  dhoro d3: bul = q13.bind_list_expr("stmts", "a + b", err);
+  dhoro r13: songkhya = qcase(out, "block-stmts", "block", SYN_QUOTE_AS_BLOCK, &q13, err);
+  dhoro bodlano q14: SynQuote = syn_quote_new("std::collections::{#(#names),*}", err);
+  dhoro e1: bul = q14.bind_list_ident("names", "HashMap", err);
+  dhoro e2: bul = q14.bind_list_ident("names", "BTreeMap", err);
+  dhoro r14: songkhya = qcase(out, "use-tree", "usetree", SYN_QUOTE_AS_USE_TREE, &q14, err);
+  dhoro bodlano q15: SynQuote = syn_quote_new("#(#items)*", err);
+  dhoro f1: bul = q15.bind_list("items", "struct A;", err);
+  dhoro f2: bul = q15.bind_list("items", "fn f() { 1; }", err);
+  dhoro r15: songkhya = qcase(out, "file-items", "file", SYN_QUOTE_AS_FILE, &q15, err);
+  dhoro bodlano q16: SynQuote = syn_quote_new("(#(#tys),+)", err);
+  dhoro g1: bul = q16.bind_list_type("tys", "i32", err);
+  dhoro g2: bul = q16.bind_list_type("tys", "bool", err);
+  dhoro r16: songkhya = qcase(out, "type-tuple-plus", "type", SYN_PARSE_AS_TYPE, &q16, err);
+  ferot 8;
+}
+kaj quote_cases_3(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano q17: SynQuote = syn_quote_new("#(#maybe)?", err);
+  dhoro a1: bul = q17.bind_list_expr("maybe", "x", err);
+  dhoro r17: songkhya = qcase(out, "expr-optional-one", "expr", SYN_PARSE_AS_EXPR, &q17, err);
+  dhoro bodlano q18: SynQuote = syn_quote_new("#(#maybe)?", err);
+  dhoro b0: bul = q18.bind_list_expr("maybe", "x", err);
+  dhoro bodlano q18b: SynQuote = syn_quote_new("#(#maybe)?", err);
+  dhoro b1: bul = q18b.bind_list_empty("maybe", err);
+  dhoro r18: songkhya = qcase(out, "expr-optional-zero", "expr", SYN_PARSE_AS_EXPR, &q18b, err);
+  dhoro bodlano q19: SynQuote = syn_quote_new("a b", err);
+  dhoro r19: songkhya = qcase(out, "expr-trailing", "expr", SYN_PARSE_AS_EXPR, &q19, err);
+  dhoro bodlano q20: SynQuote = syn_quote_new("struct A; struct B;", err);
+  dhoro r20: songkhya = qcase(out, "item-two", "item", SYN_QUOTE_AS_ITEM, &q20, err);
+  dhoro bodlano q21: SynQuote = syn_quote_new("struct #name { #(#fields: #ty),* }", err);
+  dhoro c1: bul = q21.bind_ident("name", "Point", err);
+  dhoro c2: bul = q21.bind_list_ident("fields", "x", err);
+  dhoro c3: bul = q21.bind_list_ident("fields", "y", err);
+  dhoro c4: bul = q21.bind_type("ty", "i32", err);
+  dhoro r21: songkhya = qcase(out, "item-scalar-repeated", "item", SYN_QUOTE_AS_ITEM, &q21, err);
+  dhoro bodlano q22: SynQuote = syn_quote_new("f(#(#args),+)", err);
+  dhoro d0: bul = q22.bind_list_empty("args", err);
+  dhoro r22: songkhya = qcase(out, "expr-rep-plus-empty", "expr", SYN_PARSE_AS_EXPR, &q22, err);
+  ferot 6;
+}
+kaj custom_ok_line(out: &bodlano nijlekha, id: &lekha, input: &SynParseInput) -> songkhya {
+  dhoro bodlano rest: nijlekha = notun();
+  dhoro ok: bul = input.remaining(&bodlano rest);
+  dhoro a: songkhya = add(out, "CUSTOM ");
+  dhoro b: songkhya = add(out, id);
+  dhoro c: songkhya = add(out, " ok ");
+  dhoro d: songkhya = addn(out, &rest);
+  ferot nl(out);
+}
+kaj custom_err_line(out: &bodlano nijlekha, id: &lekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano msg: nijlekha = notun();
+  dhoro ok: bul = err.message(&bodlano msg);
+  dhoro a: songkhya = add(out, "CUSTOM ");
+  dhoro b: songkhya = add(out, id);
+  dhoro c: songkhya = add(out, " err ");
+  dhoro d: songkhya = addn(out, &msg);
+  ferot nl(out);
+}
+kaj custom_cases(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano kw: SynCustomKeyword = syn_custom_keyword_new("whatever", err);
+  dhoro bodlano in1: SynParseInput = syn_parse_input_new("whatever = true", err);
+  dhoro p1: bul = kw.parse(&bodlano in1, err);
+  dhoro e1: bul = in1.eat_punct_text("=");
+  dhoro r1: songkhya = custom_ok_line(out, "kw-whatever", &in1);
+  dhoro bodlano in2: SynParseInput = syn_parse_input_new("whateverx = 1", err);
+  dhoro p2: bul = kw.parse(&bodlano in2, err);
+  dhoro r2: songkhya = custom_err_line(out, "kw-prefix", err);
+  dhoro bodlano kw_bool: SynCustomKeyword = syn_custom_keyword_new("bool", err);
+  dhoro bodlano in3: SynParseInput = syn_parse_input_new("bool = true", err);
+  dhoro p3: bul = kw_bool.parse(&bodlano in3, err);
+  dhoro e3: bul = in3.eat_punct_text("=");
+  dhoro r3: songkhya = custom_ok_line(out, "kw-bool-value", &in3);
+  dhoro bodlano arrow: SynCustomPunctuation = syn_custom_punctuation_new("<=>", err);
+  dhoro bodlano in4: SynParseInput = syn_parse_input_new("a <=> b", err);
+  dhoro b4: bul = in4.bump();
+  dhoro p4: bul = arrow.parse(&bodlano in4, err);
+  dhoro r4: songkhya = custom_ok_line(out, "punct-arrow", &in4);
+  dhoro bodlano in5: SynParseInput = syn_parse_input_new("a < = > b", err);
+  dhoro b5: bul = in5.bump();
+  dhoro p5: bul = arrow.parse(&bodlano in5, err);
+  dhoro r5: songkhya = custom_err_line(out, "punct-spaced", err);
+  dhoro bodlano pct: SynCustomPunctuation = syn_custom_punctuation_new("%%", err);
+  dhoro bodlano in6: SynParseInput = syn_parse_input_new("%%= x", err);
+  dhoro p6: bul = pct.parse(&bodlano in6, err);
+  dhoro r6: songkhya = custom_ok_line(out, "punct-partial", &in6);
+  dhoro bodlano sep: SynCustomPunctuation = syn_custom_punctuation_new("</>", err);
+  dhoro bodlano in7: SynParseInput = syn_parse_input_new("a::b </> c::d", err);
+  dhoro b71: bul = in7.bump();
+  dhoro b72: bul = in7.bump();
+  dhoro b73: bul = in7.bump();
+  dhoro p7: bul = sep.parse(&bodlano in7, err);
+  dhoro r7: songkhya = custom_ok_line(out, "punct-sep", &in7);
+  dhoro bodlano colon: SynCustomPunctuation = syn_custom_punctuation_new("::", err);
+  dhoro bodlano in8: SynParseInput = syn_parse_input_new("::std", err);
+  dhoro p8: bul = colon.parse(&bodlano in8, err);
+  dhoro r8: songkhya = custom_ok_line(out, "punct-colon", &in8);
+  ferot 8;
+}
+kaj quote_cases_print(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro a: songkhya = quote_cases_1(out, &bodlano err);
+  dhoro b: songkhya = quote_cases_2(out, &bodlano err);
+  dhoro c: songkhya = quote_cases_3(out, &bodlano err);
+  dhoro d: songkhya = custom_cases(out, &bodlano err);
+  ferot a + b + c + d;
+}

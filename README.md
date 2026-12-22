@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 10 (package 0.10.0, requires Pirbaba >= 0.13.1) —
+**Status: Step 11 (package 0.11.0, requires Pirbaba >= 0.13.1) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
@@ -22,7 +22,9 @@ visit hooks/pruning + visit-mut/fold callback hooks +
 parse_nested_meta iterator/callback + frontmatter
 (upstream-exact: syn 3.0.10 never populates it) +
 macro declarative verbatim shape + widened real-crate
-corpus and seeded grammar/mutation differential fuzz.**
+corpus and seeded grammar/mutation differential fuzz +
+parse_quote template handle (placeholders + repetition)
+and custom_keyword/custom_punctuation cursor tokens.**
 Step 10 verdict (CI run 51111121231, commit 222ab66, all
 three jobs green on Pirbaba 0.13.1): corpus **187 files /
 66,905 lines / 2,290,829 bytes** exact **187/187**,
@@ -205,6 +207,20 @@ both layers' cores:
   `run_tests.sh` 14/14, in-binary cases PASS 932/932
   (846 Step 6 regression + 86 new); SY1 probe
   builds-and-runs, exit 0. Library 13,736 lines.
+
+- **parse_quote / custom tokens (Step 11):** runtime
+  equivalents of the three macros — `SynQuote` template
+  handle (`#name` placeholders, repetition
+  `#(#items),*`/`;*`/`*`/`+`/`?`, typed scalar/list
+  bindings, render + parse as expr/type/pat/path/
+  generics/bound/stmt/block/lit/meta/attribute/
+  use-tree/derive-input/file/item; failure is a
+  positioned SynError, never upstream parse_quote!
+  panic) and `SynCustomKeyword`/`SynCustomPunctuation`
+  over a `SynParseInput` cursor (exact-ident peek,
+  Joint punctuation peek, upstream `expected` messages,
+  partial operator consumption). Differential: 30
+  quote/custom cases vs real syn in CI, no allowlist.
 
 ## Quickstart (English)
 
