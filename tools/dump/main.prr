@@ -2127,7 +2127,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     dhoro m6: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
   } nahole jodi kind == SYN_ITEM_EXTERN_CRATE {
     dhoro dn: songkhya = nijlekha_doirgho(&detail);
-    dhoro lo: songkhya = trim_lo(&detail, 0, dn);
+    dhoro bodlano lo: songkhya = trim_lo(&detail, 0, dn);
     dhoro hi: songkhya = trim_hi(&detail, lo, dn);
     jodi starts_lit(&detail, lo, "as ") { lo = trim_lo(&detail, lo + 3, hi); }
     dhoro x1: songkhya = ln(out, depth + 1);
