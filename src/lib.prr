@@ -18974,7 +18974,6 @@ kaj sy14_decimal_bits(p: songkhya, len: songkhya, prec: songkhya, emin: songkhya
     frac = q - sy14_pow2(prec - 1);
   }
   dhoro frac_bits: songkhya = prec - 1;
-  jodi prec == 24 { frac_bits = 23; }
   ferot sign_bits + exp_field * sy14_pow2(frac_bits) + frac;
 }
 kaj sy14_digits_to_f64(p: songkhya, len: songkhya) -> doshomik64 {
