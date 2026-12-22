@@ -17345,24 +17345,128 @@ kaj sy12_edit_push(edits: songkhya, start: songkhya, end: songkhya, repl_p: song
   dhoro z5: songkhya = sy_wset(rec, 5, i);
   ferot 1;
 }
-// range covering a whole consecutive attribute list
+// range covering a whole consecutive attribute list.
+// Attribute events carry no span, so the range is found
+// by scanning the source for the ordinal-th "#[" / "#!["
+// (ordinal = attribute lists before this one) and its
+// matching bracket (string literals skipped). Falls back
+// to descendant-span ranges (doc-comment attributes).
 kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songkhya, cell: songkhya) -> songkhya {
   dhoro depth: songkhya = visit.depth(i);
-  dhoro bodlano last_head: songkhya = i;
-  dhoro bodlano j: songkhya = i;
-  jotokkhon j < visit.count() {
-    jodi visit.depth(j) == depth {
-      jodi visit.kind(j) == SYN_VISIT_ATTRIBUTE { last_head = j; }
-      nahole { j = visit.count(); }
+  dhoro bodlano ordinal: songkhya = 0;
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < i {
+    jodi visit.kind(j) == SYN_VISIT_ATTRIBUTE {
+      dhoro bodlano head: songkhya = 1;
+      jodi j > 0 {
+        jodi visit.kind(j - 1) == SYN_VISIT_ATTRIBUTE {
+          jodi visit.depth(j - 1) == visit.depth(j) { head = 0; }
+        }
+      }
+      jodi head == 1 { ordinal = ordinal + 1; }
     }
     j = j + 1;
+  }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano start: songkhya = 0 - 1;
+  dhoro bodlano bracket: songkhya = 0;
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < src_l {
+    jodi start < 0 {
+      jodi sy_b(src_p, k) == 35 {
+        jodi k + 1 < src_l {
+          jodi sy_b(src_p, k + 1) == 91 {
+            jodi seen == ordinal { start = k; bracket = k + 1; }
+            seen = seen + 1;
+          }
+          nahole jodi sy_b(src_p, k + 1) == 33 {
+            jodi k + 2 < src_l {
+              jodi sy_b(src_p, k + 2) == 91 {
+                jodi seen == ordinal { start = k; bracket = k + 2; }
+                seen = seen + 1;
+              }
+            }
+          }
+        }
+      }
+    }
+    k = k + 1;
+  }
+  jodi start >= 0 {
+    // count attributes in this list, scan that many
+    // consecutive bracket groups
+    dhoro bodlano list_n: songkhya = 0;
+    dhoro bodlano q: songkhya = i;
+    jotokkhon q < visit.count() {
+      jodi visit.depth(q) == depth {
+        jodi visit.kind(q) == SYN_VISIT_ATTRIBUTE { list_n = list_n + 1; }
+        nahole { q = visit.count(); }
+      }
+      q = q + 1;
+    }
+    dhoro bodlano done_n: songkhya = 0;
+    dhoro bodlano m: songkhya = bracket;
+    jotokkhon done_n < list_n {
+      dhoro bodlano depth2: songkhya = 0;
+      dhoro bodlano in_str: songkhya = 0;
+      dhoro bodlano closed: songkhya = 0;
+      jotokkhon m < src_l {
+        jodi closed == 0 {
+          dhoro c: songkhya = sy_b(src_p, m);
+          jodi in_str == 1 {
+            jodi c == 92 { m = m + 1; }
+            nahole jodi c == 34 { in_str = 0; }
+          } nahole {
+            jodi c == 34 { in_str = 1; }
+            jodi c == 91 { depth2 = depth2 + 1; }
+            jodi c == 93 {
+              depth2 = depth2 - 1;
+              jodi depth2 == 0 { closed = 1; }
+            }
+          }
+          m = m + 1;
+        } nahole {
+          m = src_l;
+        }
+      }
+      jodi closed == 0 { ferot 0 - 1; }
+      done_n = done_n + 1;
+      // skip spaces to the next attribute bracket
+      jotokkhon m < src_l {
+        jodi sy_b(src_p, m) == 32 { m = m + 1; }
+        nahole jodi sy_b(src_p, m) == 9 { m = m + 1; }
+        nahole jodi sy_b(src_p, m) == 10 { m = m + 1; }
+        nahole { m = src_l + 1; }
+      }
+      jodi m > src_l { m = src_l; }
+      jodi done_n < list_n {
+        jodi m + 1 < src_l {
+          jodi sy_b(src_p, m) == 35 {
+            jodi sy_b(src_p, m + 1) == 91 { m = m + 1; }
+            nahole jodi sy_b(src_p, m + 1) == 33 { m = m + 2; }
+          }
+        }
+      }
+    }
+    dhoro z0: songkhya = sy_wset(cell, 0, start);
+    dhoro z1: songkhya = sy_wset(cell, 1, m);
+    ferot 0;
+  }
+  dhoro bodlano last_head: songkhya = i;
+  dhoro bodlano n: songkhya = i;
+  jotokkhon n < visit.count() {
+    jodi visit.depth(n) == depth {
+      jodi visit.kind(n) == SYN_VISIT_ATTRIBUTE { last_head = n; }
+      nahole { n = visit.count(); }
+    }
+    n = n + 1;
   }
   dhoro r: songkhya = sy12_event_range(visit, last_head, src_p, src_l, cell);
   jodi r < 0 { ferot 0 - 1; }
   dhoro end: songkhya = sy_w(cell, 1);
   dhoro r2: songkhya = sy12_event_range(visit, i, src_p, src_l, cell);
   jodi r2 < 0 { ferot 0 - 1; }
-  dhoro z0: songkhya = sy_wset(cell, 1, end);
+  dhoro z2: songkhya = sy_wset(cell, 1, end);
   ferot 0;
 }
 // Node phase: fire non-token-kind hooks over the event
