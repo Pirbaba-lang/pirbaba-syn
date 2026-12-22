@@ -1,7 +1,8 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 1 is **lexer/TokenStream (the proc-macro2 layer syn
-stands on) + a first AST item subset**. Package 0.1.0,
+Step 2 is **lexer/TokenStream (the proc-macro2 layer syn
+stands on) + AST item subset + structured Type / Path /
+Generics**. Package 0.2.0,
 requires Pirbaba >= 0.12 (compiler 0.13 unreleased at ship
 time; built only on released Pirbaba). This is not full syn
 parity. DONE = implemented and covered by a passing test in
@@ -13,7 +14,7 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(~2,100 lines).
+(~4,700 lines after Step 2).
 
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|
@@ -26,47 +27,70 @@ library covers the slice below in one file, `src/lib.prr`
 | Span | proc-macro2 `Span` | PARTIAL | Per-token start/end line/col/byte (col counts codepoints); no `Span::call_site`, join, or hygiene |
 | Comments | discarded; doc → `#[doc = "..."]` | PARTIAL | Plain comments discarded (nested block comments); doc comments are DOC tokens (deviation) and become `doc` attributes in the AST layer |
 | Errors | syn `Error` (span + message, combine) | PARTIAL | `SynError` kind/message/line/col/byte; no combine, no `to_compile_error` |
-| Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing, spacing normalized like upstream; re-lex roundtrip tested; AST printing MISSING |
-| Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file` (BOM + shebang + inner attrs + items) and `syn_tokenize`; no user `Parse` impls, no peek/lookahead API |
+| Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing + canonical Type/Path/Generics/bound printing (Step 2), spacing normalized; item-level printing MISSING |
+| Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file`, `syn_tokenize`, `syn_parse_type/path/generics/bound` (Step 2); no user `Parse` impls, no peek/lookahead API |
 | File | `File { shebang, frontmatter, attrs, items }` | PARTIAL | Shebang/attrs/items done; syn-3 frontmatter MISSING |
 | Attributes | `Attribute`, `Meta` (Path/List/NameValue) | DONE | Outer/inner, doc comments, meta classification, path + raw tokens |
 | Visibility | `Visibility` (Public/Restricted/Inherited) | DONE | `pub`, `pub(crate)` etc. with restricted-path text |
 | Item: Use | `ItemUse`, `UseTree` (5) | PARTIAL | Tree captured as text + ident count; structured UseTree MISSING |
-| Item: Fn | `ItemFn`, `Signature` | PARTIAL | Name, generics/where raw, inputs text + count, return text, const/async/unsafe/extern flags, body presence; body is token text, not `Block`; receiver/arg structure MISSING |
-| Item: Struct | `ItemStruct`, `Fields` (3) | DONE | Named/tuple/unit, fields with name/type/vis, generics/where |
-| Item: Enum | `ItemEnum`, `Variant` | DONE | Variants with tuple/named payload text and discriminant text |
-| Item: Impl | `ItemImpl` | PARTIAL | Generics, trait vs self-type split at `for`, negative impl flag, members (fn/const/type names); where-clause folds into self-type text |
-| Item: Trait | `ItemTrait` | PARTIAL | Bounds text, where text, members; supertrait structure MISSING |
-| Item: Const/Static | `ItemConst`, `ItemStatic` | DONE | Name (incl. `const _`), type text, expr text, `static mut` flag |
-| Item: Type | `ItemType` | DONE | Name, generics/where, aliased type text |
+| Item: Fn | `ItemFn`, `Signature` | PARTIAL | Name, structured generics/where, structured inputs (receiver + typed args) + count, structured return type, const/async/unsafe/extern flags, body presence; body is token text, not `Block`; arg patterns beyond `mut name`/`_` are not structured |
+| Item: Struct | `ItemStruct`, `Fields` (3) | DONE | Named/tuple/unit, fields with name/type/vis + structured field type nodes, structured generics/where |
+| Item: Enum | `ItemEnum`, `Variant` | DONE | Variants with structured tuple payload (tuple node) / named fields (sub-members), discriminant text |
+| Item: Impl | `ItemImpl` | PARTIAL | Structured generics/where, structured trait + self types, negative impl flag, members with structured nodes; raw-capture fallback keeps Step 1 text behaviour |
+| Item: Trait | `ItemTrait` | PARTIAL | Structured supertrait bounds + where, members with structured nodes (assoc-type bounds/defaults, fn receiver/return) |
+| Item: Const/Static | `ItemConst`, `ItemStatic` | DONE | Name (incl. `const _`), structured type node + type text, expr text, `static mut` flag |
+| Item: Type | `ItemType` | DONE | Name, structured generics/where, assoc-type bounds, structured aliased type node |
 | Item: Mod | `ItemMod` | DONE | Declaration and inline (inner items as members) |
-| Item: Union | `ItemUnion` | DONE | Named fields like struct |
+| Item: Union | `ItemUnion` | DONE | Named fields like struct, structured field types |
 | Item: Macro | `ItemMacro`, `macro_rules` | PARTIAL | Name + body token text + delimiter; rules structure MISSING |
 | Item: ExternCrate / ForeignMod | `ItemExternCrate`, `ItemForeignMod` | DONE | Rename text; abi text + foreign members |
-| Item: TraitAlias | `ItemTraitAlias` | PARTIAL | Bounds text |
+| Item: TraitAlias | `ItemTraitAlias` | PARTIAL | Structured bounds + bounds text |
 | Item: Verbatim | `Item::Verbatim` | DONE | Fallback capture to `;` / brace group |
-| Generics | `Generics`, params, bounds, where | PARTIAL | Raw inner text only; structured params/bounds/`for<>`/PreciseCapture MISSING |
-| Type | `Type` (15 variants) | MISSING | Types are raw text everywhere in Step 1 |
-| Path | `Path`, generic arguments | MISSING | Paths are raw text |
+| Generics | `Generics`, params, bounds, where | PARTIAL | Structured lifetime/type/const params (bounds, defaults), `for<>` binders, where type+lifetime predicates, precise capturing `use<...>`; param/predicate attrs counted, not kept; no eq predicate upstream in 3.0.10 |
+| Type | `Type` (15 variants) | PARTIAL | 14 variants structured + printed (array/fn-ptr/impl-trait/infer/macro/never/paren/path/ptr/reference/slice/trait-object/tuple/verbatim); `Group` (invisible delimiter) cannot arise from source text; type attrs counted, not kept; `dyn * Trait` not verbatim-captured |
+| Path | `Path`, generic arguments | PARTIAL | Leading `::`, segments, `self`/`Self`/`super`/`crate`/`$crate`, qualified `<T as Trait>::Assoc` (qself + position), angle + turbofish + parenthesized Fn-sugar arguments, all 6 `GenericArgument` forms; parenthesized args attach in bound position only, like upstream |
 | Expr | `Expr` (40 variants) | MISSING | Bodies/initializers/discriminants are token text |
 | Pat | `Pat` (18 variants) | MISSING | — |
 | Stmt/Block | `Stmt`, `Block`, `Local` | MISSING | — |
 | DeriveInput | `DeriveInput`, `Data` | MISSING | Struct/enum item data is the Step-1 stand-in |
-| Punctuated | `Punctuated<T,P>` | MISSING | Comma splitting is internal only |
+| Punctuated | `Punctuated<T,P>` | PARTIAL | Indexed access over params/args/bounds/elems/predicates; no iterator protocol, trailing punct not exposed |
 | visit / visit-mut / fold | generated traversal traits | MISSING | — |
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
 | parse_quote / custom_keyword / custom_punctuation | macros | MISSING | — |
 | meta structured parsing | `Meta` helpers, `parse_args` | MISSING | Raw attribute tokens only |
-| Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens |
+| Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens + type/path/generics |
 | syn-3 surface | frontmatter, `Safety`, `gen fn`, contracts | MISSING | `gen fn` falls to verbatim |
 
-## Step 2 candidates (user gate)
+## Step 2 deviations (documented, deliberate)
 
-1. Structured `Type` + `Path` + `Generics` parsing (the
-   layer derive-style consumers need first).
-2. `Expr`/`Stmt`/`Pat` subset (fn bodies as AST).
-3. Literal value layer (`LitStr::value` unescaping,
+- Bound modifiers: upstream syn 3.0.10's
+  `TraitBoundModifiers` is an empty struct; `[const]` /
+  `const` bounds parse to `TypeParamBound::Verbatim`
+  upstream, and there is no `~const` or `async` modifier
+  field. Step 2 mirrors that: all four forms become
+  verbatim bounds (printed token-spaced). `?Sized` (`maybe`)
+  and precise capturing `use<...>` are structured.
+- Const arguments/defaults accept a negative literal
+  (`const N: i32 = -1`) in addition to upstream's
+  literal/ident/block forms.
+- Bare trait objects (`Trait + Send`, `for<'a> Fn(...)`,
+  `'a + Trait`) parse as `TraitObject` without `dyn`,
+  matching upstream `Type` parsing.
+- Generics/where/bounds text fields on items are now the
+  canonical printed form of the structured nodes (Step 1
+  kept raw token-spaced text); structured parse failure
+  falls back to the Step 1 raw capture, so no item is lost.
+- Attrs on types/params/predicates/args are counted on the
+  node (`attr_count`), the attr records are not kept.
+
+## Step 3 candidates (user gate)
+
+1. `Expr`/`Stmt`/`Pat` subset (fn bodies as AST).
+2. Literal value layer (`LitStr::value` unescaping,
    `LitInt` digits/suffix) + structured `UseTree`.
-4. Differential harness vs real syn+proc-macro2 token
+3. Differential harness vs real syn+proc-macro2 token
    streams on a corpus (needs a Rust tool in CI; the repo
    itself stays Pirbaba/shell only).
+4. `DeriveInput` (derive-consumer entry point on top of
+   the Step 2 generics/type layer).
+5. Freeze at 0.2.0 / registry publish + signing.

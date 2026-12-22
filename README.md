@@ -10,8 +10,9 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 1 (package 0.1.0, requires Pirbaba >= 0.12) —
-Rust lexer + TokenStream + first AST item subset.** This is
+**Status: Step 2 (package 0.2.0, requires Pirbaba >= 0.12) —
+Rust lexer + TokenStream + AST item subset + structured
+Type / Path / Generics.** This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
 [docs/API.md](docs/API.md) for the API reference.
@@ -20,7 +21,7 @@ One upstream subtlety shapes this repo: syn itself does not
 own the lexer. `TokenStream` / `TokenTree` / `Group` /
 `Punct` / `Literal` / `Span` are
 [proc-macro2](https://github.com/dtolnay/proc-macro2)'s, and
-syn layers the AST on top. Step 1 therefore reimplements
+syn layers the AST on top. This repo therefore reimplements
 both layers' cores:
 
 - **Lexer (proc-macro2 layer):** idents (incl. raw `r#`),
@@ -38,9 +39,26 @@ both layers' cores:
   foreign `extern` blocks, trait alias, verbatim fallback.
   Attributes (outer/inner, Meta path/list/name-value, doc
   comments), visibility (pub / pub(restricted) / inherited),
-  generics and where-clauses as raw text, fields/variants/
-  members with names and types. Bodies and initializers are
-  captured as token text, not Expr AST (Step 2+ territory).
+  fields/variants/members with names and types. Bodies and
+  initializers are captured as token text, not Expr AST.
+- **Type / Path / Generics (Step 2):** structured nodes with
+  parse + canonical printing — every syn `Type` variant
+  source syntax can produce (path incl. qualified
+  `<T as Trait>::Assoc`, reference, ptr, slice, array,
+  tuple, paren, never, infer, macro, bare fn, impl trait,
+  trait object, verbatim), `Path` with angle/turbofish/
+  parenthesized (Fn-sugar) arguments and all
+  `GenericArgument` forms (lifetime, type, const, assoc
+  type/const bindings, constraints), `Generics` params
+  (lifetime/type/const with bounds and defaults), bounds
+  (`?Sized`, `for<>`, precise capturing `use<...>`,
+  verbatim `[const]`/`const`/`~const`/`async` like upstream
+  syn 3.0.10), and where predicates. Integrated into items:
+  fn inputs/receiver/return, struct/enum/union field types,
+  impl trait/self/where, trait supertraits and assoc-type
+  bounds/defaults, type-alias targets, const/static types.
+  Standalone entry points `syn_parse_type` / `syn_parse_path`
+  / `syn_parse_generics` / `syn_parse_bound`.
 
 ## Quickstart (English)
 
@@ -74,8 +92,11 @@ kaj mul() -> songkhya {
 
 Banglish and Bangla entry points mirror the English ones
 (1:1:1 law): `syn_token_koro` / `সিন_টোকেন_করো`,
-`syn_file_parse_koro` / `সিন_ফাইল_পার্স_করো`, plus Banglish
-method aliases (`doirgho`, `nam`, `dhoron`, ...). Type
+`syn_file_parse_koro` / `সিন_ফাইল_পার্স_করো`,
+`syn_type_parse_koro` / `সিন_টাইপ_পার্স_করো`,
+`syn_path_parse_koro` / `সিন_পথ_পার্স_করো`,
+`syn_generics_parse_koro` / `সিন_জেনেরিক্স_পার্স_করো`, plus
+Banglish method aliases (`doirgho`, `nam`, `dhoron`, ...). Type
 names stay English because Pirbaba has no type alias
 (pirbaba-clap CL1).
 

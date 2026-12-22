@@ -1,5 +1,5 @@
 #!/bin/sh
-# pirbaba-syn Step 1 tests: build demo + in-binary cases,
+# pirbaba-syn Steps 1-2 tests: build demo + in-binary cases,
 # then assert stdout / exit codes.
 # Usage: PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
 #        sh scripts/run_tests.sh
@@ -40,6 +40,7 @@ check "in-binary cases" 0 "PASS " - tests/cases/syn-cases
 check "demo items"      0 "items: 4" - examples/demo/demo
 check "demo struct"     0 "Struct Point members=2 attrs=2" - examples/demo/demo
 check "demo tokens"     0 "tokens: let x = a :: b :: < T > (1) ;" - examples/demo/demo
+check "demo type"       0 "type: HashMap<String, Vec<&'a mut [u8; 4]>>" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

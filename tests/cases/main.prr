@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Step 1. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-2. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -70,6 +70,40 @@ kaj fresh() -> nijlekha {
 kaj tok_text(ts: &TokenStream, i: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro z: songkhya = nijlekha_khali(out);
   dhoro ok: bul = ts.token_text(i, out);
+  ferot 0;
+}
+
+kaj ty_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano ty: SynType = syn_parse_type(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = ty.to_string(out);
+  ferot ty.kind();
+}
+kaj path_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano pth: SynPath = syn_parse_path(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = pth.to_string(out);
+  ferot pth.segment_count();
+}
+kaj gen_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano gen: SynGenerics = syn_parse_generics(src, err);
+  jodi err.kind() != 0 { ferot 0 - 1; }
+  dhoro pr: songkhya = gen.to_string(out);
+  ferot gen.param_count();
+}
+kaj bound_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano bnd: SynBound = syn_parse_bound(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = bnd.to_string(out);
+  ferot bnd.kind();
+}
+
+kaj is_err(err: &SynError) -> songkhya {
+  jodi err.kind() != 0 { ferot 1; }
   ferot 0;
 }
 kaj mul() -> songkhya {
@@ -387,6 +421,304 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("macro invoke ok", err.kind(), 0);
   dhoro bodlano v0: SynItem = file3.item(0);
   total = total + 1; pass = pass + eq_num("macro invoke kind", v0.kind(), SYN_ITEM_MACRO);
+
+
+  // ---- Step 2: Type variants, printed forms ----
+  total = total + 1; pass = pass + eq_num("ty path kind", ty_print("HashMap<String, Vec<i32>>", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty path print", &out, "HashMap<String, Vec<i32>>");
+  total = total + 1; pass = pass + eq_num("ty leading path", ty_print("::std::vec::Vec<T>", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty leading print", &out, "::std::vec::Vec<T>");
+  total = total + 1; pass = pass + eq_num("ty self path", ty_print("self::Foo", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty super print", &out, "self::Foo");
+  total = total + 1; pass = pass + eq_num("ty crate path", ty_print("crate::Foo", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_num("ty Self path", ty_print("Self", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty Self print", &out, "Self");
+  total = total + 1; pass = pass + eq_num("ty dollar crate", ty_print("$crate::Foo", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty dollar print", &out, "$crate::Foo");
+  total = total + 1; pass = pass + eq_num("ty nested generics", ty_print("Vec<Vec<Vec<T>>>", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty nested print", &out, "Vec<Vec<Vec<T>>>");
+  total = total + 1; pass = pass + eq_num("ty qself", ty_print("<Vec<T> as Trait>::Assoc", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty qself print", &out, "<Vec<T> as Trait>::Assoc");
+  total = total + 1; pass = pass + eq_num("ty qself bare", ty_print("<T>::Assoc", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("ty qself bare print", &out, "<T>::Assoc");
+  dhoro bodlano qty: SynType = syn_parse_type("<Vec<T> as a::Trait>::Assoc<U>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("qself position", qty.qself_position(), 2);
+  dhoro bodlano qself_ty: SynType = qty.qself_type();
+  dhoro zq: songkhya = nijlekha_khali(&bodlano out);
+  dhoro qpr: songkhya = qself_ty.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("qself self type", &out, "Vec<T>");
+  total = total + 1; pass = pass + eq_num("ty ref mut", ty_print("&'a mut T", &bodlano err, &bodlano out), SYN_TYPE_REFERENCE);
+  total = total + 1; pass = pass + eq_text("ty ref mut print", &out, "&'a mut T");
+  total = total + 1; pass = pass + eq_num("ty ref ref", ty_print("&&T", &bodlano err, &bodlano out), SYN_TYPE_REFERENCE);
+  total = total + 1; pass = pass + eq_text("ty ref ref print", &out, "&&T");
+  total = total + 1; pass = pass + eq_num("ty ref slice", ty_print("&'a [T]", &bodlano err, &bodlano out), SYN_TYPE_REFERENCE);
+  total = total + 1; pass = pass + eq_text("ty ref slice print", &out, "&'a [T]");
+  total = total + 1; pass = pass + eq_num("ty ptr const", ty_print("*const u8", &bodlano err, &bodlano out), SYN_TYPE_PTR);
+  total = total + 1; pass = pass + eq_text("ty ptr print", &out, "*const u8");
+  total = total + 1; pass = pass + eq_num("ty ptr mut", ty_print("*mut T", &bodlano err, &bodlano out), SYN_TYPE_PTR);
+  total = total + 1; pass = pass + eq_text("ty ptr mut print", &out, "*mut T");
+  total = total + 1; pass = pass + eq_num("ty slice", ty_print("[T]", &bodlano err, &bodlano out), SYN_TYPE_SLICE);
+  total = total + 1; pass = pass + eq_num("ty array", ty_print("[u8; 3]", &bodlano err, &bodlano out), SYN_TYPE_ARRAY);
+  total = total + 1; pass = pass + eq_text("ty array print", &out, "[u8; 3]");
+  total = total + 1; pass = pass + eq_num("ty array expr len", ty_print("[u8; {1 + 2}]", &bodlano err, &bodlano out), SYN_TYPE_ARRAY);
+  total = total + 1; pass = pass + eq_text("ty array len print", &out, "[u8; {1 + 2}]");
+  total = total + 1; pass = pass + eq_num("ty tuple unit", ty_print("()", &bodlano err, &bodlano out), SYN_TYPE_TUPLE);
+  total = total + 1; pass = pass + eq_text("ty unit print", &out, "()");
+  total = total + 1; pass = pass + eq_num("ty tuple one", ty_print("(A,)", &bodlano err, &bodlano out), SYN_TYPE_TUPLE);
+  total = total + 1; pass = pass + eq_text("ty tuple one print", &out, "(A,)");
+  total = total + 1; pass = pass + eq_num("ty tuple", ty_print("(A, B, String)", &bodlano err, &bodlano out), SYN_TYPE_TUPLE);
+  total = total + 1; pass = pass + eq_text("ty tuple print", &out, "(A, B, String)");
+  total = total + 1; pass = pass + eq_num("ty paren", ty_print("(T)", &bodlano err, &bodlano out), SYN_TYPE_PAREN);
+  total = total + 1; pass = pass + eq_text("ty paren print", &out, "(T)");
+  total = total + 1; pass = pass + eq_num("ty never", ty_print("!", &bodlano err, &bodlano out), SYN_TYPE_NEVER);
+  total = total + 1; pass = pass + eq_num("ty infer", ty_print("_", &bodlano err, &bodlano out), SYN_TYPE_INFER);
+  total = total + 1; pass = pass + eq_num("ty macro", ty_print("vec![T]", &bodlano err, &bodlano out), SYN_TYPE_MACRO);
+  total = total + 1; pass = pass + eq_text("ty macro print", &out, "vec![T]");
+  total = total + 1; pass = pass + eq_num("ty fn ptr", ty_print("fn(i32) -> bool", &bodlano err, &bodlano out), SYN_TYPE_FN_PTR);
+  total = total + 1; pass = pass + eq_text("ty fn ptr print", &out, "fn(i32) -> bool");
+  total = total + 1; pass = pass + eq_num("ty fn extern variadic", ty_print("unsafe extern \"C\" fn(*const u8, ...) -> i32", &bodlano err, &bodlano out), SYN_TYPE_FN_PTR);
+  total = total + 1; pass = pass + eq_text("ty fn extern print", &out, "unsafe extern \"C\" fn(*const u8, ...) -> i32");
+  total = total + 1; pass = pass + eq_num("ty fn named args", ty_print("fn(x: i32, y: i32)", &bodlano err, &bodlano out), SYN_TYPE_FN_PTR);
+  total = total + 1; pass = pass + eq_text("ty fn named print", &out, "fn(x: i32, y: i32)");
+  total = total + 1; pass = pass + eq_num("ty fn for", ty_print("for<'a> fn(&'a T) -> &'a T", &bodlano err, &bodlano out), SYN_TYPE_FN_PTR);
+  total = total + 1; pass = pass + eq_text("ty fn for print", &out, "for<'a> fn(&'a T) -> &'a T");
+  total = total + 1; pass = pass + eq_num("ty fn variadic named", ty_print("fn(i32, args: ...)", &bodlano err, &bodlano out), SYN_TYPE_FN_PTR);
+  total = total + 1; pass = pass + eq_text("ty fn variadic print", &out, "fn(i32, args: ...)");
+  total = total + 1; pass = pass + eq_num("ty impl trait", ty_print("impl Trait + Send + 'a", &bodlano err, &bodlano out), SYN_TYPE_IMPL_TRAIT);
+  total = total + 1; pass = pass + eq_text("ty impl print", &out, "impl Trait + Send + 'a");
+  total = total + 1; pass = pass + eq_num("ty impl precise", ty_print("impl Iterator<Item = u8> + use<'a, T>", &bodlano err, &bodlano out), SYN_TYPE_IMPL_TRAIT);
+  total = total + 1; pass = pass + eq_text("ty impl precise print", &out, "impl Iterator<Item = u8> + use<'a, T>");
+  total = total + 1; pass = pass + eq_num("ty dyn", ty_print("dyn Trait + Send + 'static", &bodlano err, &bodlano out), SYN_TYPE_TRAIT_OBJECT);
+  total = total + 1; pass = pass + eq_text("ty dyn print", &out, "dyn Trait + Send + 'static");
+  total = total + 1; pass = pass + eq_num("ty dyn fn sugar", ty_print("dyn Fn(A, B) -> C", &bodlano err, &bodlano out), SYN_TYPE_TRAIT_OBJECT);
+  total = total + 1; pass = pass + eq_text("ty dyn fn print", &out, "dyn Fn(A, B) -> C");
+  total = total + 1; pass = pass + eq_num("ty bare trait object", ty_print("Trait + Send", &bodlano err, &bodlano out), SYN_TYPE_TRAIT_OBJECT);
+  total = total + 1; pass = pass + eq_text("ty bare print", &out, "Trait + Send");
+  total = total + 1; pass = pass + eq_num("ty for trait object", ty_print("for<'a> Fn(&'a T) -> &'a T", &bodlano err, &bodlano out), SYN_TYPE_TRAIT_OBJECT);
+  total = total + 1; pass = pass + eq_text("ty for trait print", &out, "for<'a> Fn(&'a T) -> &'a T");
+  total = total + 1; pass = pass + eq_num("ty lifetime trait object", ty_print("'a + Trait", &bodlano err, &bodlano out), SYN_TYPE_TRAIT_OBJECT);
+  total = total + 1; pass = pass + eq_text("ty lifetime trait print", &out, "'a + Trait");
+  total = total + 1; pass = pass + eq_num("ty ref dyn fn", ty_print("&dyn Fn(i32) -> bool", &bodlano err, &bodlano out), SYN_TYPE_REFERENCE);
+  total = total + 1; pass = pass + eq_text("ty ref dyn print", &out, "&dyn Fn(i32) -> bool");
+  total = total + 1; pass = pass + eq_num("ty array tuple", ty_print("[(i32, String); 2]", &bodlano err, &bodlano out), SYN_TYPE_ARRAY);
+  total = total + 1; pass = pass + eq_text("ty array tuple print", &out, "[(i32, String); 2]");
+
+  // ---- Step 2: path structure ----
+  dhoro bodlano pth1: SynPath = syn_parse_path("a::b::<T, U>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("path turbofish segs", pth1.segment_count(), 2);
+  total = total + 1; pass = pass + eq_num("path turbofish kind", pth1.segment_args_kind(1), SYN_ARGS_ANGLE);
+  dhoro bodlano turbo: songkhya = 0;
+  jodi pth1.segment_turbofish(1) { turbo = 1; }
+  total = total + 1; pass = pass + eq_num("path turbofish flag", turbo, 1);
+  total = total + 1; pass = pass + eq_num("path turbofish args", pth1.arg_count(1), 2);
+  dhoro bodlano pth2: SynPath = syn_parse_path("Foo<'a, T, 3, {1 + 2}, Item = u8, PANIC = false, Out: Display + Debug>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("garg count", pth2.arg_count(0), 7);
+  total = total + 1; pass = pass + eq_num("garg lifetime", pth2.arg_kind(0, 0), SYN_GARG_LIFETIME);
+  total = total + 1; pass = pass + eq_num("garg type", pth2.arg_kind(0, 1), SYN_GARG_TYPE);
+  total = total + 1; pass = pass + eq_num("garg const lit", pth2.arg_kind(0, 2), SYN_GARG_CONST);
+  total = total + 1; pass = pass + eq_num("garg const block", pth2.arg_kind(0, 3), SYN_GARG_CONST);
+  total = total + 1; pass = pass + eq_num("garg assoc type", pth2.arg_kind(0, 4), SYN_GARG_ASSOC_TYPE);
+  total = total + 1; pass = pass + eq_num("garg assoc const", pth2.arg_kind(0, 5), SYN_GARG_ASSOC_CONST);
+  total = total + 1; pass = pass + eq_num("garg constraint", pth2.arg_kind(0, 6), SYN_GARG_CONSTRAINT);
+  dhoro za1: songkhya = nijlekha_khali(&bodlano out);
+  dhoro an1: bul = pth2.arg_name(0, 4, &bodlano out);
+  total = total + 1; pass = pass + eq_text("garg assoc name", &out, "Item");
+  dhoro za2: songkhya = nijlekha_khali(&bodlano out);
+  dhoro at1: bul = pth2.arg_text(0, 5, &bodlano out);
+  total = total + 1; pass = pass + eq_text("garg assoc const print", &out, "PANIC = false");
+  total = total + 1; pass = pass + eq_num("garg constraint bounds", pth2.arg_bound_count(0, 6), 2);
+  dhoro za3: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ab1: bul = pth2.arg_bound_text(0, 6, 1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("garg constraint bound", &out, "Debug");
+  dhoro bodlano aty: SynType = pth2.arg_type(0, 4);
+  total = total + 1; pass = pass + eq_num("garg assoc value kind", aty.kind(), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_num("path gat assoc", ty_print("Foo<Bar<'a> = &'a u8>", &bodlano err, &bodlano out), SYN_TYPE_PATH);
+  total = total + 1; pass = pass + eq_text("path gat print", &out, "Foo<Bar<'a> = &'a u8>");
+  dhoro bodlano pth3: SynPath = syn_parse_path("Clone", &bodlano err);
+  dhoro bodlano isid: songkhya = 0;
+  jodi pth3.is_ident("Clone") { isid = 1; }
+  total = total + 1; pass = pass + eq_num("path is_ident", isid, 1);
+  dhoro za4: songkhya = nijlekha_khali(&bodlano out);
+  dhoro gi: bul = pth3.get_ident(&bodlano out);
+  total = total + 1; pass = pass + eq_text("path get_ident", &out, "Clone");
+  dhoro bodlano dynfn: SynType = syn_parse_type("dyn FnMut(&str) -> String", &bodlano err);
+  total = total + 1; pass = pass + eq_num("dyn fn bound count", dynfn.bound_count(), 1);
+  dhoro bodlano fnpath: SynPath = dynfn.bound_path(0);
+  total = total + 1; pass = pass + eq_num("fn sugar args kind", fnpath.segment_args_kind(0), SYN_ARGS_PAREN);
+  total = total + 1; pass = pass + eq_num("fn sugar inputs", fnpath.arg_count(0), 1);
+  dhoro bodlano fnout: SynType = fnpath.output(0);
+  dhoro za5: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fop: songkhya = fnout.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("fn sugar output", &out, "String");
+
+  // ---- Step 2: bounds ----
+  total = total + 1; pass = pass + eq_num("bound maybe", bound_print("?Sized", &bodlano err, &bodlano out), SYN_BOUND_TRAIT);
+  total = total + 1; pass = pass + eq_text("bound maybe print", &out, "?Sized");
+  total = total + 1; pass = pass + eq_num("bound lifetime", bound_print("'static", &bodlano err, &bodlano out), SYN_BOUND_LIFETIME);
+  total = total + 1; pass = pass + eq_num("bound precise", bound_print("use<'a, T>", &bodlano err, &bodlano out), SYN_BOUND_PRECISE_CAPTURE);
+  total = total + 1; pass = pass + eq_text("bound precise print", &out, "use<'a, T>");
+  total = total + 1; pass = pass + eq_num("bound const verbatim", bound_print("[const] Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
+  total = total + 1; pass = pass + eq_text("bound const print", &out, "[const] Trait");
+  total = total + 1; pass = pass + eq_num("bound const plain verbatim", bound_print("const Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
+  total = total + 1; pass = pass + eq_num("bound tilde const verbatim", bound_print("~const Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
+  total = total + 1; pass = pass + eq_num("bound async verbatim", bound_print("async Fn(A)", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
+  total = total + 1; pass = pass + eq_num("bound paren", bound_print("(Trait)", &bodlano err, &bodlano out), SYN_BOUND_TRAIT);
+  total = total + 1; pass = pass + eq_text("bound paren print", &out, "(Trait)");
+  dhoro bodlano bnd1: SynBound = syn_parse_bound("for<'a> Fn(&'a T) -> &'a T", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bound for kind", bnd1.kind(), SYN_BOUND_TRAIT);
+  dhoro zb1: songkhya = nijlekha_khali(&bodlano out);
+  dhoro blt: bul = bnd1.lifetimes_text(&bodlano out);
+  total = total + 1; pass = pass + eq_text("bound for lifetimes", &out, "for<'a>");
+  dhoro bodlano bnd2: SynBound = syn_parse_bound("use<'a, T, K>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bound captured count", bnd2.captured_count(), 3);
+  dhoro zb2: songkhya = nijlekha_khali(&bodlano out);
+  dhoro bcn: bul = bnd2.captured_name(2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("bound captured name", &out, "K");
+
+  // ---- Step 2: generics + where ----
+  total = total + 1; pass = pass + eq_num("gen params", gen_print("<'a: 'b + 'c, T: Clone + Debug = String, const N: usize = 3, const M: bool>", &bodlano err, &bodlano out), 4);
+  total = total + 1; pass = pass + eq_text("gen print", &out, "<'a: 'b + 'c, T: Clone + Debug = String, const N: usize = 3, const M: bool>");
+  dhoro bodlano gen1: SynGenerics = syn_parse_generics("<'a: 'b, T: Clone = String, const N: usize = 3>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("gen lifetime kind", gen1.param_kind(0), SYN_PARAM_LIFETIME);
+  total = total + 1; pass = pass + eq_num("gen type kind", gen1.param_kind(1), SYN_PARAM_TYPE);
+  total = total + 1; pass = pass + eq_num("gen const kind", gen1.param_kind(2), SYN_PARAM_CONST);
+  dhoro zg1: songkhya = nijlekha_khali(&bodlano out);
+  dhoro gpn: bul = gen1.param_name(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("gen param name", &out, "T");
+  total = total + 1; pass = pass + eq_num("gen lifetime bounds", gen1.param_bound_count(0), 1);
+  dhoro bodlano gdef: SynType = gen1.param_default_type(1);
+  dhoro zg2: songkhya = nijlekha_khali(&bodlano out);
+  dhoro gdp: songkhya = gdef.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("gen default type", &out, "String");
+  dhoro zg3: songkhya = nijlekha_khali(&bodlano out);
+  dhoro gdt: bul = gen1.param_default_text(2, &bodlano out);
+  total = total + 1; pass = pass + eq_text("gen const default", &out, "3");
+  total = total + 1; pass = pass + eq_num("gen negative const", gen_print("<const N: i32 = -1>", &bodlano err, &bodlano out), 1);
+  total = total + 1; pass = pass + eq_text("gen negative print", &out, "<const N: i32 = -1>");
+  total = total + 1; pass = pass + eq_num("gen with where", gen_print("<T> where T: Clone, 'a: 'b, for<'c> Foo<'c>: Trait<'c>", &bodlano err, &bodlano out), 1);
+  total = total + 1; pass = pass + eq_text("gen where print", &out, "<T> where T: Clone, 'a: 'b, for<'c> Foo<'c>: Trait<'c>");
+  dhoro bodlano gen2: SynGenerics = syn_parse_generics("<T> where T: Clone, 'a: 'b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("where count", gen2.where_count(), 2);
+  total = total + 1; pass = pass + eq_num("where type pred", gen2.predicate_kind(0), SYN_PRED_TYPE);
+  total = total + 1; pass = pass + eq_num("where lifetime pred", gen2.predicate_kind(1), SYN_PRED_LIFETIME);
+  dhoro zg4: songkhya = nijlekha_khali(&bodlano out);
+  dhoro gpt: bul = gen2.predicate_text(0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("where pred print", &out, "T: Clone");
+  total = total + 1; pass = pass + eq_num("where only", gen_print("where T: Clone", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_text("where only print", &out, "where T: Clone");
+  total = total + 1; pass = pass + eq_num("where qself bounded", gen_print("where <T as Trait>::Assoc: Clone", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_text("where qself print", &out, "where <T as Trait>::Assoc: Clone");
+
+  // ---- Step 2: standalone errors ----
+  dhoro bodlano badty: SynType = syn_parse_type("Vec<", &bodlano err);
+  total = total + 1; pass = pass + eq_num("ty err unterminated", is_err(&err), 1);
+  dhoro bodlano badty2: SynType = syn_parse_type("123", &bodlano err);
+  total = total + 1; pass = pass + eq_num("ty err literal", is_err(&err), 1);
+  dhoro bodlano badty3: SynType = syn_parse_type("T U", &bodlano err);
+  total = total + 1; pass = pass + eq_num("ty err trailing", is_err(&err), 1);
+  dhoro bodlano badgen: SynGenerics = syn_parse_generics("<T: use<'a>>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("gen err precise in param", is_err(&err), 1);
+  dhoro bodlano badpath: SynPath = syn_parse_path("a::", &bodlano err);
+  total = total + 1; pass = pass + eq_num("path err trailing colon", is_err(&err), 1);
+
+  // ---- Step 2: trilingual entry points ----
+  dhoro bodlano tybl: SynType = syn_type_parse_koro("Vec<T>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish type parse", tybl.kind(), SYN_TYPE_PATH);
+  dhoro bodlano tybn: SynType = সিন_টাইপ_পার্স_করো("&'a T", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla type parse", tybn.kind(), SYN_TYPE_REFERENCE);
+  dhoro bodlano pthbn: SynPath = সিন_পথ_পার্স_করো("a::b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla path parse", pthbn.segment_count(), 2);
+  dhoro bodlano genbn: SynGenerics = সিন_জেনেরিক্স_পার্স_করো("<T: Clone>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla generics parse", genbn.param_count(), 1);
+
+  // ---- Step 2: item integration ----
+  dhoro bodlano file4: SynFile = syn_parse_file("pub struct S<'a, T: Clone> { pub x: HashMap<String, Vec<T>>, y: &'a mut [u8; 4] }\npub fn f<'a, T: Clone>(x: &'a T, mut y: i32, z: HashMap<K, V>) -> impl Trait + use<'a> where T: Debug {}\npub trait Tr: Debug + Send where Self: Clone { type Out: Clone + Debug = String; fn get(&self) -> Self::Out; const N: usize; }\nimpl<T: Clone> Draw for Point<T> where T: Debug {}\npub type M = HashMap<String, i32>;\npub const X: &'static str = \"x\";\npub enum E { A(i32, String), B { x: Vec<T> }, C = 3 }\npub struct Pair(HashMap<K, V>, i32);\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("file4 ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("file4 items", file4.item_count(), 8);
+  dhoro bodlano s0: SynItem = file4.item(0);
+  dhoro bodlano sgen: SynGenerics = s0.generics_node();
+  total = total + 1; pass = pass + eq_num("struct gen params", sgen.param_count(), 2);
+  total = total + 1; pass = pass + eq_num("struct fields angle comma", s0.member_count(), 2);
+  dhoro bodlano sft: SynType = s0.member_type_node(0);
+  dhoro zi1: songkhya = nijlekha_khali(&bodlano out);
+  dhoro sfp: songkhya = sft.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("struct field type node", &out, "HashMap<String, Vec<T>>");
+  dhoro bodlano sft2: SynType = s0.member_type_node(1);
+  total = total + 1; pass = pass + eq_num("struct field ref kind", sft2.kind(), SYN_TYPE_REFERENCE);
+  dhoro bodlano f0: SynItem = file4.item(1);
+  total = total + 1; pass = pass + eq_num("fn input count structured", f0.input_count(), 3);
+  total = total + 1; pass = pass + eq_num("fn input kind typed", f0.input_kind(0), SYN_ARG_TYPED);
+  dhoro zi2: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fin: bul = f0.input_name(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("fn input mut name", &out, "y");
+  dhoro bodlano fit: SynType = f0.input_type(2);
+  dhoro zi3: songkhya = nijlekha_khali(&bodlano out);
+  dhoro fip: songkhya = fit.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("fn input generic type", &out, "HashMap<K, V>");
+  dhoro bodlano fret: SynType = f0.type_node();
+  total = total + 1; pass = pass + eq_num("fn return impl kind", fret.kind(), SYN_TYPE_IMPL_TRAIT);
+  total = total + 1; pass = pass + eq_num("fn return bound count", fret.bound_count(), 2);
+  total = total + 1; pass = pass + eq_num("fn return precise bound", fret.bound_kind(1), SYN_BOUND_PRECISE_CAPTURE);
+  dhoro bodlano fwhere: SynGenerics = f0.where_node();
+  total = total + 1; pass = pass + eq_num("fn where predicates", fwhere.where_count(), 1);
+  dhoro bodlano tr0: SynItem = file4.item(2);
+  total = total + 1; pass = pass + eq_num("trait bound count", tr0.bound_count(), 2);
+  dhoro zi4: songkhya = nijlekha_khali(&bodlano out);
+  dhoro tbt: bul = tr0.bound_text(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("trait supertrait", &out, "Send");
+  total = total + 1; pass = pass + eq_num("trait members structured", tr0.member_count(), 3);
+  total = total + 1; pass = pass + eq_num("assoc type bounds", tr0.member_bound_count(0), 2);
+  dhoro bodlano aot: SynType = tr0.member_type_node(0);
+  dhoro zi5: songkhya = nijlekha_khali(&bodlano out);
+  dhoro aop: songkhya = aot.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("assoc type default", &out, "String");
+  dhoro zi6: songkhya = nijlekha_khali(&bodlano out);
+  dhoro mit: bul = tr0.member_input_text(1, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("trait fn receiver", &out, "&self");
+  dhoro bodlano mrt: SynType = tr0.member_type_node(1);
+  dhoro zi7: songkhya = nijlekha_khali(&bodlano out);
+  dhoro mrp: songkhya = mrt.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("trait fn return node", &out, "Self::Out");
+  dhoro bodlano im0: SynItem = file4.item(3);
+  dhoro bodlano imtr: SynType = im0.trait_type_node();
+  dhoro zi8: songkhya = nijlekha_khali(&bodlano out);
+  dhoro imp: songkhya = imtr.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("impl trait node", &out, "Draw");
+  dhoro bodlano imself: SynType = im0.type_node();
+  dhoro zi9: songkhya = nijlekha_khali(&bodlano out);
+  dhoro isp: songkhya = imself.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("impl self node", &out, "Point<T>");
+  dhoro bodlano imwhere: SynGenerics = im0.where_node();
+  total = total + 1; pass = pass + eq_num("impl where predicates", imwhere.where_count(), 1);
+  dhoro zi10: songkhya = nijlekha_khali(&bodlano out);
+  dhoro imd: bul = im0.detail(&bodlano out);
+  total = total + 1; pass = pass + eq_text("impl detail no where fold", &out, "Point<T>");
+  dhoro bodlano ta0: SynItem = file4.item(4);
+  dhoro bodlano tat: SynType = ta0.type_node();
+  dhoro zi11: songkhya = nijlekha_khali(&bodlano out);
+  dhoro tap: songkhya = tat.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("type alias target node", &out, "HashMap<String, i32>");
+  dhoro bodlano co0: SynItem = file4.item(5);
+  dhoro bodlano cot: SynType = co0.type_node();
+  total = total + 1; pass = pass + eq_num("const type node kind", cot.kind(), SYN_TYPE_REFERENCE);
+  dhoro bodlano en0: SynItem = file4.item(6);
+  dhoro bodlano vpt: SynType = en0.member_type_node(0);
+  total = total + 1; pass = pass + eq_num("variant payload tuple", vpt.kind(), SYN_TYPE_TUPLE);
+  total = total + 1; pass = pass + eq_num("variant payload elems", vpt.elem_count(), 2);
+  total = total + 1; pass = pass + eq_num("variant named fields", en0.variant_field_count(1), 1);
+  dhoro zi12: songkhya = nijlekha_khali(&bodlano out);
+  dhoro vfn: bul = en0.variant_field_name(1, 0, &bodlano out);
+  total = total + 1; pass = pass + eq_text("variant field name", &out, "x");
+  dhoro bodlano vft: SynType = en0.variant_field_type_node(1, 0);
+  dhoro zi13: songkhya = nijlekha_khali(&bodlano out);
+  dhoro vfp: songkhya = vft.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("variant field type node", &out, "Vec<T>");
+  dhoro bodlano pr0: SynItem = file4.item(7);
+  total = total + 1; pass = pass + eq_num("tuple struct angle comma", pr0.member_count(), 2);
+  dhoro bodlano prt: SynType = pr0.member_type_node(0);
+  dhoro zi14: songkhya = nijlekha_khali(&bodlano out);
+  dhoro prp: songkhya = prt.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("tuple field type node", &out, "HashMap<K, V>");
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

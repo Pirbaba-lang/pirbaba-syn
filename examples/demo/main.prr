@@ -60,6 +60,13 @@ kaj mul() -> songkhya {
   dhoro bodlano printed: nijlekha = nijlekha_notun();
   dhoro a3: songkhya = nijlekha_shuru(&bodlano printed);
   dhoro pr: songkhya = ts.to_string(&bodlano printed);
+  dhoro bodlano ty: SynType = syn_parse_type("HashMap<String, Vec<&'a mut [u8; 4]>>", &bodlano err);
+  dhoro bodlano ty_text: nijlekha = nijlekha_notun();
+  dhoro a4: songkhya = nijlekha_shuru(&bodlano ty_text);
+  dhoro tp: songkhya = ty.to_string(&bodlano ty_text);
+  dhoro t1: songkhya = chhapao("type: ");
+  dhoro t2: songkhya = nijlekha_chhapao(&ty_text);
+  dhoro t3: songkhya = chhapao_line("");
   dhoro q1: songkhya = chhapao("tokens: ");
   dhoro q2: songkhya = nijlekha_chhapao(&printed);
   dhoro q3: songkhya = chhapao_line("");
