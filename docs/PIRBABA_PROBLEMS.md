@@ -45,3 +45,16 @@ splitter counting discriminant `<<` as generic angles,
 range parses consuming operators past the range end
 (parser end limit added), and one test expectation updated
 for canonical array-length printing (`{ 1 + 2 }`).
+
+## Step 4
+
+No new compiler/stdlib problems hit while writing Step 4
+(literal values + structured UseTree). CI green on commit
+b6f3d0c, run 51024051530, Pirbaba 0.12.0, in-binary cases
+PASS 693/693 (539 Step 1-3 regression + 154 new),
+run_tests.sh 11/11. Two fix rounds were our own bugs, not
+compiler problems: `lekha` vs `&lekha` local annotations
+(compiler correctly rejected), the float digit branch
+catching `e`/`f` letters, an exponent-check error being
+overwritten by the suffix default, and one wrong test
+expectation (`\u{41_42}` is one codepoint, U+4142).
