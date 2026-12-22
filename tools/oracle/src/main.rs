@@ -3564,7 +3564,7 @@ fn step14_cases() -> String {
     let t1: Type = syn::parse::Parser::parse_str(
         |input: syn::parse::ParseStream| {
             let attrs = input.call(Attribute::parse_outer)?;
-            let mut ty = Type::parse(input)?;
+            let mut ty = <Type as syn::parse::Parse>::parse(input)?;
             if let Type::Path(tp) = &mut ty {
                 tp.attrs = attrs;
             }
