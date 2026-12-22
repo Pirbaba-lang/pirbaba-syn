@@ -3,6 +3,7 @@ byabohar io;
 byabohar string;
 byabohar file;
 byabohar env;
+byabohar process;
 byabohar syn;
 byabohar dump_core;
 byabohar dump_expr;

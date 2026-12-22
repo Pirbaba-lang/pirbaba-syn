@@ -1907,7 +1907,20 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
     ferot sy_jog_ptr(out, sy_w(n, 3), sy_w(n, 4));
   }
   jodi kind == 20 {
-    // path
+    // path (qself rides on the path node itself for
+    // standalone Path parses)
+    jodi (flags & SYN_NFLAG_HAS_QSELF) != 0 {
+      dhoro qa: songkhya = sy_jog(out, "<");
+      dhoro qb: songkhya = sy_node_print(sy_w(n, 7), out);
+      dhoro qpos: songkhya = sy_w(n, 15);
+      jodi qpos > 0 {
+        dhoro qc: songkhya = sy_jog(out, " as ");
+        dhoro qd: songkhya = sy_node_print_join(n, 0, qpos, "::", out);
+      }
+      dhoro qe: songkhya = sy_jog(out, ">::");
+      dhoro qf: songkhya = sy_node_print_join(n, qpos, sy_w(n, 9), "::", out);
+      ferot 1;
+    }
     jodi (flags & SYN_NFLAG_LEADING_COLON) != 0 { dhoro a: songkhya = sy_jog(out, "::"); }
     dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), "::", out);
     ferot 1;
@@ -5225,7 +5238,19 @@ kaj sy_parse_standalone(src: &lekha, err: &bodlano SynError, mode: songkhya) -> 
   dhoro p: songkhya = sy_sub_parser(stream, 0);
   dhoro bodlano node: songkhya = 0;
   jodi mode == 1 { node = sy_parse_type_node(p); }
-  jodi mode == 2 { node = sy_parse_path_node(p); }
+  jodi mode == 2 {
+    jodi sy_p_is_lt(p) {
+      dhoro holder: songkhya = sy_node_new(20);
+      jodi sy3_parse_qpath(p, holder) == 1 {
+        node = sy_w(holder, 6);
+        dhoro flq: songkhya = sy_node_flag(node, SYN_NFLAG_HAS_QSELF);
+        dhoro z7q: songkhya = sy_wset(node, 7, sy_w(holder, 7));
+        dhoro z15q: songkhya = sy_wset(node, 15, sy_w(holder, 15));
+      }
+    } nahole {
+      node = sy_parse_path_node(p);
+    }
+  }
   jodi mode == 3 {
     jodi sy_p_is_lt(p) {
       node = sy_parse_generics_node(p);

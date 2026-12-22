@@ -1160,7 +1160,7 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro g2: bul = q7.bind_as("tr", "std::fmt::Debug", SYN_QUOTE_BIND_PATH, err);
   dhoro bodlano pth: SynPath = q7.parse_path(err);
   pass = pass + eq_num("quote path ok", err.kind(), 0);
-  pass = pass + eq_num("quote path segments", pth.segment_count(), 1);
+  pass = pass + eq_num("quote path segments", pth.segment_count(), 4);
   dhoro bodlano q8: SynQuote = syn_quote_new("<#(#params),*> where #(#preds),*", err);
   dhoro h1: bul = q8.bind_list("params", "T: Clone", err);
   dhoro h2: bul = q8.bind_list("params", "U", err);
