@@ -8,7 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install latest released Pirbaba
+      - name: Install Pirbaba 0.12.0 (Step 6 pin)
+        env:
+          PIRBABA_VERSION: "0.12.0"
         run: |
           curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -17,11 +19,11 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
-      # Floor check, deliberately NOT a pin (pirbaba-clap
-      # convention): CI installs latest released Pirbaba but
-      # fails loudly below 0.12, the floor this package
-      # requires. A newer release only prints, so a compiler
-      # change is visible in the log, never silent.
+      # Step 6 is proven on released Pirbaba 0.12.0 first
+      # (explicit PIRBABA_VERSION pin above; 0.13.0 was
+      # published mid-step). The 0.13.0 re-pin is a separate
+      # labelled slice after Step 6 is green. Floor check
+      # still fails loudly below 0.12.
       - name: Pirbaba floor check (>= 0.12, no upper pin)
         run: |
           ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
@@ -30,7 +32,7 @@ jobs:
             exit 1
           fi
           set -- $ver
-          echo "Pirbaba $1.$2 (floor 0.12, latest unpinned)"
+          echo "Pirbaba $1.$2 (floor 0.12, Step 6 pin 0.12.0)"
           if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
             echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-syn requires"
             exit 1
@@ -43,7 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install latest released Pirbaba
+      - name: Install Pirbaba 0.12.0 (Step 6 pin)
+        env:
+          PIRBABA_VERSION: "0.12.0"
         run: |
           curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -52,8 +56,7 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
-      # Same floor check as the pirbaba-syn job: latest released
-      # Pirbaba, failing loudly below 0.12, no upper pin.
+      # Same 0.12.0 pin + floor check as the pirbaba-syn job.
       - name: Pirbaba floor check (>= 0.12, no upper pin)
         run: |
           ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
@@ -62,7 +65,7 @@ jobs:
             exit 1
           fi
           set -- $ver
-          echo "Pirbaba $1.$2 (floor 0.12, latest unpinned)"
+          echo "Pirbaba $1.$2 (floor 0.12, Step 6 pin 0.12.0)"
           if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
             echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-syn requires"
             exit 1

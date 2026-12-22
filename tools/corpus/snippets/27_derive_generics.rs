@@ -25,7 +25,7 @@ pub struct Unsized<T: ?Sized> {
 
 pub struct PreciseCapture<'a, T>
 where
-    T: Fn(&'a u8) -> &'a u8 + use<'a>,
+    T: Fn(&'a u8) -> &'a u8,
 {
     pub func: T,
     pub marker: std::marker::PhantomData<&'a ()>,

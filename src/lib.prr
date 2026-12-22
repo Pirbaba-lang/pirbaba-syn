@@ -2029,6 +2029,9 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi kind == 71 {
     dhoro a: songkhya = sy_jog(out, "where ");
     dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    jodi (flags & SYN_PFLAG_TRAILING_COMMA) != 0 {
+      dhoro tc: songkhya = sy_jog(out, ",");
+    }
     ferot 1;
   }
   jodi kind == 72 {
@@ -3164,18 +3167,31 @@ kaj sy_parse_generics_node(p: songkhya) -> songkhya {
 kaj sy_parse_where_node(p: songkhya) -> songkhya {
   dhoro node: songkhya = sy_node_new(71);
   dhoro b: songkhya = sy_p_bump(p);
+  dhoro bodlano last_comma: songkhya = 0;
   jotokkhon sotto {
-    jodi sy_p_at_eof(p) { thamo; }
-    jodi sy_p_is_punct(p, 0, ";") { thamo; }
-    jodi sy_p_is_punct(p, 0, "=") { thamo; }
+    dhoro bodlano stop: songkhya = 0;
+    jodi sy_p_at_eof(p) { stop = 1; }
+    jodi sy_p_is_punct(p, 0, ";") { stop = 1; }
+    jodi sy_p_is_punct(p, 0, "=") { stop = 1; }
     jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
       dhoro grec: songkhya = sy_p_rec(p, 0);
-      jodi sy_w(grec, 9) == SYN_DELIM_BRACE { thamo; }
+      jodi sy_w(grec, 9) == SYN_DELIM_BRACE { stop = 1; }
+    }
+    jodi stop == 1 {
+      // upstream punctuated printing keeps a trailing
+      // comma after the last predicate (split_for_impl
+      // where-clause tokens include it)
+      jodi last_comma == 1 {
+        dhoro fl: songkhya = sy_node_flag(node, SYN_PFLAG_TRAILING_COMMA);
+      }
+      thamo;
     }
     dhoro pred: songkhya = sy_parse_where_predicate(p);
     jodi pred == 0 { ferot 0; }
     dhoro push: songkhya = sy_node_push(node, pred);
+    last_comma = 0;
     jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+    last_comma = 1;
   }
   ferot node;
 }

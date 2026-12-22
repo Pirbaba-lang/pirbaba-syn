@@ -352,7 +352,7 @@ kaj derive_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_text("fields kind name unit", out, "Unit");
   pass = pass + eq_num("derive err non-derive kinds", derive_err("fn f() {}", err, out) + derive_err("impl S {}", err, out) + derive_err("trait T {}", err, out) + derive_err("type A = i32;", err, out) + derive_err("unsafe union U { a: u32 }", err, out), 5);
   pass = pass + eq_num("derive err trailing union shape", derive_err("struct S; struct T;", err, out) + derive_err("union U(u32);", err, out) + derive_err("union U;", err, out), 3);
-  pass = pass + eq_num("derive err where default inner", derive_err("struct S<T> where T: Clone(T);", err, out) + derive_err("struct S(i32 = 3);", err, out) + derive_err("#![allow(dead_code)] struct S;", err, out), 3);
+  pass = pass + eq_num("derive err where default inner", derive_err("struct S<'a, T: 'a> where T: 'a (T);", err, out) + derive_err("struct S(i32 = 3);", err, out) + derive_err("#![allow(dead_code)] struct S;", err, out), 3);
   pass = pass + eq_num("derive err message ok", derive_err("fn f() {}", err, out), 1);
   pass = pass + has_text("derive err message", out, "expected one of: `struct`, `enum`, `union`");
   ferot pass;

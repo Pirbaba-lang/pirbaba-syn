@@ -18,7 +18,7 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(10,812 lines after Step 6; dump tools 402 + 1,194 + 916
+(10,828 lines after Step 6; dump tools 402 + 1,194 + 916
 lines, oracle 2,047 lines of Rust).
 
 | Area | Upstream API | Status | Step 1 scope / gap |
