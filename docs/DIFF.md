@@ -401,3 +401,6 @@ method, recurses unrecorded), the Pirbaba side emits its
 event stream. Corpus snippets 30 (frontmatter fence:
 token lines + `FILE_ERROR` on both sides) and 31 (macro
 declarative verbatim + macro_rules) join: 98 files.
+Measured (CI run 51088546646, Pirbaba 0.13.1): exact
+98 / allowlisted 0 / divergent 0, corpus 98 files /
+38,532 lines / 1,241,416 bytes.

@@ -406,3 +406,21 @@ Meta::List, not doc comments). CI green run
 PASS 994/994, run_tests 15/15, differential exact 96 /
 allowlisted 0 / divergent 0 (META subtree, corpus 96
 files). Inherited CL1/CL36/CL45 unchanged.
+
+## Step 9
+
+Visit-mut/fold hooks, frontmatter, parse_nested_meta,
+macro declarative on Pirbaba 0.13.1. No new
+compiler/stdlib problems. Callback hooks use the
+raw kaj_code/kaj_poribesh + thikana_dako4 path (kaj
+params are move-only, &kaj rejected — known shape,
+not re-filed). SY2 workaround kept; SY1 split
+workaround kept deferred. Own bugs fixed in-step:
+case-total declaration, macro verbatim vis tokens.
+CI green run 51088546646, commit 4854932, all three
+jobs: cases PASS 1057/1057, run_tests 16/16,
+differential exact 98 / allowlisted 0 / divergent 0
+(corpus 98 files / 38,532 lines, VISITMUT vs real
+syn::visit_mut, frontmatter error parity snippet 30,
+macro declarative snippet 31). Inherited
+CL1/CL36/CL45 unchanged.
