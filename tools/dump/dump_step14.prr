@@ -1,0 +1,519 @@
+byabohar alloc;
+byabohar string;
+byabohar syn;
+byabohar dump_core;
+// dump_step14.prr -- Step 14 differential cases:
+// item/file canonical print vs oracle quote::ToTokens
+// (token-leaf normalization: spacing and punct jointness
+// erased, punct split to chars, trailing comma before a
+// closing delimiter dropped, doc attrs collapsed),
+// roundtrip reparse stability, node attr retention,
+// clone/eq/hash relations, correctly-rounded float bits,
+// XID accept/reject. The Rust oracle prints the same
+// lines from real syn; scripts/step14_compare.sh diffs
+// them byte for byte and also runs --print-file over the
+// corpus directories it is given.
+
+kaj s14_leaf(leaves: &bodlano nijlekha, text: &nijlekha) -> songkhya {
+  dhoro a: songkhya = addnum(leaves, nijlekha_doirgho(text));
+  dhoro b: songkhya = add(leaves, ":");
+  dhoro c: songkhya = addn(leaves, text);
+  dhoro d: songkhya = add(leaves, ";");
+  ferot 0;
+}
+kaj s14_leaf_lekha(leaves: &bodlano nijlekha, text: &lekha) -> songkhya {
+  dhoro bodlano tmp: nijlekha = notun();
+  dhoro a: songkhya = add(&bodlano tmp, text);
+  ferot s14_leaf(leaves, &tmp);
+}
+kaj s14_norm_stream(leaves: &bodlano nijlekha, ts: &TokenStream) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < ts.len() {
+    dhoro kind: songkhya = ts.token_kind(i);
+    dhoro bodlano text: nijlekha = notun();
+    dhoro ok: bul = ts.token_text(i, &bodlano text);
+    jodi kind == SYN_TOK_GROUP {
+      dhoro delim: songkhya = ts.token_extra(i);
+      jodi delim == SYN_DELIM_PAREN { dhoro o1: songkhya = s14_leaf_lekha(leaves, "("); }
+      jodi delim == SYN_DELIM_BRACKET { dhoro o2: songkhya = s14_leaf_lekha(leaves, "["); }
+      jodi delim == SYN_DELIM_BRACE { dhoro o3: songkhya = s14_leaf_lekha(leaves, "{"); }
+      dhoro bodlano child: TokenStream = ts.group_stream(i);
+      dhoro r: songkhya = s14_norm_stream(leaves, &child);
+      jodi delim == SYN_DELIM_PAREN { dhoro c1: songkhya = s14_leaf_lekha(leaves, ")"); }
+      jodi delim == SYN_DELIM_BRACKET { dhoro c2: songkhya = s14_leaf_lekha(leaves, "]"); }
+      jodi delim == SYN_DELIM_BRACE { dhoro c3: songkhya = s14_leaf_lekha(leaves, "}"); }
+    } nahole jodi kind == SYN_TOK_PUNCT {
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < nijlekha_doirgho(&text) {
+        dhoro bodlano one: nijlekha = notun();
+        dhoro b: songkhya = addbyte(&bodlano one, nijlekha_bait_e(&text, j));
+        dhoro lf: songkhya = s14_leaf(leaves, &one);
+        j = j + 1;
+      }
+    } nahole jodi kind == SYN_TOK_DOC {
+      dhoro bodlano doc: nijlekha = notun();
+      dhoro a: songkhya = add(&bodlano doc, "DOC");
+      dhoro n: songkhya = addnum(&bodlano doc, ts.token_extra(i));
+      dhoro co: songkhya = add(&bodlano doc, ":");
+      dhoro bd: songkhya = addn(&bodlano doc, &text);
+      dhoro lf2: songkhya = s14_leaf(leaves, &doc);
+    } nahole {
+      dhoro lf3: songkhya = s14_leaf(leaves, &text);
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+// leaves buffer -> space-joined, trailing commas dropped
+kaj s14_leaves_out(out: &bodlano nijlekha, leaves: &nijlekha) -> songkhya {
+  dhoro total: songkhya = nijlekha_doirgho(leaves);
+  dhoro bodlano pos: songkhya = 0;
+  dhoro bodlano first: songkhya = 1;
+  jotokkhon pos < total {
+    dhoro bodlano len: songkhya = 0;
+    jotokkhon nijlekha_bait_e(leaves, pos) != 58 {
+      len = len * 10 + (nijlekha_bait_e(leaves, pos) - 48);
+      pos = pos + 1;
+    }
+    pos = pos + 1;
+    dhoro bodlano skip: songkhya = 0;
+    jodi len == 1 {
+      jodi nijlekha_bait_e(leaves, pos) == 44 {
+        // look at the next leaf
+        dhoro nxt: songkhya = pos + len + 1;
+        jodi nxt < total {
+          dhoro bodlano nlen: songkhya = 0;
+          dhoro bodlano np: songkhya = nxt;
+          jotokkhon nijlekha_bait_e(leaves, np) != 58 {
+            nlen = nlen * 10 + (nijlekha_bait_e(leaves, np) - 48);
+            np = np + 1;
+          }
+          np = np + 1;
+          jodi nlen == 1 {
+            dhoro nb: songkhya = nijlekha_bait_e(leaves, np);
+            jodi nb == 41 { skip = 1; }
+            jodi nb == 93 { skip = 1; }
+            jodi nb == 125 { skip = 1; }
+          }
+        }
+      }
+    }
+    jodi skip == 0 {
+      jodi first == 0 { dhoro sp: songkhya = add(out, " "); }
+      first = 0;
+      dhoro sl: songkhya = addslice(out, leaves, pos, pos + len);
+    }
+    pos = pos + len + 1;
+  }
+  ferot 0;
+}
+kaj s14_normalize(out: &bodlano nijlekha, text: &nijlekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro view: &lekha = nijlekha_lekha(text);
+  dhoro bodlano ts: TokenStream = syn_tokenize(view, &bodlano err);
+  jodi err.is_ok() == mittha {
+    dhoro a: songkhya = add(out, "TOKEN_ERROR");
+    ferot 0;
+  }
+  dhoro bodlano leaves: nijlekha = notun();
+  dhoro r: songkhya = s14_norm_stream(&bodlano leaves, &ts);
+  ferot s14_leaves_out(out, &leaves);
+}
+kaj s14_text_eq(a: &nijlekha, b: &nijlekha) -> songkhya {
+  jodi nijlekha_doirgho(a) != nijlekha_doirgho(b) { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(a) {
+    jodi nijlekha_bait_e(a, i) != nijlekha_bait_e(b, i) { ferot 0; }
+    i = i + 1;
+  }
+  ferot 1;
+}
+kaj s14_print_case(out: &bodlano nijlekha, name: &lekha, src: &lekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano file: SynFile = syn_parse_file(src, &bodlano err);
+  dhoro a: songkhya = add(out, "PRINT ");
+  dhoro b: songkhya = add(out, name);
+  jodi err.is_ok() == mittha {
+    dhoro c: songkhya = add(out, " err");
+    dhoro n: songkhya = nl(out);
+    dhoro a2: songkhya = add(out, "ROUNDTRIP ");
+    dhoro b2: songkhya = add(out, name);
+    dhoro c2: songkhya = add(out, " err");
+    ferot nl(out);
+  }
+  dhoro bodlano printed: nijlekha = notun();
+  dhoro pr: songkhya = syn_file_print(&file, &bodlano printed);
+  dhoro sp: songkhya = add(out, " ");
+  dhoro nm: songkhya = s14_normalize(out, &printed);
+  dhoro n2: songkhya = nl(out);
+  // roundtrip: reparse printed, print again, compare
+  dhoro bodlano err2: SynError = syn_error_notun();
+  dhoro view: &lekha = nijlekha_lekha(&printed);
+  dhoro bodlano file2: SynFile = syn_parse_file(view, &bodlano err2);
+  dhoro a3: songkhya = add(out, "ROUNDTRIP ");
+  dhoro b3: songkhya = add(out, name);
+  jodi err2.is_ok() == mittha {
+    dhoro c3: songkhya = add(out, " err");
+    ferot nl(out);
+  }
+  dhoro bodlano printed2: nijlekha = notun();
+  dhoro pr2: songkhya = syn_file_print(&file2, &bodlano printed2);
+  dhoro bodlano norm1: nijlekha = notun();
+  dhoro nm1: songkhya = s14_normalize(&bodlano norm1, &printed);
+  dhoro bodlano norm2: nijlekha = notun();
+  dhoro nm2: songkhya = s14_normalize(&bodlano norm2, &printed2);
+  jodi s14_text_eq(&norm1, &norm2) == 1 {
+    dhoro ok: songkhya = add(out, " ok");
+  } nahole {
+    dhoro bad: songkhya = add(out, " FAIL");
+  }
+  ferot nl(out);
+}
+kaj s14_print_cases_1(out: &bodlano nijlekha) -> songkhya {
+  dhoro r1: songkhya = s14_print_case(out, "use", "pub use std::collections::{HashMap, BTreeMap as Map}; use ::std::io::*;");
+  dhoro r2: songkhya = s14_print_case(out, "fn-simple", "pub fn add(a: i32, b: i32) -> i32 { a + b }");
+  dhoro r3: songkhya = s14_print_case(out, "fn-generics-where", "fn f<'a, T: Clone + Debug, const N: usize>(x: &'a [T; N]) -> T where T: Default { todo!() }");
+  dhoro r4: songkhya = s14_print_case(out, "fn-modifiers", "pub const async unsafe extern \"C\" fn run(x: *const u8) -> i32 { 0 }");
+  dhoro r5: songkhya = s14_print_case(out, "struct-named", "#[derive(Debug, Clone)] pub struct Point<T> { pub x: T, #[serde(skip)] y: T }");
+  dhoro r6: songkhya = s14_print_case(out, "struct-tuple-where", "struct Pair<T>(pub T, String) where T: Clone;");
+  dhoro r7: songkhya = s14_print_case(out, "struct-unit", "pub struct Unit;");
+  dhoro r8: songkhya = s14_print_case(out, "enum-variants", "pub enum Shape { Circle(f64), Rect { w: f64, h: f64 }, None = 3, }");
+  dhoro r9: songkhya = s14_print_case(out, "union", "union U { a: u32, b: f32 }");
+  dhoro r10: songkhya = s14_print_case(out, "impl-trait", "impl<T: Clone> Draw for Point<T> where T: Debug { fn draw(&self) {} const NAME: &'static str = \"p\"; type Out = (); }");
+  dhoro r11: songkhya = s14_print_case(out, "impl-inherent-negative", "impl Point<i32> { pub fn new(x: i32) -> Self { todo!() } } impl !Send for Point<i32> {}");
+  dhoro r12: songkhya = s14_print_case(out, "trait-bounds", "pub unsafe trait Draw: Debug + Send where Self: Sized { fn draw(&self); const NAME: &'static str; type Out; }");
+  dhoro r13: songkhya = s14_print_case(out, "trait-alias", "trait Iter = Iterator<Item = u8> + Clone;");
+  dhoro r14: songkhya = s14_print_case(out, "const-static", "pub const MAX: usize = 10; static mut COUNT: i64 = 0; const _: u8 = 1;");
+  dhoro r15: songkhya = s14_print_case(out, "type-alias", "pub type Map<K, V> = HashMap<K, V>; type G<'a, T> where T: 'a = &'a T;");
+  ferot 15;
+}
+kaj s14_print_cases_2(out: &bodlano nijlekha) -> songkhya {
+  dhoro r1: songkhya = s14_print_case(out, "mod-inline-inner", "pub mod inner { #![allow(dead_code)] pub fn f() {} struct Hidden; }");
+  dhoro r2: songkhya = s14_print_case(out, "mod-decl-unsafe", "mod decl; pub unsafe mod raw { pub fn g() {} }");
+  dhoro r3: songkhya = s14_print_case(out, "macro-rules", "macro_rules! m { () => {}; ($x:expr) => { $x } }");
+  dhoro r4: songkhya = s14_print_case(out, "macro-invocation", "println!(\"hi {}\", 1); vec![1, 2, 3];");
+  dhoro r5: songkhya = s14_print_case(out, "extern-crate", "extern crate alloc; pub extern crate serde as sd;");
+  dhoro r6: songkhya = s14_print_case(out, "foreign-mod", "extern \"C\" { fn puts(s: *const u8) -> i32; static ERRNO: i32; }");
+  dhoro r7: songkhya = s14_print_case(out, "verbatim-macro-decl", "pub macro m($x:expr) { $x }");
+  dhoro r8: songkhya = s14_print_case(out, "file-inner-doc", "#![allow(unused)]\n//! crate docs\n/// A point.\npub struct S;");
+  dhoro r9: songkhya = s14_print_case(out, "attrs-everywhere", "fn f(#[cfg(x)] a: i32) -> i32 { #[cfg(y)] let b = match a { #[cfg(z)] 0 => 1, _ => 2 }; b }");
+  dhoro r10: songkhya = s14_print_case(out, "assoc-gat", "trait Lending { type Item<'a> where Self: 'a; fn next<'a>(&'a mut self) -> Self::Item<'a>; }");
+  dhoro r11: songkhya = s14_print_case(out, "default-methods", "trait T { default fn f() {} } impl T for S { default type Out = u8; } struct S;");
+  dhoro r12: songkhya = s14_print_case(out, "vis-restricted", "pub(crate) fn f() {} pub(super) struct S { pub(in crate::a) x: i32 }");
+  dhoro r13: songkhya = s14_print_case(out, "fn-no-body", "trait T { fn f(&self, x: i32) -> bool; }");
+  dhoro r14: songkhya = s14_print_case(out, "generic-defaults", "struct S<T = u8, const N: usize = 3> { x: [T; N] }");
+  dhoro r15: songkhya = s14_print_case(out, "where-predicates", "fn f<T, U>(t: T) where T: Into<U>, U: Clone, for<'a> &'a T: Debug {}");
+  ferot 15;
+}
+kaj s14_attr_line(out: &bodlano nijlekha, name: &lekha, count: songkhya, meta: &SynMeta) -> songkhya {
+  dhoro a: songkhya = add(out, "ATTR ");
+  dhoro b: songkhya = add(out, name);
+  dhoro c: songkhya = add(out, " count=");
+  dhoro d: songkhya = addnum(out, count);
+  dhoro e: songkhya = add(out, " kind=");
+  dhoro f: songkhya = addnum(out, meta.kind());
+  dhoro g: songkhya = add(out, " path=");
+  dhoro bodlano path: nijlekha = notun();
+  dhoro ok: bul = meta.path_text(&bodlano path);
+  dhoro h: songkhya = addn(out, &path);
+  dhoro i2: songkhya = add(out, " text=");
+  dhoro bodlano text: nijlekha = notun();
+  dhoro pr: songkhya = meta.to_string(&bodlano text);
+  dhoro nm: songkhya = s14_normalize(out, &text);
+  ferot nl(out);
+}
+kaj s14_attr_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano e1: SynExpr = syn_parse_expr("#[cfg(x)] { 1 }", &bodlano err);
+  dhoro bodlano m1: SynMeta = e1.attr(0);
+  dhoro r1: songkhya = s14_attr_line(out, "expr", e1.attr_count(), &m1);
+  dhoro bodlano p1: SynPat = syn_parse_pat("#[cfg(x)] Some(y)", &bodlano err);
+  dhoro bodlano m2: SynMeta = p1.attr(0);
+  dhoro r2: songkhya = s14_attr_line(out, "pat", p1.attr_count(), &m2);
+  dhoro bodlano t1: SynType = syn_parse_type("#[cfg(x)] u8", &bodlano err);
+  dhoro bodlano m3: SynMeta = t1.attr(0);
+  dhoro r3: songkhya = s14_attr_line(out, "type", t1.attr_count(), &m3);
+  dhoro bodlano b1: SynBlock = syn_parse_block("{ #[cfg(x)] let y = 1; }", &bodlano err);
+  dhoro bodlano st1: SynStmt = b1.stmt_at(0);
+  dhoro bodlano m4: SynMeta = st1.attr(0);
+  dhoro r4: songkhya = s14_attr_line(out, "stmt-local", st1.attr_count(), &m4);
+  dhoro bodlano b2: SynBlock = syn_parse_block("{ #[cfg(x)] println!(); }", &bodlano err);
+  dhoro bodlano st2: SynStmt = b2.stmt_at(0);
+  dhoro bodlano m5: SynMeta = st2.attr(0);
+  dhoro r5: songkhya = s14_attr_line(out, "stmt-macro", st2.attr_count(), &m5);
+  dhoro bodlano e2: SynExpr = syn_parse_expr("match a { #[cfg(z)] 0 => 1, _ => 2 }", &bodlano err);
+  dhoro bodlano m6: SynMeta = syn_expr_arm_attr(&e2, 0, 0);
+  dhoro r6: songkhya = s14_attr_line(out, "arm", syn_expr_arm_attr_count(&e2, 0), &m6);
+  dhoro bodlano e3: SynExpr = syn_parse_expr("S { #[cfg(x)] x: 1, y: 2 }", &bodlano err);
+  dhoro bodlano m7: SynMeta = syn_expr_field_attr(&e3, 0, 0);
+  dhoro r7: songkhya = s14_attr_line(out, "field-expr", syn_expr_field_attr_count(&e3, 0), &m7);
+  dhoro bodlano p2: SynPat = syn_parse_pat("S { #[cfg(x)] x, y }", &bodlano err);
+  dhoro bodlano m8: SynMeta = syn_pat_field_attr(&p2, 0, 0);
+  dhoro r8: songkhya = s14_attr_line(out, "field-pat", syn_pat_field_attr_count(&p2, 0), &m8);
+  dhoro bodlano f1: SynFile = syn_parse_file("fn f(#[cfg(x)] a: i32) {}", &bodlano err);
+  dhoro bodlano it1: SynItem = f1.item(0);
+  dhoro bodlano m9: SynMeta = syn_item_input_attr(&it1, 0, 0);
+  dhoro r9: songkhya = s14_attr_line(out, "fn-input", syn_item_input_attr_count(&it1, 0), &m9);
+  dhoro bodlano f2: SynFile = syn_parse_file("mod m { #![allow(dead_code)] fn g() {} }", &bodlano err);
+  dhoro bodlano it2: SynItem = f2.item(0);
+  dhoro bodlano m10: SynMeta = syn_item_inner_attr(&it2, 0);
+  dhoro r10: songkhya = s14_attr_line(out, "item-inner", syn_item_inner_attr_count(&it2), &m10);
+  dhoro bodlano b3: SynBlock = syn_parse_block("{ #![allow(x)] let y = 1; }", &bodlano err);
+  dhoro bodlano m11: SynMeta = b3.attr(0);
+  dhoro r11: songkhya = s14_attr_line(out, "block-inner", b3.attr_count(), &m11);
+  dhoro bodlano e4: SynExpr = syn_parse_expr("#[cfg_attr(feature = \"serde\", derive(Debug))] { 1 }", &bodlano err);
+  dhoro bodlano m12: SynMeta = e4.attr(0);
+  dhoro r12: songkhya = s14_attr_line(out, "meta-nested", e4.attr_count(), &m12);
+  ferot 12;
+}
+kaj s14_eq_case(out: &bodlano nijlekha, name: &lekha, src_a: &lekha, src_b: &lekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano fa: SynFile = syn_parse_file(src_a, &bodlano err);
+  dhoro bodlano fb: SynFile = syn_parse_file(src_b, &bodlano err);
+  dhoro a: songkhya = add(out, "EQ ");
+  dhoro b: songkhya = add(out, name);
+  dhoro c: songkhya = add(out, " eq=");
+  jodi syn_file_eq(&fa, &fb) { dhoro d: songkhya = add(out, "1"); }
+  nahole { dhoro d2: songkhya = add(out, "0"); }
+  dhoro e: songkhya = add(out, " hash_eq=");
+  jodi syn_file_hash(&fa) == syn_file_hash(&fb) { dhoro f: songkhya = add(out, "1"); }
+  nahole { dhoro f2: songkhya = add(out, "0"); }
+  dhoro bodlano fc: SynFile = syn_file_clone(&fa);
+  dhoro g: songkhya = add(out, " clone_eq=");
+  jodi syn_file_eq(&fa, &fc) { dhoro h: songkhya = add(out, "1"); }
+  nahole { dhoro h2: songkhya = add(out, "0"); }
+  ferot nl(out);
+}
+kaj s14_eq_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro r1: songkhya = s14_eq_case(out, "identical", "fn f() { 1 + 2 }", "fn f() { 1 + 2 }");
+  dhoro r2: songkhya = s14_eq_case(out, "whitespace", "fn f(){1+2}", "fn f() { 1 + 2 }");
+  dhoro r3: songkhya = s14_eq_case(out, "ident-diff", "fn f() { x }", "fn f() { y }");
+  dhoro r4: songkhya = s14_eq_case(out, "literal-repr", "const A: u32 = 1_000;", "const A: u32 = 1000;");
+  dhoro r5: songkhya = s14_eq_case(out, "attr-diff", "#[inline] fn f() {}", "fn f() {}");
+  dhoro r6: songkhya = s14_eq_case(out, "trailing-comma", "struct S { x: i32, }", "struct S { x: i32 }");
+  dhoro r7: songkhya = s14_eq_case(out, "paren-expr", "fn f() { (1) }", "fn f() { 1 }");
+  dhoro r8: songkhya = s14_eq_case(out, "type-diff", "fn f(x: u8) {}", "fn f(x: u16) {}");
+  ferot 8;
+}
+kaj s14_hex64(out: &bodlano nijlekha, bits: songkhya, digits: songkhya) -> songkhya {
+  dhoro hexd: &lekha = "0123456789abcdef";
+  dhoro bodlano i: songkhya = digits - 1;
+  jotokkhon i >= 0 {
+    dhoro bodlano nib: songkhya = 0;
+    dhoro bodlano k: songkhya = 0;
+    dhoro bodlano v: songkhya = bits;
+    jotokkhon k < i {
+      v = v / 16;
+      k = k + 1;
+    }
+    nib = ((v % 16) + 16) % 16;
+    dhoro bodlano hc: songkhya = 0;
+    onirapod { hc = poro8(lekha_thikana(hexd), nib); }
+    dhoro b: songkhya = addbyte(out, hc);
+    i = i - 1;
+  }
+  ferot 0;
+}
+kaj s14_float_case(out: &bodlano nijlekha, repr: &lekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano lit: SynLit = syn_parse_lit(repr, &bodlano err);
+  dhoro a: songkhya = add(out, "FLOAT64 ");
+  dhoro b: songkhya = add(out, repr);
+  dhoro c: songkhya = add(out, " ");
+  dhoro h: songkhya = s14_hex64(out, syn_lit_parse_f64_bits(&lit, &bodlano err), 16);
+  dhoro n: songkhya = nl(out);
+  dhoro a2: songkhya = add(out, "FLOAT32 ");
+  dhoro b2: songkhya = add(out, repr);
+  dhoro c2: songkhya = add(out, " ");
+  dhoro h2: songkhya = s14_hex64(out, syn_lit_parse_f32_bits(&lit, &bodlano err), 8);
+  ferot nl(out);
+}
+kaj s14_float_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro r1: songkhya = s14_float_case(out, "0.0");
+  dhoro r2: songkhya = s14_float_case(out, "-0.0");
+  dhoro r3: songkhya = s14_float_case(out, "1.0");
+  dhoro r4: songkhya = s14_float_case(out, "0.1");
+  dhoro r5: songkhya = s14_float_case(out, "3.141592653589793238462643383279502884197");
+  dhoro r6: songkhya = s14_float_case(out, "2.2250738585072014e-308");
+  dhoro r7: songkhya = s14_float_case(out, "5e-324");
+  dhoro r8: songkhya = s14_float_case(out, "2.4703282292062327e-324");
+  dhoro r9: songkhya = s14_float_case(out, "2.4703282292062328e-324");
+  dhoro r10: songkhya = s14_float_case(out, "1.7976931348623157e308");
+  dhoro r11: songkhya = s14_float_case(out, "1.7976931348623159e308");
+  dhoro r12: songkhya = s14_float_case(out, "1e309");
+  dhoro r13: songkhya = s14_float_case(out, "1e-400");
+  dhoro r14: songkhya = s14_float_case(out, "9007199254740993.0");
+  dhoro r15: songkhya = s14_float_case(out, "0.5");
+  dhoro r16: songkhya = s14_float_case(out, "1.00000000000000011102230246251565404236316680908203125");
+  dhoro r17: songkhya = s14_float_case(out, "123456789.123456789123456789");
+  dhoro r18: songkhya = s14_float_case(out, "3.4028235e38");
+  dhoro r19: songkhya = s14_float_case(out, "1.17549435e-38");
+  dhoro r20: songkhya = s14_float_case(out, "1.4e-45");
+  dhoro r21: songkhya = s14_float_case(out, "42");
+  dhoro r22: songkhya = s14_float_case(out, "1_000.000_001");
+  dhoro r23: songkhya = s14_float_case(out, "6.02e23");
+  dhoro r24: songkhya = s14_float_case(out, "0.30000000000000004");
+  ferot 24;
+}
+// deterministic digit fuzz, same LCG on both sides
+kaj s14_lcg(state: songkhya) -> songkhya {
+  ferot (state * 1103515245 + 12345) % 2147483648;
+}
+kaj s14_float_fuzz(out: &bodlano nijlekha, count: songkhya, exp_lo: songkhya, exp_span: songkhya, tag: &lekha) -> songkhya {
+  dhoro bodlano state: songkhya = 20261223;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < count {
+    dhoro bodlano repr: nijlekha = notun();
+    state = s14_lcg(state);
+    dhoro ndig: songkhya = 1 + (state % 40);
+    state = s14_lcg(state);
+    dhoro first: songkhya = 1 + (state % 9);
+    dhoro b0: songkhya = addbyte(&bodlano repr, 48 + first);
+    dhoro dot: songkhya = add(&bodlano repr, ".");
+    dhoro bodlano j: songkhya = 1;
+    jotokkhon j < ndig {
+      state = s14_lcg(state);
+      dhoro bb: songkhya = addbyte(&bodlano repr, 48 + (state % 10));
+      j = j + 1;
+    }
+    state = s14_lcg(state);
+    dhoro expv: songkhya = exp_lo + (state % exp_span);
+    dhoro e: songkhya = add(&bodlano repr, "e");
+    dhoro en: songkhya = addnum(&bodlano repr, expv);
+    dhoro bodlano err: SynError = syn_error_notun();
+    dhoro view: &lekha = nijlekha_lekha(&repr);
+    dhoro bodlano lit: SynLit = syn_parse_lit(view, &bodlano err);
+    dhoro a: songkhya = add(out, tag);
+    dhoro sp: songkhya = add(out, " ");
+    dhoro rn: songkhya = addn(out, &repr);
+    dhoro sp2: songkhya = add(out, " ");
+    jodi exp_span > 100 {
+      dhoro h: songkhya = s14_hex64(out, syn_lit_parse_f64_bits(&lit, &bodlano err), 16);
+    } nahole {
+      dhoro h2: songkhya = s14_hex64(out, syn_lit_parse_f32_bits(&lit, &bodlano err), 8);
+    }
+    dhoro n: songkhya = nl(out);
+    i = i + 1;
+  }
+  ferot count;
+}
+kaj s14_utf8_push(out: &bodlano nijlekha, cp: songkhya) -> songkhya {
+  jodi cp < 128 { ferot addbyte(out, cp); }
+  jodi cp < 2048 {
+    dhoro a: songkhya = addbyte(out, 192 + cp / 64);
+    ferot addbyte(out, 128 + (cp % 64));
+  }
+  jodi cp < 65536 {
+    dhoro a2: songkhya = addbyte(out, 224 + cp / 4096);
+    dhoro b2: songkhya = addbyte(out, 128 + ((cp / 64) % 64));
+    ferot addbyte(out, 128 + (cp % 64));
+  }
+  dhoro a3: songkhya = addbyte(out, 240 + cp / 262144);
+  dhoro b3: songkhya = addbyte(out, 128 + ((cp / 4096) % 64));
+  dhoro c3: songkhya = addbyte(out, 128 + ((cp / 64) % 64));
+  ferot addbyte(out, 128 + (cp % 64));
+}
+kaj s14_xid_case(out: &bodlano nijlekha, cp: songkhya) -> songkhya {
+  dhoro a: songkhya = add(out, "XID ");
+  dhoro h: songkhya = s14_hex64(out, cp, 6);
+  dhoro b: songkhya = add(out, " start=");
+  jodi syn_is_xid_start(cp) { dhoro c: songkhya = add(out, "1"); }
+  nahole { dhoro c2: songkhya = add(out, "0"); }
+  dhoro d: songkhya = add(out, " cont=");
+  jodi syn_is_xid_continue(cp) { dhoro e: songkhya = add(out, "1"); }
+  nahole { dhoro e2: songkhya = add(out, "0"); }
+  dhoro bodlano one: nijlekha = notun();
+  dhoro u: songkhya = s14_utf8_push(&bodlano one, cp);
+  dhoro view: &lekha = nijlekha_lekha(&one);
+  dhoro f: songkhya = add(out, " ident=");
+  jodi syn_ident_is_valid(view) { dhoro g: songkhya = add(out, "1"); }
+  nahole { dhoro g2: songkhya = add(out, "0"); }
+  dhoro bodlano two: nijlekha = notun();
+  dhoro pa: songkhya = add(&bodlano two, "a");
+  dhoro u2: songkhya = s14_utf8_push(&bodlano two, cp);
+  dhoro view2: &lekha = nijlekha_lekha(&two);
+  dhoro f2: songkhya = add(out, " cont_ident=");
+  jodi syn_ident_is_valid(view2) { dhoro g3: songkhya = add(out, "1"); }
+  nahole { dhoro g4: songkhya = add(out, "0"); }
+  ferot nl(out);
+}
+kaj s14_xid_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro r1: songkhya = s14_xid_case(out, 65);
+  dhoro r2: songkhya = s14_xid_case(out, 95);
+  dhoro r3: songkhya = s14_xid_case(out, 48);
+  dhoro r4: songkhya = s14_xid_case(out, 181);
+  dhoro r5: songkhya = s14_xid_case(out, 183);
+  dhoro r6: songkhya = s14_xid_case(out, 903);
+  dhoro r7: songkhya = s14_xid_case(out, 8204);
+  dhoro r8: songkhya = s14_xid_case(out, 8205);
+  dhoro r9: songkhya = s14_xid_case(out, 700);
+  dhoro r10: songkhya = s14_xid_case(out, 1632);
+  dhoro r11: songkhya = s14_xid_case(out, 1776);
+  dhoro r12: songkhya = s14_xid_case(out, 8255);
+  dhoro r13: songkhya = s14_xid_case(out, 8259);
+  dhoro r14: songkhya = s14_xid_case(out, 65343);
+  dhoro r15: songkhya = s14_xid_case(out, 917760);
+  dhoro r16: songkhya = s14_xid_case(out, 12441);
+  dhoro r17: songkhya = s14_xid_case(out, 12539);
+  dhoro r18: songkhya = s14_xid_case(out, 65381);
+  dhoro r19: songkhya = s14_xid_case(out, 170);
+  dhoro r20: songkhya = s14_xid_case(out, 186);
+  dhoro r21: songkhya = s14_xid_case(out, 8544);
+  dhoro r22: songkhya = s14_xid_case(out, 9312);
+  dhoro r23: songkhya = s14_xid_case(out, 178);
+  dhoro r24: songkhya = s14_xid_case(out, 188);
+  dhoro r25: songkhya = s14_xid_case(out, 945);
+  dhoro r26: songkhya = s14_xid_case(out, 20013);
+  dhoro r27: songkhya = s14_xid_case(out, 128512);
+  dhoro r28: songkhya = s14_xid_case(out, 57344);
+  dhoro r29: songkhya = s14_xid_case(out, 888);
+  dhoro r30: songkhya = s14_xid_case(out, 1114111);
+  dhoro r31: songkhya = s14_xid_case(out, 2304);
+  dhoro r32: songkhya = s14_xid_case(out, 2364);
+  dhoro r33: songkhya = s14_xid_case(out, 2437);
+  dhoro r34: songkhya = s14_xid_case(out, 2509);
+  ferot 34;
+}
+kaj step14_cases_print(out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = add(out, "STEP14\n");
+  dhoro n1: songkhya = s14_print_cases_1(out);
+  dhoro n2: songkhya = s14_print_cases_2(out);
+  dhoro n3: songkhya = s14_attr_cases(out);
+  dhoro n4: songkhya = s14_eq_cases(out);
+  dhoro n5: songkhya = s14_float_cases(out);
+  dhoro n6: songkhya = s14_float_fuzz(out, 200, 0 - 320, 629, "FFUZZ64");
+  dhoro n7: songkhya = s14_float_fuzz(out, 100, 0 - 45, 84, "FFUZZ32");
+  dhoro n8: songkhya = s14_xid_cases(out);
+  ferot n1 + n2 + n3 + n4 + n5 + n6 + n7 + n8;
+}
+// --print-file: parse + canonical print + normalize
+kaj step14_print_file(out: &bodlano nijlekha, src: &nijlekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro view: &lekha = nijlekha_lekha(src);
+  dhoro bodlano file: SynFile = syn_parse_file(view, &bodlano err);
+  jodi err.is_ok() == mittha {
+    ferot add(out, "PRINTFILE err\n");
+  }
+  dhoro bodlano printed: nijlekha = notun();
+  dhoro pr: songkhya = syn_file_print(&file, &bodlano printed);
+  // shebang is not part of upstream File tokens: strip it
+  dhoro bodlano body: nijlekha = notun();
+  dhoro bodlano lo: songkhya = 0;
+  jodi nijlekha_doirgho(&printed) >= 2 {
+    jodi nijlekha_bait_e(&printed, 0) == 35 {
+      jodi nijlekha_bait_e(&printed, 1) == 33 {
+        jodi nijlekha_bait_e(&printed, 2) != 91 {
+          jotokkhon lo < nijlekha_doirgho(&printed) {
+            jodi nijlekha_bait_e(&printed, lo) == 10 { thamo; }
+            lo = lo + 1;
+          }
+          lo = lo + 1;
+        }
+      }
+    }
+  }
+  dhoro sl: songkhya = addslice(&bodlano body, &printed, lo, nijlekha_doirgho(&printed));
+  dhoro a: songkhya = add(out, "PRINTFILE ");
+  dhoro nm: songkhya = s14_normalize(out, &body);
+  ferot nl(out);
+}

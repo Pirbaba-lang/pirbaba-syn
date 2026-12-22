@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.13.0 — Step 14: blocker fix (2026-12-23)
+
+Fixes every pirbaba-syn-fixable blocker from the Step 13
+NOT_READY audit; verdict remains NOT_READY (user/compiler
+blockers unchanged, docs/READINESS.md). Impl methods
+475 -> 475 (CL36 untouched; all new API is free
+functions, +100 `syn_*`, +2 Bangla).
+
+- Item/file canonical printer: `syn_item_print` /
+  `syn_file_print` (+ Banglish/Bangla aliases) for all
+  16 item kinds from the structured AST, roundtrip
+  reparse-stable; node attrs print in place (expr/pat/
+  type/stmt/arm/field/input), inner attrs inside their
+  body (body inner attrs now parse + retain, merged
+  into item attrs like upstream). Differential vs
+  oracle quote::ToTokens, token-leaf normalized
+  (spacing/jointness erased, trailing comma before a
+  closing delimiter dropped, doc attrs collapsed):
+  30 print cases + corpus-wide print-file over the
+  snippet + real-crate corpus. PARTIAL remainders:
+  fn-body token-text fallback prints `{}`, macro_rules
+  semi token not retained.
+- Node attr retention: arm/field-expr/field-pat/
+  fn-input/item-inner accessors
+  (`syn_expr_arm_attr*`, `syn_expr_field_attr*`,
+  `syn_pat_field_attr*`, `syn_item_input_attr*`,
+  `syn_item_inner_attr*`) over the retained records +
+  structured meta; differential ATTR cases exact.
+- Clone/eq/hash/Debug free functions for 16 handles
+  (`syn_<h>_clone/eq/eq_spans/hash/debug`): deep clone
+  via print+reparse (spans reset), structural eq over
+  a deterministic Debug-style dump, FNV-1a hash (eq
+  implies equal hash). Differential eq/hash/clone
+  relations vs upstream extra-traits.
+- Correctly-rounded float parsing: exact rational
+  decimal->f64/f32 (long digits + sticky, subnormals,
+  halfway-to-even, overflow infinity);
+  `syn_lit_parse_f64_bits` / `syn_lit_parse_f32_bits`.
+  Bit-exact vs Rust parse on 24 measured reprs + 200
+  f64 / 100 f32 fuzz-digit reprs.
+- XID validation: embedded Unicode 15.0 XID_Start
+  (666 ranges) / XID_Continue (775 ranges) tables,
+  binary searched; lexer validates idents, lifetimes,
+  raw idents, literal suffixes; invalid UTF-8 is a
+  tokenize error. `syn_is_xid_start/continue`,
+  `syn_ident_is_valid`. Upstream unicode-ident 1.0.18
+  carries Unicode 16.0 — 16.0-only codepoints are the
+  documented remainder. Differential accept/reject on
+  34 generated codepoints vs syn Ident parsing.
+- Per-function API reference: docs/API.md lists
+  1348/1348 public entry points.
+- `unsafe mod` now parses as a mod item (was verbatim).
+- In-binary cases 1182 -> 1239 (+57); consumer proof
+  extended with print/clone/XID output.
+
 ## 0.12.1 — Step 13: 1.0 readiness audit (2026-12-23)
 
 - Audit only, no library behaviour change. Verdict

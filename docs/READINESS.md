@@ -1,4 +1,4 @@
-# 1.0 readiness audit — pirbaba-syn (Step 13, 2026-12-23)
+# 1.0 readiness audit — pirbaba-syn (Step 14, 2026-12-23)
 
 ## Verdict: NOT_READY for 1.0
 
@@ -31,10 +31,13 @@ Everything else below is either DONE with CI evidence or a
 documented PARTIAL deviation that a 1.0 could honestly ship
 *if* the user accepts it in the freeze list.
 
-## Evidence base (CI, Pirbaba 0.13.1, package 0.12.0)
+## Evidence base (CI, Pirbaba 0.13.1; Step 14 verdict recorded after CI)
 
-- In-binary cases **1182/1182**, run_tests **18/18**
-  (run 51123872671).
+- In-binary cases **1182/1182** at Step 13 (run
+  51123872671); Step 14 adds 57 cases (1239 total) plus
+  the step14 differential (print/roundtrip/attr/eq/
+  float/xid cases + corpus-wide print-file) — CI verdict
+  recorded in the Step 14 verdict commit.
 - Differential corpus **187 files / 66,905 lines exact
   187/187, allowlisted 0** vs real syn 3.0.10 (oracle,
   exact pins; docs/DIFF.md normalizations).
@@ -48,7 +51,8 @@ documented PARTIAL deviation that a 1.0 could honestly ship
   (clean HOME, released Pirbaba 0.13.1 installer, consumer
   program using derive+meta+quote+hooks against a copied
   package dir, exact output asserted). Added Step 13.
-- Library 17,935 lines, one file `src/lib.prr`; upstream
+- Library one file `src/lib.prr` (17,935 lines at
+  Step 13, grown by Step 14); upstream
   syn ~51,809 LOC + proc-macro2 lexer underneath.
 
 Exactness is scoped to that corpus/fuzz/templates. It is
@@ -58,28 +62,28 @@ not a universal parity claim.
 
 | Area | Status | Gap / evidence |
 |---|---|---|
-| Lexer / TokenStream (proc-macro2 layer) | PARTIAL | Handles + indexed access; LIFETIME/DOC first-class tokens (deviation), multi-char punct single token, no XID validation, no iterator protocol, `Delimiter::None` absent |
+| Lexer / TokenStream (proc-macro2 layer) | PARTIAL | Handles + indexed access; LIFETIME/DOC first-class tokens (deviation), multi-char punct single token, XID validation DONE Step 14 (Unicode 15.0 tables; upstream unicode-ident 1.0.18 is Unicode 16.0 — 16.0-only codepoints are the remainder), invalid UTF-8 rejected, no iterator protocol, `Delimiter::None` absent |
 | Span | PARTIAL | Per-token line/col/byte; no call_site/join/hygiene; attr-inner spans approximate |
 | Error | PARTIAL | SynError kind/message/line/col/byte; no combine, no to_compile_error |
-| File / items (16 kinds) | PARTIAL | All item kinds parse; item-level canonical printing missing (token-spaced text); macro rules structure missing; frontmatter upstream-exact (never populated in 3.0.10) |
-| Type / Path / Generics / bounds / where | PARTIAL | 14/15 Type variants (Group unreachable from source); all GenericArgument forms; type/predicate attrs counted not kept |
-| Expr / Pat / Stmt / Block | PARTIAL | Expr 38/40, Pat 17/18 (Group/Verbatim unreachable); expr/pat/arm attrs counted not kept; macro tokens token-spaced |
-| Lit values | PARTIAL | Full unescaping + validation; parse_f64 not correctly rounded for long digits; invalid literal = positioned error, not upstream panic |
+| File / items (16 kinds) | PARTIAL | All item kinds parse + canonical item/file print DONE Step 14 (`syn_item_print`/`syn_file_print`, roundtrip reparse-stable, differential vs quote::ToTokens token-normalized incl. corpus print-file); macro rules structure missing; fn-body token-text fallback prints `{}`; frontmatter upstream-exact (never populated in 3.0.10) |
+| Type / Path / Generics / bounds / where | PARTIAL | 14/15 Type variants (Group unreachable from source); all GenericArgument forms; type/predicate attrs retained as records + structured meta (Step 14 accessors/print) |
+| Expr / Pat / Stmt / Block | PARTIAL | Expr 38/40, Pat 17/18 (Group/Verbatim unreachable); expr/pat/stmt/arm/field/input attrs retained + structured meta + print (Step 14); macro tokens token-spaced |
+| Lit values | PARTIAL | Full unescaping + validation; parse_f64/f32 correctly rounded DONE Step 14 (exact rational, bit-exact vs Rust parse on measured + fuzz-digit sets); invalid literal = positioned error, not upstream panic |
 | UseTree | DONE | 5 variants + flatten helper (extension) |
 | DeriveInput / split_for_impl | DONE | Struct/enum/union, upstream reject message, derive extraction |
 | Meta / Attribute / parse_args / LitStr::parse / parse_nested_meta | DONE | Nested lists, name-value expr, require_* upstream messages; no user Parse impls |
 | visit / visit_mut / fold | PARTIAL | Registry registrable 189/189, 190/190, 191/191; emitted 187 kinds; registry vs trait methods, source-range surgery, Vec never fires, macro tokens walked |
 | parse_quote | PARTIAL | Template + repetition + typed bindings; token-text bindings, positioned error not panic, nested repetition rejected |
 | custom_keyword / custom_punctuation | DONE | Exact-ident + Joint adjacency, upstream messages |
-| Printing (quote/ToTokens) | PARTIAL | Canonical print for type/path/generics/expr/pat/stmt/block/derive/meta; no general item printer, no ToTokens for arbitrary nodes |
+| Printing (quote/ToTokens) | PARTIAL | Canonical print for type/path/generics/expr/pat/stmt/block/derive/meta + item/file DONE Step 14; no ToTokens for arbitrary nodes |
 | Parse trait / Parser / lookahead | PARTIAL | Fixed entry points + SynParseInput cursor; no user Parse impls, no peek/lookahead combinator API |
 | Feature flags (derive/full/parsing/printing/visit/visit-mut/fold/clone-impls/extra-traits/proc-macro) | MISSING | One configuration, everything on; no proc-macro bridge (no Pirbaba proc-macro host exists to bridge to) |
-| Clone / Debug / Eq / Hash (extra-traits) | MISSING | Handles are copyable addresses; no deep clone/eq/hash, no Debug print of nodes |
+| Clone / Debug / Eq / Hash (extra-traits) | PARTIAL | DONE Step 14 as free functions per handle: deep clone (print+reparse, spans reset — upstream preserves spans), structural eq (span-insensitive + eq_spans), FNV-1a hash over Debug dump (eq implies equal hash; values differ from upstream), Debug-style structured dump (not byte-identical to derived Debug) |
 | Serde impls | N/A | Upstream syn 3.0.10 has no serde feature/impls (checked Cargo.toml + lib.rs) |
 | syn-3 extras (Safety, gen fn, contracts) | PARTIAL | Frontmatter exact; gen fn verbatim fallback |
 | Accept/reject strictness | PARTIAL | Permissive raw fallback; mutation mismatch 1236/2500 counted, parity not claimed |
 | Distribution | MISSING | No registry publish/signing; prebuilt .prlib unproven at this size; path/git dependency only |
-| Docs | PARTIAL | README/PARITY/API/DIFF/CHANGELOG current after Step 13 fixes; API reference is summary-level, not per-function |
+| Docs | DONE | Per-function API reference DONE Step 14: docs/API.md lists 1348/1348 public entry points (326 free + 37 Bangla + 475 methods + 486 constants + 24 handles) |
 
 ## API inventory (measured, src/lib.prr)
 
@@ -91,21 +95,21 @@ not a universal parity claim.
   `SynCustomPunctuation`, `SynParseInput`, `SynVisit`,
   `SynMetaIter`, `SynHooks`). Type names English only
   (no type alias in Pirbaba, CL1).
-- Free functions `syn_*`: **226**, of which **47** are
-  Banglish aliases (`*_koro`, `*_notun`, `*_dekho`, ...).
-- Bangla functions: **35**. Bangla methods: **0**.
+- Free functions `syn_*`: **326** (226 at Step 13; Step 14
+  added 100 free functions, impl methods unchanged), of
+  which Banglish aliases cover the main entries.
+- Bangla functions: **37**. Bangla methods: **0**.
 - Impl methods: **475** (CL36 cap ~512 incl. std),
   of which Banglish method aliases ~32 (`doirgho`, `nam`,
   `dhoron`, `lekha_koro`, ...); the rest English.
-- Constants: **484** `sthir`, 9 Banglish + 9 Bangla
+- Constants: **486** `sthir`, 9 Banglish + 9 Bangla
   (token kinds only); the rest `SYN_*` English.
 
 So 1:1:1 holds for the main entry points (parse_*,
 tokenize, quote/custom constructors, hook constructors)
 and token-kind constants, and does **not** hold for the
-full surface: roughly 226 English free functions vs 47
-Banglish vs 35 Bangla, 475 mostly-English methods, 484
-mostly-English constants. Closing that fully would add
+full surface: 326 free functions vs 37 Bangla, 475
+mostly-English methods, 486 mostly-English constants. Closing that fully would add
 hundreds of alias methods and blow CL36 — alias completion
 is compiler-blocked, not just unfinished work.
 
@@ -154,15 +158,24 @@ Breaking-change risks to decide before freeze:
 - Prebuilt .prlib size limit (CL51 class) — measure or
   rule source-only distribution.
 
-**pirbaba-syn fixable**
-- Item-level canonical printer.
-- Attr records retained on expr/pat/type nodes (counted
-  only today).
-- Deep clone/eq/hash + Debug node print.
-- parse_f64 correct rounding.
-- XID ident validation; strictness tightening (breaking,
-  needs freeze ruling first).
-- Per-function API reference.
+**pirbaba-syn fixable — Step 14 (2026-12-23)**
+- Item-level canonical printer: **DONE** (all 16 item
+  kinds + file, roundtrip, quote differential +
+  corpus print-file; PARTIAL remainders: fn-body
+  fallback prints `{}`, macro_rules semi token not
+  retained).
+- Attr records on expr/pat/type/stmt/arm/field/input:
+  **DONE** (retained records + structured meta +
+  accessors + print; differential ATTR cases exact).
+- Deep clone/eq/hash + Debug: **DONE/PARTIAL** (clone
+  spans reset; hash/Debug formats differ from upstream
+  derived impls, relations differential-checked).
+- parse_f64 correct rounding: **DONE** (+ f32 bits;
+  bit-exact measured + fuzz digits).
+- XID ident validation: **DONE/PARTIAL** (Unicode 15.0
+  tables; upstream 16.0 delta remains). Strictness
+  tightening still breaking, needs freeze ruling first.
+- Per-function API reference: **DONE** (1348/1348).
 
 ## Step 13 fixes made during audit
 
@@ -182,8 +195,13 @@ Breaking-change risks to decide before freeze:
 
 ## Recommendation
 
-Do not tag 1.0 yet. Shortest honest path: user rules on
-publish + freeze + 1:1:1, SY2 re-pin when its release
-lands, then freeze+publish as its own gate with the
-consumer proof as the release gate. Parser coverage is
-not what is missing.
+Do not tag 1.0 yet — verdict remains **NOT_READY** after
+Step 14. Every pirbaba-syn-fixable blocker from the
+Step 13 audit is closed or labelled PARTIAL with its
+remainder above; what remains is user-owned (publish +
+signing, freeze + PARTIAL acceptance, 1:1:1 ruling) and
+compiler-owned (CL36, SY2 re-pin, prebuilt size). Step 15
+options: (a) freeze+publish gate on user rulings,
+(b) SY2 re-pin when its release lands, (c) strictness
+tightening after the freeze ruling, (d) Unicode 16.0
+XID tables.

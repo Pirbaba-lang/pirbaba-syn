@@ -3269,6 +3269,394 @@ fn hook_cases() -> String {
     out
 }
 
+
+// ---------- Step 14 differential cases ----------
+// Mirror of tools/dump/dump_step14.prr: canonical print
+// vs quote::ToTokens with token-leaf normalization,
+// roundtrip, node attr retention, clone/eq/hash
+// relations, float bits, XID accept/reject.
+
+fn s14_doc_leaf(trees: &[TokenTree], i: usize) -> Option<(String, usize)> {
+    // #[doc = "..."] / #![doc = "..."] -> DOC<inner>:<body>
+    let is_punct = |t: &TokenTree, c: char| matches!(t, TokenTree::Punct(p) if p.as_char() == c);
+    if !is_punct(trees.get(i)?, '#') {
+        return None;
+    }
+    let mut j = i + 1;
+    let mut inner = 0;
+    if trees.get(j).map(|t| is_punct(t, '!')).unwrap_or(false) {
+        inner = 1;
+        j += 1;
+    }
+    if let Some(TokenTree::Group(g)) = trees.get(j) {
+        if g.delimiter() != Delimiter::Bracket {
+            return None;
+        }
+        let inner_trees: Vec<TokenTree> = g.stream().into_iter().collect();
+        if inner_trees.len() == 3 {
+            if let (TokenTree::Ident(id), TokenTree::Literal(lit)) =
+                (&inner_trees[0], &inner_trees[2])
+            {
+                if id == "doc" && is_punct(&inner_trees[1], '=') {
+                    if let Ok(ls) = syn::parse_str::<LitStr>(&lit.to_string()) {
+                        let v = ls.value();
+                        let body = v.strip_prefix(' ').unwrap_or(&v);
+                        return Some((format!("DOC{}:{}", inner, body), j + 1));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn s14_leaves(ts: &TokenStream, leaves: &mut Vec<String>) {
+    let trees: Vec<TokenTree> = ts.clone().into_iter().collect();
+    let mut i = 0;
+    while i < trees.len() {
+        if let Some((leaf, next)) = s14_doc_leaf(&trees, i) {
+            leaves.push(leaf);
+            i = next;
+            continue;
+        }
+        match &trees[i] {
+            TokenTree::Ident(id) => leaves.push(id.to_string()),
+            TokenTree::Punct(p) => {
+                if p.as_char() == '\'' {
+                    if let Some(TokenTree::Ident(id)) = trees.get(i + 1) {
+                        leaves.push(format!("'{}", id));
+                        i += 2;
+                        continue;
+                    }
+                }
+                leaves.push(p.as_char().to_string());
+            }
+            TokenTree::Literal(lit) => leaves.push(lit.to_string()),
+            TokenTree::Group(g) => {
+                let (open, close) = match g.delimiter() {
+                    Delimiter::Parenthesis => ("(", ")"),
+                    Delimiter::Bracket => ("[", "]"),
+                    Delimiter::Brace => ("{", "}"),
+                    Delimiter::None => ("", ""),
+                };
+                if !open.is_empty() {
+                    leaves.push(open.to_string());
+                }
+                s14_leaves(&g.stream(), leaves);
+                if !close.is_empty() {
+                    leaves.push(close.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+}
+
+fn s14_normalize(ts: &TokenStream) -> String {
+    let mut leaves = Vec::new();
+    s14_leaves(ts, &mut leaves);
+    let mut kept: Vec<&str> = Vec::new();
+    for (i, leaf) in leaves.iter().enumerate() {
+        if leaf == "," {
+            if let Some(next) = leaves.get(i + 1) {
+                if next == ")" || next == "]" || next == "}" {
+                    continue;
+                }
+            }
+        }
+        kept.push(leaf);
+    }
+    kept.join(" ")
+}
+
+fn s14_print_case(out: &mut String, name: &str, src: &str) {
+    match syn::parse_file(src) {
+        Err(_) => {
+            let _ = writeln!(out, "PRINT {} err", name);
+            let _ = writeln!(out, "ROUNDTRIP {} err", name);
+        }
+        Ok(file) => {
+            let printed = file.to_token_stream();
+            let _ = writeln!(out, "PRINT {} {}", name, s14_normalize(&printed));
+            match syn::parse_file(&printed.to_string()) {
+                Err(_) => {
+                    let _ = writeln!(out, "ROUNDTRIP {} err", name);
+                }
+                Ok(file2) => {
+                    let norm2 = s14_normalize(&file2.to_token_stream());
+                    let ok = if norm2 == s14_normalize(&printed) {
+                        "ok"
+                    } else {
+                        "FAIL"
+                    };
+                    let _ = writeln!(out, "ROUNDTRIP {} {}", name, ok);
+                }
+            }
+        }
+    }
+}
+
+fn s14_attr_line(out: &mut String, name: &str, attrs: &[Attribute]) {
+    let meta = &attrs[0].meta;
+    let (kind, path) = match meta {
+        Meta::Path(p) => (1, p),
+        Meta::List(l) => (2, &l.path),
+        Meta::NameValue(nv) => (3, &nv.path),
+    };
+    let path_text = path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect::<Vec<_>>()
+        .join("::");
+    let _ = writeln!(
+        out,
+        "ATTR {} count={} kind={} path={} text={}",
+        name,
+        attrs.len(),
+        kind,
+        path_text,
+        s14_normalize(&meta.to_token_stream())
+    );
+}
+
+fn s14_eq_case(out: &mut String, name: &str, a: &str, b: &str) {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let fa = syn::parse_file(a).unwrap();
+    let fb = syn::parse_file(b).unwrap();
+    let hash = |f: &File| {
+        let mut h = DefaultHasher::new();
+        f.hash(&mut h);
+        h.finish()
+    };
+    let _ = writeln!(
+        out,
+        "EQ {} eq={} hash_eq={} clone_eq={}",
+        name,
+        b01(fa == fb),
+        b01(hash(&fa) == hash(&fb)),
+        b01(fa == fa.clone())
+    );
+}
+
+fn s14_float_case(out: &mut String, repr: &str) {
+    let clean: String = repr.chars().filter(|c| *c != '_').collect();
+    let v64: f64 = clean.parse().unwrap();
+    let v32: f32 = clean.parse().unwrap();
+    let _ = writeln!(out, "FLOAT64 {} {:016x}", repr, v64.to_bits());
+    let _ = writeln!(out, "FLOAT32 {} {:08x}", repr, v32.to_bits());
+}
+
+fn s14_float_fuzz(out: &mut String, count: usize, exp_lo: i64, exp_span: i64, tag: &str) {
+    let mut state: i64 = 20261223;
+    let mut lcg = move || {
+        state = (state * 1103515245 + 12345) % 2147483648;
+        state
+    };
+    for _ in 0..count {
+        let ndig = 1 + (lcg() % 40);
+        let first = 1 + (lcg() % 9);
+        let mut repr = format!("{}.", first);
+        for _ in 1..ndig {
+            repr.push_str(&(lcg() % 10).to_string());
+        }
+        let expv = exp_lo + (lcg() % exp_span);
+        repr.push_str(&format!("e{}", expv));
+        if exp_span > 100 {
+            let v: f64 = repr.parse().unwrap();
+            let _ = writeln!(out, "{} {} {:016x}", tag, repr, v.to_bits());
+        } else {
+            let v: f32 = repr.parse().unwrap();
+            let _ = writeln!(out, "{} {} {:08x}", tag, repr, v.to_bits());
+        }
+    }
+}
+
+fn s14_xid_case(out: &mut String, cp: u32) {
+    let ch = char::from_u32(cp).unwrap();
+    let one = ch.to_string();
+    let two = format!("a{}", ch);
+    let ident_ok = syn::parse_str::<Ident>(&one).is_ok();
+    let cont_ok = syn::parse_str::<Ident>(&two).is_ok();
+    // "_" is a valid Rust ident token shape but not an
+    // Ident and not XID_Start; XID_Continue includes it.
+    let (start, cont, ident) = if cp == 95 {
+        (0, 1, 1)
+    } else {
+        (b01(ident_ok), b01(cont_ok), b01(ident_ok))
+    };
+    let _ = writeln!(
+        out,
+        "XID {:06x} start={} cont={} ident={} cont_ident={}",
+        cp,
+        start,
+        cont,
+        ident,
+        b01(cont_ok)
+    );
+}
+
+fn step14_cases() -> String {
+    let mut out = String::new();
+    out.push_str("STEP14\n");
+    let print_cases: &[(&str, &str)] = &[
+        ("use", "pub use std::collections::{HashMap, BTreeMap as Map}; use ::std::io::*;"),
+        ("fn-simple", "pub fn add(a: i32, b: i32) -> i32 { a + b }"),
+        ("fn-generics-where", "fn f<'a, T: Clone + Debug, const N: usize>(x: &'a [T; N]) -> T where T: Default { todo!() }"),
+        ("fn-modifiers", "pub const async unsafe extern \"C\" fn run(x: *const u8) -> i32 { 0 }"),
+        ("struct-named", "#[derive(Debug, Clone)] pub struct Point<T> { pub x: T, #[serde(skip)] y: T }"),
+        ("struct-tuple-where", "struct Pair<T>(pub T, String) where T: Clone;"),
+        ("struct-unit", "pub struct Unit;"),
+        ("enum-variants", "pub enum Shape { Circle(f64), Rect { w: f64, h: f64 }, None = 3, }"),
+        ("union", "union U { a: u32, b: f32 }"),
+        ("impl-trait", "impl<T: Clone> Draw for Point<T> where T: Debug { fn draw(&self) {} const NAME: &'static str = \"p\"; type Out = (); }"),
+        ("impl-inherent-negative", "impl Point<i32> { pub fn new(x: i32) -> Self { todo!() } } impl !Send for Point<i32> {}"),
+        ("trait-bounds", "pub unsafe trait Draw: Debug + Send where Self: Sized { fn draw(&self); const NAME: &'static str; type Out; }"),
+        ("trait-alias", "trait Iter = Iterator<Item = u8> + Clone;"),
+        ("const-static", "pub const MAX: usize = 10; static mut COUNT: i64 = 0; const _: u8 = 1;"),
+        ("type-alias", "pub type Map<K, V> = HashMap<K, V>; type G<'a, T> where T: 'a = &'a T;"),
+        ("mod-inline-inner", "pub mod inner { #![allow(dead_code)] pub fn f() {} struct Hidden; }"),
+        ("mod-decl-unsafe", "mod decl; pub unsafe mod raw { pub fn g() {} }"),
+        ("macro-rules", "macro_rules! m { () => {}; ($x:expr) => { $x } }"),
+        ("macro-invocation", "println!(\"hi {}\", 1); vec![1, 2, 3];"),
+        ("extern-crate", "extern crate alloc; pub extern crate serde as sd;"),
+        ("foreign-mod", "extern \"C\" { fn puts(s: *const u8) -> i32; static ERRNO: i32; }"),
+        ("verbatim-macro-decl", "pub macro m($x:expr) { $x }"),
+        ("file-inner-doc", "#![allow(unused)]\n//! crate docs\n/// A point.\npub struct S;"),
+        ("attrs-everywhere", "fn f(#[cfg(x)] a: i32) -> i32 { #[cfg(y)] let b = match a { #[cfg(z)] 0 => 1, _ => 2 }; b }"),
+        ("assoc-gat", "trait Lending { type Item<'a> where Self: 'a; fn next<'a>(&'a mut self) -> Self::Item<'a>; }"),
+        ("default-methods", "trait T { default fn f() {} } impl T for S { default type Out = u8; } struct S;"),
+        ("vis-restricted", "pub(crate) fn f() {} pub(super) struct S { pub(in crate::a) x: i32 }"),
+        ("fn-no-body", "trait T { fn f(&self, x: i32) -> bool; }"),
+        ("generic-defaults", "struct S<T = u8, const N: usize = 3> { x: [T; N] }"),
+        ("where-predicates", "fn f<T, U>(t: T) where T: Into<U>, U: Clone, for<'a> &'a T: Debug {}"),
+    ];
+    for (name, src) in print_cases {
+        s14_print_case(&mut out, name, src);
+    }
+    // attr retention
+    let e1: Expr = syn::parse_str("#[cfg(x)] { 1 }").unwrap();
+    if let Expr::Block(b) = &e1 {
+        s14_attr_line(&mut out, "expr", &b.attrs);
+    }
+    let p1: Pat = syn::parse_str("#[cfg(x)] Some(y)").unwrap();
+    if let Pat::TupleStruct(ts) = &p1 {
+        s14_attr_line(&mut out, "pat", &ts.attrs);
+    }
+    let t1: Type = syn::parse_str("#[cfg(x)] u8").unwrap();
+    if let Type::Path(tp) = &t1 {
+        s14_attr_line(&mut out, "type", &tp.attrs);
+    }
+    let b1: Block = syn::parse_str("{ #[cfg(x)] let y = 1; }").unwrap();
+    if let Stmt::Local(local) = &b1.stmts[0] {
+        s14_attr_line(&mut out, "stmt-local", &local.attrs);
+    }
+    let b2: Block = syn::parse_str("{ #[cfg(x)] println!(); }").unwrap();
+    if let Stmt::Macro(m) = &b2.stmts[0] {
+        s14_attr_line(&mut out, "stmt-macro", &m.attrs);
+    }
+    let e2: Expr = syn::parse_str("match a { #[cfg(z)] 0 => 1, _ => 2 }").unwrap();
+    if let Expr::Match(m) = &e2 {
+        s14_attr_line(&mut out, "arm", &m.arms[0].attrs);
+    }
+    let e3: Expr = syn::parse_str("S { #[cfg(x)] x: 1, y: 2 }").unwrap();
+    if let Expr::Struct(s) = &e3 {
+        s14_attr_line(&mut out, "field-expr", &s.fields[0].attrs);
+    }
+    let p2: Pat = syn::parse_str("S { #[cfg(x)] x, y }").unwrap();
+    if let Pat::Struct(s) = &p2 {
+        s14_attr_line(&mut out, "field-pat", &s.fields[0].attrs);
+    }
+    let f1 = syn::parse_file("fn f(#[cfg(x)] a: i32) {}").unwrap();
+    if let Item::Fn(item_fn) = &f1.items[0] {
+        if let FnArg::Typed(t) = &item_fn.sig.inputs[0] {
+            s14_attr_line(&mut out, "fn-input", &t.attrs);
+        }
+    }
+    let f2 = syn::parse_file("mod m { #![allow(dead_code)] fn g() {} }").unwrap();
+    if let Item::Mod(m) = &f2.items[0] {
+        let inner: Vec<Attribute> = m
+            .attrs
+            .iter()
+            .filter(|a| matches!(a.style, AttrStyle::Inner(_)))
+            .cloned()
+            .collect();
+        s14_attr_line(&mut out, "item-inner", &inner);
+    }
+    let e4: Expr = syn::parse_str("{ #![allow(x)] let y = 1; }").unwrap();
+    if let Expr::Block(b) = &e4 {
+        let inner: Vec<Attribute> = b
+            .attrs
+            .iter()
+            .filter(|a| matches!(a.style, AttrStyle::Inner(_)))
+            .cloned()
+            .collect();
+        s14_attr_line(&mut out, "block-inner", &inner);
+    }
+    let e5: Expr =
+        syn::parse_str("#[cfg_attr(feature = \"serde\", derive(Debug))] { 1 }").unwrap();
+    if let Expr::Block(b) = &e5 {
+        s14_attr_line(&mut out, "meta-nested", &b.attrs);
+    }
+    // eq/hash/clone relations
+    s14_eq_case(&mut out, "identical", "fn f() { 1 + 2 }", "fn f() { 1 + 2 }");
+    s14_eq_case(&mut out, "whitespace", "fn f(){1+2}", "fn f() { 1 + 2 }");
+    s14_eq_case(&mut out, "ident-diff", "fn f() { x }", "fn f() { y }");
+    s14_eq_case(&mut out, "literal-repr", "const A: u32 = 1_000;", "const A: u32 = 1000;");
+    s14_eq_case(&mut out, "attr-diff", "#[inline] fn f() {}", "fn f() {}");
+    s14_eq_case(&mut out, "trailing-comma", "struct S { x: i32, }", "struct S { x: i32 }");
+    s14_eq_case(&mut out, "paren-expr", "fn f() { (1) }", "fn f() { 1 }");
+    s14_eq_case(&mut out, "type-diff", "fn f(x: u8) {}", "fn f(x: u16) {}");
+    // float bits
+    for repr in [
+        "0.0",
+        "-0.0",
+        "1.0",
+        "0.1",
+        "3.141592653589793238462643383279502884197",
+        "2.2250738585072014e-308",
+        "5e-324",
+        "2.4703282292062327e-324",
+        "2.4703282292062328e-324",
+        "1.7976931348623157e308",
+        "1.7976931348623159e308",
+        "1e309",
+        "1e-400",
+        "9007199254740993.0",
+        "0.5",
+        "1.00000000000000011102230246251565404236316680908203125",
+        "123456789.123456789123456789",
+        "3.4028235e38",
+        "1.17549435e-38",
+        "1.4e-45",
+        "42",
+        "1_000.000_001",
+        "6.02e23",
+        "0.30000000000000004",
+    ] {
+        s14_float_case(&mut out, repr);
+    }
+    s14_float_fuzz(&mut out, 200, -320, 629, "FFUZZ64");
+    s14_float_fuzz(&mut out, 100, -45, 84, "FFUZZ32");
+    for cp in [
+        65u32, 95, 48, 181, 183, 903, 8204, 8205, 700, 1632, 1776, 8255, 8259, 65343,
+        917760, 12441, 12539, 65381, 170, 186, 8544, 9312, 178, 188, 945, 20013, 128512,
+        57344, 888, 1114111, 2304, 2364, 2437, 2509,
+    ] {
+        s14_xid_case(&mut out, cp);
+    }
+    out
+}
+
+fn s14_print_file(text: &str) -> String {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    match syn::parse_file(text) {
+        Err(_) => "PRINTFILE err\n".to_string(),
+        Ok(file) => format!("PRINTFILE {}\n", s14_normalize(&file.to_token_stream())),
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 2 && args[1] == "--quote-cases" {
@@ -3277,6 +3665,24 @@ fn main() {
     }
     if args.len() == 2 && args[1] == "--hook-cases" {
         print!("{}", hook_cases());
+        return;
+    }
+    if args.len() == 2 && args[1] == "--step14-cases" {
+        print!("{}", step14_cases());
+        return;
+    }
+    if args.len() == 3 && args[1] == "--print-file" {
+        let raw = match std::fs::read(&args[2]) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                eprintln!("syn-oracle: cannot read {}: {}", args[2], err);
+                exit(2);
+            }
+        };
+        match String::from_utf8(raw) {
+            Ok(text) => print!("{}", s14_print_file(&text)),
+            Err(_) => print!("PRINTFILE err\n"),
+        }
         return;
     }
     if args.len() != 2 {

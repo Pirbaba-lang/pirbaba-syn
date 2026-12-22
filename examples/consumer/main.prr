@@ -8,7 +8,7 @@ byabohar syn;
 // clean HOME against a copied package directory, exactly
 // as a consumer with a path dependency would.
 // Expected output:
-// consumer: derive=Debug,Clone meta=2 quote=let total: i32 = 40 + 2; binary=2 fold=x * 42
+// consumer: derive=Debug,Clone meta=2 quote=let total: i32 = 40 + 2; binary=2 fold=x * 42 print=pub fn add(a: i32) -> i32 { a } clone=1 xid=1
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -80,6 +80,21 @@ kaj mul() -> songkhya {
   dhoro q7: songkhya = print_num(syn_hooks_fired(&vh));
   dhoro q8: songkhya = chhapao(" fold=");
   dhoro q9: songkhya = nijlekha_chhapao(&ftext);
+  // Step 14: item print + clone/eq + XID surface.
+  dhoro bodlano pfile: SynFile = syn_parse_file("pub fn add(a: i32) -> i32 { a }", &bodlano err);
+  dhoro bodlano pitem: SynItem = pfile.item(0);
+  dhoro bodlano ptext: nijlekha = nijlekha_notun();
+  dhoro ps: songkhya = nijlekha_shuru(&bodlano ptext);
+  dhoro pp: songkhya = syn_item_print(&pitem, &bodlano ptext);
+  dhoro bodlano pclone: SynFile = syn_file_clone(&pfile);
+  dhoro qb: songkhya = chhapao(" print=");
+  dhoro qc: songkhya = nijlekha_chhapao(&ptext);
+  dhoro qd: songkhya = chhapao(" clone=");
+  jodi syn_file_eq(&pfile, &pclone) { dhoro qe: songkhya = print_num(1); }
+  nahole { dhoro qe2: songkhya = print_num(0); }
+  dhoro qf: songkhya = chhapao(" xid=");
+  jodi syn_ident_is_valid("alpha_1") { dhoro qg: songkhya = print_num(1); }
+  nahole { dhoro qg2: songkhya = print_num(0); }
   dhoro qa: songkhya = chhapao_line("");
   ferot 0;
 }

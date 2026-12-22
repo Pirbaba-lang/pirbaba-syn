@@ -12,6 +12,7 @@ byabohar dump_core;
 byabohar dump_expr;
 byabohar dump_quote;
 byabohar dump_hooks;
+byabohar dump_step14;
 // syn-dump (Step 5 differential harness, pirbaba side).
 // Usage: syn-dump <file.rs>
 // Prints the canonical dump spec v1 to stdout; the Rust
@@ -913,6 +914,52 @@ kaj mul() -> songkhya {
       dhoro bodlano hout: nijlekha = notun();
       dhoro hn: songkhya = hook_cases_print(&bodlano hout);
       dhoro hp: songkhya = nijlekha_chhapao(&hout);
+      ferot 0;
+    }
+  }
+  // Step 14: blocker-fix differential cases
+  jodi nijlekha_doirgho(&path) == 14 {
+    dhoro bodlano is_s14: songkhya = 1;
+    dhoro s14_text: &lekha = "--step14-cases";
+    dhoro bodlano si: songkhya = 0;
+    jotokkhon si < 14 {
+      dhoro bodlano s14_byte: songkhya = 0;
+      onirapod { s14_byte = poro8(lekha_thikana(s14_text), si); }
+      jodi nijlekha_bait_e(&path, si) != s14_byte { is_s14 = 0; }
+      si = si + 1;
+    }
+    jodi is_s14 == 1 {
+      dhoro bodlano sout: nijlekha = notun();
+      dhoro sn: songkhya = step14_cases_print(&bodlano sout);
+      dhoro sp2: songkhya = nijlekha_chhapao(&sout);
+      ferot 0;
+    }
+  }
+  // Step 14: --print-file <file.rs> (canonical print,
+  // token-leaf normalized, for corpus-wide comparison)
+  jodi nijlekha_doirgho(&path) == 12 {
+    dhoro bodlano is_pf: songkhya = 1;
+    dhoro pf_text: &lekha = "--print-file";
+    dhoro bodlano pi: songkhya = 0;
+    jotokkhon pi < 12 {
+      dhoro bodlano pf_byte: songkhya = 0;
+      onirapod { pf_byte = poro8(lekha_thikana(pf_text), pi); }
+      jodi nijlekha_bait_e(&path, pi) != pf_byte { is_pf = 0; }
+      pi = pi + 1;
+    }
+    jodi is_pf == 1 {
+      dhoro bodlano pf_path: nijlekha = notun();
+      dhoro pf_ok: bul = jukti_nokol(2, &bodlano pf_path);
+      jodi pf_ok == mittha { ferot 2; }
+      dhoro bodlano pf_src: nijlekha = notun();
+      dhoro pf_view: &lekha = nijlekha_lekha(&pf_path);
+      dhoro pf_rd: folafol<songkhya, songkhya> = fail_poro(pf_view, &bodlano pf_src);
+      dhoro bodlano pf_read: songkhya = 0;
+      milao pf_rd { thik(n) => { pf_read = 1; } bhul(bhu) => { pf_read = 0; } }
+      jodi pf_read == 0 { ferot 2; }
+      dhoro bodlano pf_out: nijlekha = notun();
+      dhoro pf_n: songkhya = step14_print_file(&bodlano pf_out, &pf_src);
+      dhoro pf_p: songkhya = nijlekha_chhapao(&pf_out);
       ferot 0;
     }
   }

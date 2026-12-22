@@ -151,6 +151,12 @@ jobs:
           PIRBABA_DUMP: tools/dump/syn-dump
           HOOK_OUT: /tmp/hook-out
         run: sh scripts/hook_compare.sh
+      - name: Differential step14 cases + corpus print (blocker fix, Step 14)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          STEP14_OUT: /tmp/step14-out
+        run: sh scripts/step14_compare.sh tools/corpus/snippets /tmp/corpus-real/files
       - name: Upload diff/fuzz dumps on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -163,6 +169,7 @@ jobs:
             /tmp/fuzz-out/mutation/manifest.tsv
             /tmp/quote-out
             /tmp/hook-out
+            /tmp/step14-out
           if-no-files-found: ignore
 
   # SY1 probe (not a required gate): does the ORIGINAL

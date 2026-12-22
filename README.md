@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 13 audit (package 0.12.1, requires Pirbaba >= 0.13.1;
+**Status: Step 14 blocker fix (package 0.13.0, requires Pirbaba >= 0.13.1;
 1.0 verdict NOT_READY, see [docs/READINESS.md](docs/READINESS.md)) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat

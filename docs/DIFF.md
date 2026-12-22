@@ -586,3 +586,41 @@ normalization). The binary-replace oracle overrides
 `visit_expr_mut` (upstream `visit_expr_binary_mut`
 cannot change the node variant); the registry replaces
 at the ExprBinary kind — same output text.
+
+## Step 14 blocker-fix cases
+
+`syn-oracle --step14-cases` and `syn-dump --step14-cases`
+print the same case lines (`scripts/step14_compare.sh`
+diffs them byte for byte, no allowlist; CI differential
+job runs it after the hook step, plus `--print-file`
+over the snippet + real-crate corpus):
+
+- PRINT/ROUNDTRIP (30 cases): canonical item/file print
+  vs oracle `quote::ToTokens`, token-leaf normalized —
+  spacing and punct jointness erased, punct split to
+  single chars, lifetime as one leaf, trailing comma
+  before a closing delimiter dropped, doc attributes
+  collapsed to `DOC<inner>:<body>`. Roundtrip reparses
+  the printed text and requires the same normalized
+  print. `--print-file` applies the same comparison to
+  every corpus file (shebang stripped on the Pirbaba
+  side; upstream `File` tokens exclude it).
+- ATTR (12 cases): expr/pat/type/stmt-local/stmt-macro/
+  arm/field-expr/field-pat/fn-input/item-inner/
+  block-inner/meta-nested attr count, meta kind, path
+  and normalized meta text. The main dump still omits
+  node attrs on both sides (documented normalization);
+  these cases are the extended ATTR/META evidence.
+- EQ (8 cases): eq / hash-equality / clone-eq relations
+  vs upstream extra-traits (oracle built with
+  `extra-traits`). Hash values and Debug text differ
+  by design; only the relations compare.
+- FLOAT64/FLOAT32 (24 reprs) + FFUZZ64 (200) / FFUZZ32
+  (100) deterministic LCG digit strings: bit patterns
+  vs Rust `parse::<f64/f32>` (underscores stripped,
+  matching base10_digits).
+- XID (34 codepoints): XID_Start/XID_Continue and
+  ident accept/reject vs syn `Ident` parsing. Tables
+  are Unicode 15.0; upstream unicode-ident 1.0.18 is
+  Unicode 16.0, so generated cases avoid 16.0-only
+  codepoints and the delta is the documented remainder.

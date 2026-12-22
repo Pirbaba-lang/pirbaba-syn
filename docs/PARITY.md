@@ -1,6 +1,6 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Current state (Step 13 audit, package 0.12.1, requires
+Current state (Step 14 blocker fix, package 0.13.0, requires
 Pirbaba >= 0.13.1): lexer/TokenStream + AST items +
 structured Type/Path/Generics + Expr/Stmt/Pat + literal
 values + UseTree + DeriveInput/split_for_impl + visit
@@ -8,7 +8,10 @@ event stream + structured Meta/parse_args/LitStr::parse +
 visit-mut/fold hooks + parse_nested_meta + frontmatter
 (upstream-exact) + macro declarative + widened corpus and
 seeded differential fuzz + parse_quote/custom tokens +
-per-node hook registry (189/190/191 registrable).
+per-node hook registry (189/190/191 registrable) +
+item/file canonical printer + node attr accessors +
+clone/eq/hash/Debug free functions + correctly-rounded
+float parsing + XID validation (Unicode 15.0 tables).
 1.0 verdict: NOT_READY — see [READINESS.md](READINESS.md)
 for blockers by owner. This is not full syn parity.
 DONE = implemented and covered by a passing test in
@@ -25,7 +28,7 @@ library covers the slice below in one file, `src/lib.prr`
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|
 | Token stream | proc-macro2 `TokenStream`, `TokenTree` | PARTIAL | Handle + indexed access (`len`, `token_kind/text/extra`, spans, `group_stream`); no iterator protocol, no `FromStr` spelling (`syn_tokenize(src, err)`) |
-| Ident | `Ident`, raw idents, keyword rejection | PARTIAL | Lexed incl. `r#raw` (extra flag); XID validation NOT done (any non-ASCII byte accepted); keyword rejection at AST name positions not done |
+| Ident | `Ident`, raw idents, keyword rejection | PARTIAL | Lexed incl. `r#raw` (extra flag); XID validation DONE Step 14 (Unicode 15.0 tables; upstream 16.0 delta remains); keyword rejection at AST name positions not done |
 | Lifetime | syn `Lifetime { apostrophe, ident }` | PARTIAL | First-class LIFETIME token (deviation: upstream is Punct+Ident); raw lifetimes `r#'a` missing |
 | Literal | proc-macro2 `Literal`, syn `Lit` (9) | PARTIAL | All lexed forms + suffixes; Step 4 value layer: `value_string`/`value_bytes`/`value_char`/`value_byte`/`value_bool`, `suffix`, `base10_digits` (arbitrary precision), `parse_i64`/`parse_u64`/`parse_f64`, `syn_lit_*_new` constructors; raw str is its own kind (deviation), `LitStr::parse` MISSING |
 | Punct | `Punct` + `Spacing::Joint/Alone` | PARTIAL | Deviation: one token per multi-char operator (`::`, `->`, `..=`, `<<=`, ...) instead of one Punct per char; extra = joint-adjacency flag |
@@ -33,7 +36,7 @@ library covers the slice below in one file, `src/lib.prr`
 | Span | proc-macro2 `Span` | PARTIAL | Per-token start/end line/col/byte (col counts codepoints); no `Span::call_site`, join, or hygiene |
 | Comments | discarded; doc → `#[doc = "..."]` | PARTIAL | Plain comments discarded (nested block comments); doc comments are DOC tokens (deviation) and become `doc` attributes in the AST layer |
 | Errors | syn `Error` (span + message, combine) | PARTIAL | `SynError` kind/message/line/col/byte; no combine, no `to_compile_error` |
-| Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing + canonical Type/Path/Generics/bound (Step 2), Expr/Pat/Stmt/Block (Step 3) and DeriveInput (Step 6) printing, spacing normalized; general item-level printing MISSING (item statements print token-spaced text) |
+| Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing + canonical Type/Path/Generics/bound (Step 2), Expr/Pat/Stmt/Block (Step 3) and DeriveInput (Step 6) printing, spacing normalized; item/file canonical printing DONE Step 14 (syn_item_print/syn_file_print, quote differential + corpus print-file) |
 | Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file`, `syn_tokenize`, `syn_parse_type/path/generics/bound`, `syn_parse_expr/pat/stmt/block` (Step 3), `syn_parse_lit/use_tree` (Step 4), `syn_parse_derive_input` (Step 6); no user `Parse` impls, no peek/lookahead API |
 | File | `File { shebang, frontmatter, attrs, items }` | PARTIAL | Shebang/attrs/items done; frontmatter upstream-exact Step 9: syn 3.0.10 `Frontmatter` is an empty placeholder `parse_file` never populates (a `---` cargo fence is a parse error upstream and here); `syn_file_has_frontmatter`/`syn_file_frontmatter_text` mirror that, dump `frontmatter=none`, corpus snippet 30 proves error parity |
 | Attributes | `Attribute`, `Meta` (Path/List/NameValue) | PARTIAL | Outer/inner, doc comments, structured `SynMeta`/`SynAttribute` handles (Step 8): kind/path/delimiter/style, nested meta list, name-value expr, require_*, parse_args selectors; records retained on items, fields, variants, members, generic params and nodes (attr(i) accessors); spans inside attrs approximate |

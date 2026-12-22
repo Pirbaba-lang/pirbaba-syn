@@ -1444,6 +1444,147 @@ kaj custom_token_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkh
   ferot pass;
 }
 
+// Step 14: blocker fix cases (print/attr/clone/eq/hash/
+// debug/float/xid). Counts must match the mul() totals.
+kaj step14_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  // item/file canonical print, exact canonical spacing
+  dhoro bodlano f1: SynFile = syn_parse_file("pub fn add(a: i32, b: i32) -> i32 { a + b }", err);
+  dhoro z1: songkhya = nijlekha_khali(out);
+  dhoro p1: songkhya = syn_file_print(&f1, out);
+  pass = pass + eq_text("s14 print fn", out, "pub fn add(a: i32, b: i32) -> i32 { a + b }");
+  dhoro bodlano f2: SynFile = syn_parse_file("impl<T: Clone> Draw for Point<T> { fn draw(&self) {} }", err);
+  dhoro z2: songkhya = nijlekha_khali(out);
+  dhoro p2: songkhya = syn_file_print(&f2, out);
+  pass = pass + eq_text("s14 print impl", out, "impl<T: Clone> Draw for Point<T> { fn draw(&self) {} }");
+  dhoro bodlano f3: SynFile = syn_parse_file("pub mod inner { #![allow(dead_code)] pub fn f() {} }", err);
+  dhoro z3: songkhya = nijlekha_khali(out);
+  dhoro p3: songkhya = syn_file_print(&f3, out);
+  pass = pass + eq_text("s14 print mod inner attr", out, "pub mod inner { #![allow(dead_code)] pub fn f() {} }");
+  dhoro bodlano f4: SynFile = syn_parse_file("#![allow(unused)]\n/// A point.\npub struct S;", err);
+  dhoro z4: songkhya = nijlekha_khali(out);
+  dhoro p4: songkhya = syn_file_print(&f4, out);
+  pass = pass + eq_text("s14 print file doc", out, "#![allow(unused)] /// A point. pub struct S;");
+  dhoro bodlano it4: SynItem = f4.item(0);
+  dhoro z5: songkhya = nijlekha_khali(out);
+  dhoro p5: songkhya = syn_item_print(&it4, out);
+  pass = pass + eq_text("s14 print item", out, "/// A point. pub struct S;");
+  dhoro bodlano f5: SynFile = syn_parse_file("trait T { type Out<'a> where Self: 'a; }", err);
+  dhoro z6: songkhya = nijlekha_khali(out);
+  dhoro p6: songkhya = syn_file_print(&f5, out);
+  pass = pass + eq_text("s14 print gat", out, "trait T { type Out<'a> where Self: 'a; }");
+  dhoro bodlano f6: SynFile = syn_parse_file("extern \"C\" { fn puts(s: *const u8) -> i32; }", err);
+  dhoro z7: songkhya = nijlekha_khali(out);
+  dhoro p7: songkhya = syn_file_print(&f6, out);
+  pass = pass + eq_text("s14 print foreign", out, "extern \"C\" { fn puts(s: *const u8) -> i32; }");
+  dhoro bodlano f7: SynFile = syn_parse_file("fn f(#[cfg(x)] a: i32) -> i32 { #[cfg(y)] let b = match a { #[cfg(z)] 0 => 1, _ => 2 }; b }", err);
+  dhoro z8: songkhya = nijlekha_khali(out);
+  dhoro p8: songkhya = syn_file_print(&f7, out);
+  pass = pass + has_text("s14 print attrs everywhere", out, "#[cfg(x)] a: i32");
+  pass = pass + has_text("s14 print arm attr", out, "#[cfg(z)] 0 => 1");
+  pass = pass + has_text("s14 print stmt attr", out, "#[cfg(y)] let b");
+  // attr accessors
+  dhoro bodlano e1: SynExpr = syn_parse_expr("match a { #[cfg(z)] 0 => 1, _ => 2 }", err);
+  pass = pass + eq_num("s14 arm attr count", syn_expr_arm_attr_count(&e1, 0), 1);
+  dhoro bodlano am: SynMeta = syn_expr_arm_attr(&e1, 0, 0);
+  pass = pass + eq_num("s14 arm attr kind", am.kind(), SYN_META_LIST);
+  dhoro bodlano e2: SynExpr = syn_parse_expr("S { #[cfg(x)] x: 1 }", err);
+  pass = pass + eq_num("s14 field expr attr", syn_expr_field_attr_count(&e2, 0), 1);
+  dhoro bodlano pa: SynPat = syn_parse_pat("S { #[cfg(x)] x }", err);
+  pass = pass + eq_num("s14 field pat attr", syn_pat_field_attr_count(&pa, 0), 1);
+  dhoro bodlano it7: SynItem = f7.item(0);
+  pass = pass + eq_num("s14 input attr", syn_item_input_attr_count(&it7, 0), 1);
+  dhoro bodlano im: SynMeta = syn_item_input_attr(&it7, 0, 0);
+  dhoro z9: songkhya = nijlekha_khali(out);
+  dhoro ok9: bul = im.path_text(out);
+  pass = pass + eq_text("s14 input attr path", out, "cfg");
+  dhoro bodlano f8: SynFile = syn_parse_file("mod m { #![allow(dead_code)] fn g() {} }", err);
+  dhoro bodlano it8: SynItem = f8.item(0);
+  pass = pass + eq_num("s14 item inner attr", syn_item_inner_attr_count(&it8), 1);
+  dhoro bodlano ty1: SynType = syn_parse_type("#[cfg(x)] u8", err);
+  pass = pass + eq_num("s14 type attr", ty1.attr_count(), 1);
+  dhoro z10: songkhya = nijlekha_khali(out);
+  dhoro p10: songkhya = ty1.to_string(out);
+  pass = pass + eq_text("s14 type attr print", out, "#[cfg(x)] u8");
+  ferot pass;
+}
+kaj step14_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  // clone/eq/hash/debug
+  dhoro bodlano fa: SynFile = syn_parse_file("fn f() { 1 + 2 }", err);
+  dhoro bodlano fb: SynFile = syn_parse_file("fn f(){1+2}", err);
+  dhoro bodlano fc: SynFile = syn_parse_file("fn f() { 1 + 3 }", err);
+  pass = pass + bul_num(syn_file_eq(&fa, &fb));
+  pass = pass + bul_num(syn_file_eq(&fa, &fc) == mittha);
+  pass = pass + eq_num("s14 hash eq", syn_file_hash(&fa) - syn_file_hash(&fb), 0);
+  pass = pass + bul_num(syn_file_hash(&fa) != syn_file_hash(&fc));
+  dhoro bodlano fclone: SynFile = syn_file_clone(&fa);
+  pass = pass + bul_num(syn_file_eq(&fa, &fclone));
+  pass = pass + bul_num(syn_file_eq_spans(&fa, &fb) == mittha);
+  dhoro z1: songkhya = nijlekha_khali(out);
+  dhoro d1: songkhya = syn_file_debug(&fa, out);
+  pass = pass + has_text("s14 debug file", out, "File { shebang:");
+  pass = pass + has_text("s14 debug item kind", out, "Item { kind: 2");
+  dhoro bodlano ea: SynExpr = syn_parse_expr("a + b * c", err);
+  dhoro bodlano eb: SynExpr = syn_expr_clone(&ea);
+  pass = pass + bul_num(syn_expr_eq(&ea, &eb));
+  dhoro bodlano ec: SynExpr = syn_parse_expr("a + b", err);
+  pass = pass + bul_num(syn_expr_eq(&ea, &ec) == mittha);
+  dhoro bodlano ta: SynType = syn_parse_type("Vec<HashMap<String, u8>>", err);
+  dhoro bodlano tb: SynType = syn_type_clone(&ta);
+  pass = pass + bul_num(syn_type_eq(&ta, &tb));
+  dhoro bodlano ia: SynItem = fa.item(0);
+  dhoro bodlano ib: SynItem = syn_item_clone(&ia);
+  pass = pass + bul_num(syn_item_eq(&ia, &ib));
+  dhoro bodlano ma: SynMeta = syn_parse_meta("cfg_attr(feature = \"serde\", derive(Debug))", err);
+  dhoro bodlano mb: SynMeta = syn_meta_clone(&ma);
+  pass = pass + bul_num(syn_meta_eq(&ma, &mb));
+  dhoro bodlano la: SynLit = syn_parse_lit("1_000", err);
+  dhoro bodlano lb: SynLit = syn_parse_lit("1000", err);
+  pass = pass + bul_num(syn_lit_eq(&la, &lb) == mittha);
+  dhoro bodlano tsa: TokenStream = syn_tokenize("fn f() {}", err);
+  dhoro bodlano tsb: TokenStream = syn_token_stream_clone(&tsa);
+  pass = pass + bul_num(syn_token_stream_eq(&tsa, &tsb));
+  // float correct rounding, bit-exact
+  dhoro bodlano fl1: SynLit = syn_parse_lit("0.1", err);
+  pass = pass + eq_num("s14 f64 0.1 bits", syn_lit_parse_f64_bits(&fl1, err), 4591870180066957722);
+  pass = pass + eq_num("s14 f32 0.1 bits", syn_lit_parse_f32_bits(&fl1, err), 1036831949);
+  dhoro bodlano fl2: SynLit = syn_parse_lit("-0.0", err);
+  pass = pass + eq_num("s14 f64 -0 bits", syn_lit_parse_f64_bits(&fl2, err), 0 - 9223372036854775807 - 1);
+  dhoro bodlano fl3: SynLit = syn_parse_lit("5e-324", err);
+  pass = pass + eq_num("s14 f64 min subnormal", syn_lit_parse_f64_bits(&fl3, err), 1);
+  dhoro bodlano fl4: SynLit = syn_parse_lit("2.4703282292062327e-324", err);
+  pass = pass + eq_num("s14 f64 below half subnormal", syn_lit_parse_f64_bits(&fl4, err), 0);
+  dhoro bodlano fl5: SynLit = syn_parse_lit("2.4703282292062328e-324", err);
+  pass = pass + eq_num("s14 f64 above half subnormal", syn_lit_parse_f64_bits(&fl5, err), 1);
+  dhoro bodlano fl6: SynLit = syn_parse_lit("1e309", err);
+  pass = pass + eq_num("s14 f64 overflow inf", syn_lit_parse_f64_bits(&fl6, err), 9218868437227405312);
+  dhoro bodlano fl7: SynLit = syn_parse_lit("9007199254740993.0", err);
+  pass = pass + eq_num("s14 f64 halfway even", syn_lit_parse_f64_bits(&fl7, err), 4845873199050653696);
+  dhoro bodlano fl8: SynLit = syn_parse_lit("1.4e-45", err);
+  pass = pass + eq_num("s14 f32 min subnormal", syn_lit_parse_f32_bits(&fl8, err), 1);
+  dhoro bodlano fl9: SynLit = syn_parse_lit("3.141592653589793238462643383279502884197", err);
+  pass = pass + eq_num("s14 f64 pi bits", syn_lit_parse_f64_bits(&fl9, err), 4614256656552045848);
+  pass = pass + bul_num(fl1.parse_f64(err) > 0.09);
+  // XID validation
+  pass = pass + bul_num(syn_is_xid_start(945));
+  pass = pass + bul_num(syn_is_xid_start(95) == mittha);
+  pass = pass + bul_num(syn_is_xid_continue(95));
+  pass = pass + bul_num(syn_is_xid_start(183) == mittha);
+  pass = pass + bul_num(syn_is_xid_continue(183));
+  pass = pass + bul_num(syn_is_xid_start(128512) == mittha);
+  pass = pass + bul_num(syn_ident_is_valid("alpha_1"));
+  pass = pass + bul_num(syn_ident_is_valid("1alpha") == mittha);
+  pass = pass + bul_num(syn_ident_is_valid("_"));
+  dhoro bodlano xf: SynFile = syn_parse_file("fn αβ() {}", err);
+  pass = pass + eq_num("s14 xid ident parse", err.kind(), 0);
+  dhoro bodlano xf2: SynFile = syn_parse_file("fn a‍b() {}", err);
+  pass = pass + bul_num(err.kind() != 0);
+  dhoro bodlano xf3: SynFile = syn_parse_file("fn a·b() {}", err);
+  pass = pass + eq_num("s14 xid continue parse", err.kind(), 0);
+  ferot pass;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -2680,6 +2821,8 @@ kaj mul() -> songkhya {
   total = total + 31; pass = pass + quote_cases(&bodlano err, &bodlano out);
   total = total + 29; pass = pass + custom_token_cases(&bodlano err, &bodlano out);
   total = total + 48; pass = pass + hook_registry_cases(&bodlano err, &bodlano out);
+  total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
+  total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

@@ -488,3 +488,17 @@ workaround kept deferred, prebuilt .prlib distribution
 unproven for a 17,935-line library (CL51 class). Fresh-
 install consumer proof added as a CI gate (clean HOME,
 Pirbaba 0.13.1, path-dependency consumer).
+
+## Step 14 (2026-12-23): blocker fix
+
+No new compiler/stdlib problems at write time. All new
+API is free functions (impl methods 475 -> 475, CL36
+untouched). SY1 split workaround kept deferred; SY2
+define-callee-first kept (fix not in 0.13.1). XID tables
+are embedded data (Unicode 15.0 ranges, base36 chunks),
+no Python in the repo. Library source size grows with
+the tables + printer/clone/float layers — CL52-class
+(~1 MB module source cap reported by pirbaba-clap) is
+worth the creator chat's attention if a cap error ever
+names this file; current size is recorded in the
+Step 14 verdict.

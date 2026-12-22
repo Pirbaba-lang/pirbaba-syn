@@ -37,7 +37,7 @@ cd "$TMP/consumer"
 "$PIRBABA" build
 out=$(./consumer)
 echo "$out"
-want="consumer: derive=Debug,Clone meta=2 quote=let total: i32 = 40 + 2; binary=2 fold=x * 42"
+want="consumer: derive=Debug,Clone meta=2 quote=let total: i32 = 40 + 2; binary=2 fold=x * 42 print=pub fn add(a: i32) -> i32 { a } clone=1 xid=1"
 if [ "$out" != "$want" ]; then
   echo "::error::consumer output mismatch"
   echo "want: $want"
