@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 9 done (package 0.9.0, requires Pirbaba >= 0.13.1) —
+**Status: Step 10 (package 0.10.0, requires Pirbaba >= 0.13.1) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
@@ -21,7 +21,8 @@ parsing (parse_args, nested meta, LitStr::parse) +
 visit hooks/pruning + visit-mut/fold callback hooks +
 parse_nested_meta iterator/callback + frontmatter
 (upstream-exact: syn 3.0.10 never populates it) +
-macro declarative verbatim shape.**
+macro declarative verbatim shape + widened real-crate
+corpus and seeded grammar/mutation differential fuzz.**
 This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and

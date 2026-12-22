@@ -202,11 +202,13 @@ compared exactly.
 
 ## Corpus
 
-- `tools/corpus/snippets/*.rs` — 28 hand-written files (24 at
-  Step 5 + 3 derive snippets at Step 6: structs/unions,
-  enums/variants, generics/split shapes + snippet 28 at
-  Step 7: visit/fold shapes), each valid
-  Rust syntax, covering the constructs pirbaba-syn claims: all item
+- `tools/corpus/snippets/*.rs` — hand-written files (24 at
+  Step 5, derive snippets 25-27 at Step 6, visit/fold 28 at
+  Step 7, meta 29 at Step 8, frontmatter/macro-declarative
+  30-31 at Step 9, doc/raw-attr 32, async closures 33,
+  gen-block reject parity 34, and const-generics/GAT/
+  precise-capturing/let-chains 35 at Step 10), covering the
+  constructs pirbaba-syn claims: all item
   kinds, generics/where/bounds (incl. GATs, precise capture,
   parenthesized and `?Sized` bounds), all type variants, expression
   precedence/closures/match/struct literals/let-chains, patterns,
@@ -214,11 +216,20 @@ compared exactly.
   use trees with rename/glob/self, doc comments and attrs,
   `macro_rules!` plus macro calls, impl/trait/associated items,
   foreign mods, unions, raw identifiers, a shebang script.
+  Snippets 30 and 34 are deliberate reject-parity files
+  (frontmatter fence and `gen { yield ... }`, neither of
+  which syn 3.0.10 parses); the rest are valid Rust syntax.
 - Real corpus (CI only, fetched at run time, never committed):
   top-level `src/*.rs` of the published **syn 3.0.10**,
   **quote 1.0.47**, and **proc-macro2 1.0.107** crates from
-  static.crates.io. This is the hard test: real code, not snippets
-  written to pass.
+  static.crates.io (Step 5 scope, kept so the old baseline
+  stays comparable), plus — Step 10 widening — recursive
+  `src/**/*.rs` excluding `src/tests/**` of exact-pinned
+  **serde_derive 1.0.219** (derive-heavy), **heck 0.5.0**,
+  **itoa 1.0.15**, **ryu 1.0.20**, **unicode-ident 1.0.18**,
+  and **memchr 2.7.4** (arch/unsafe/intrinsic-heavy). This
+  is the hard test: real code, not snippets written to pass.
+  The workflow prints the fetched file count per crate.
 
 ## Measured results (Step 5 close)
 
@@ -318,6 +329,70 @@ green, Pirbaba 0.13.0:
   `src/lib.prr` 13,736 lines. SY1 probe
   builds-and-runs, exit 0.
 
+## Differential fuzz (Step 10)
+
+`tools/oracle/src/bin/fuzzgen.rs` (`syn-fuzzgen`, CI-only
+Rust, no extra dependencies) plus `scripts/fuzz_compare.sh`
+run after the corpus compare in the `differential` job.
+Both modes are seeded and deterministic (xorshift64*;
+per-file streams derived from the master seed, so a
+seed/count pair reproduces byte-identical inputs and
+extending the count does not rewrite earlier cases):
+
+- **Grammar fuzz** — seed `2026122201`, 2500 files.
+  Valid-ish Rust composed from nested templates: types
+  (generic paths, references, slices/arrays with const
+  lengths, tuples, pointers, fn pointers, `impl`/`dyn`
+  bounds with precise capturing, qself), expressions
+  (binary/cast/call/method/index/field, closures and
+  async closures, async/unsafe/const blocks, match with
+  guards, if/while let-chains, struct literals, macros,
+  try/await, raw address), patterns (or/range/struct/
+  tuple/slice/reference/@), statements, items
+  (struct/enum/trait/impl/type/const/static/use/mod/
+  union), generics/where/GAT shapes, and meta attributes
+  (derive/cfg_attr/repr/custom nested/name-value, raw
+  strings, `#[doc = "..."]`). Gate: the oracle must
+  accept every generated file (a both-reject case is a
+  generator artifact and fails), and both dumps must be
+  byte-identical.
+- **Mutation fuzz** — seed `2026122202`, 2500 files.
+  The committed snippets are tokenized by a small source
+  scanner in the generator (idents/raw idents, lifetimes
+  vs char literals, quoted/raw/byte/C strings, numbers,
+  multi-char punct, comments/doc comments, shebang) and
+  exactly one seeded mutation is applied per output:
+  delete, duplicate, swap adjacent, or replace a
+  punct/ident/lifetime/literal token. `manifest.tsv`
+  records source snippet, operator, token index, and
+  old/new text. Gate: accept/reject must agree, dumps
+  must be byte-identical when both accept, and neither
+  dumper may crash or exceed the 2-second per-file
+  timeout. When both reject, error shape is not compared
+  (normalization 2).
+
+The runner prints one summary line per mode with exact /
+divergent / agree-accept / agree-reject / mismatch /
+crash counts, and copies the first 20 divergent cases
+per mode (input, both dumps, diff) under
+`/tmp/fuzz-out/failures/` for the CI artifact. There is
+no fuzz allowlist: a divergence is a pirbaba-syn bug to
+fix, a documented deviation to record here and in
+PARITY.md with a counted classification, or a generator
+artifact to fix in the generator — never silently
+dropped. Counts are scoped to these seeds/templates/
+snippets; they are not a universal parity claim.
+
+Doc-token normalization note (Step 10): a literal
+`#[doc = "..."]` / `#![doc = "..."]` sequence now dumps
+as the same `D` line on both sides — the oracle detects
+the proc-macro2 token pattern, and the Pirbaba dump
+normalizes its `#` + bracket-group tokens the same way.
+The library lexer itself still tokenizes the attribute
+form as `#` + group (documented deviation in
+PARITY.md); only the dump spec treats the forms alike,
+exactly as it already did for `///` / `//!`.
+
 ## How to run
 
 CI runs everything. Locally (with both binaries built):
@@ -326,6 +401,11 @@ CI runs everything. Locally (with both binaries built):
 ORACLE=tools/oracle/target/release/syn-oracle \
 PIRBABA_DUMP=tools/dump/syn-dump \
   sh scripts/diff_compare.sh tools/corpus/snippets
+
+ORACLE=tools/oracle/target/release/syn-oracle \
+PIRBABA_DUMP=tools/dump/syn-dump \
+FUZZGEN=tools/oracle/target/release/syn-fuzzgen \
+  sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out
 ```
 
 The runner prints one status line per file (`exact` /

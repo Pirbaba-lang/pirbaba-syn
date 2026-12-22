@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.0 — Step 10: corpus widening + differential fuzz (2026-12-22)
+
+- Real corpus widened in CI (exact pins, fetched from
+  static.crates.io, never vendored): recursive
+  `src/**/*.rs` excluding `src/tests/**` of
+  serde_derive 1.0.219, heck 0.5.0, itoa 1.0.15,
+  ryu 1.0.20, unicode-ident 1.0.18, and memchr 2.7.4,
+  alongside the Step 5 syn/quote/proc-macro2 top-level
+  scope. Snippets 32-35 added: doc name-value + raw-string
+  attrs, async closures, gen-block reject parity,
+  const-generics/GAT/precise-capturing/let-chains.
+- Dump normalization: literal `#[doc = "..."]` /
+  `#![doc = "..."]` now dumps as the same `D` line on
+  both sides (library lexer deviation unchanged and
+  documented).
+- Differential fuzz: seeded grammar generator (seed
+  2026122201, 2500 files) and token mutation fuzzer over
+  the snippets (seed 2026122202, 2500 files), CI-only
+  Rust generator + `scripts/fuzz_compare.sh`, 2s
+  per-file timeout, first-20 divergent artifacts.
+  Methodology and gates in docs/DIFF.md.
+- +12 in-binary cases (1057 -> 1069).
+
 ## 0.9.0 — Step 9: remaining gaps (2026-12-22)
 
 - Frontmatter, upstream-exact: syn 3.0.10's `Frontmatter`

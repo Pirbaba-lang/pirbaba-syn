@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-9. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-10. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -1063,6 +1063,34 @@ kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhy
   dhoro bodlano path_meta: SynMeta = syn_parse_meta("inline", err);
   dhoro bodlano pit: SynMetaIter = syn_meta_iter(&path_meta, err);
   pass = pass + eq_num("meta iter non-list empty", bul_num(pit.is_empty()), 1);
+  ferot pass;
+}
+
+// Step 10 corpus/fuzz regression cases (12): thin-area
+// snippets 32-35 shapes at the library API level.
+kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano doc_file: SynFile = syn_parse_file("#![doc = \" crate \"]\n#[doc = r#\" outer \"#]\n#[cfg_attr(feature = r#\"x, y\"#, derive(Debug))]\npub struct Raw { #[serde(rename = r#\"a,b\"#)] pub field: i32 }\n", err);
+  pass = pass + eq_num("step10 doc raw file ok", err.kind(), 0);
+  pass = pass + eq_num("step10 doc raw item count", doc_file.item_count(), 1);
+  pass = pass + eq_num("step10 doc inner attr count", doc_file.attr_count(), 1);
+  dhoro bodlano raw_item: SynItem = doc_file.item(0);
+  dhoro bodlano doc_meta: SynMeta = raw_item.attr(0);
+  pass = pass + eq_num("step10 doc meta kind", doc_meta.kind(), SYN_META_NAME_VALUE);
+  dhoro bodlano async_closure: SynExpr = syn_parse_expr("async move |x: i32| x + 1", err);
+  pass = pass + eq_num("step10 async closure kind", async_closure.kind(), SYN_EXPR_CLOSURE);
+  z = nijlekha_khali(out);
+  dhoro pr: songkhya = async_closure.to_string(out);
+  pass = pass + has_text("step10 async closure print", out, "async");
+  dhoro bodlano gen_file: SynFile = syn_parse_file("fn f() { let values = gen { yield 1; }; }", err);
+  pass = pass + eq_num("step10 gen block rejected", bul_num(err.kind() != 0), 1);
+  dhoro bodlano const_file: SynFile = syn_parse_file("trait Lending { type Item<'a> where Self: 'a; fn next<'a>(&'a mut self) -> Self::Item<'a>; } struct Consts<const N: usize = { 1 + 2 }, const B: bool = true, const C: char = 'x', const I: i32 = -1>; type BlockConsts = Consts<{ 2 + 3 }, { true }, { 'z' }, { -3 }>; fn precise<'a>(value: &'a i32) -> impl Clone + use<'a> { value } fn chains(first: Option<i32>, second: Option<i32>) -> i32 { if let Some(x) = first && let Some(y) = second && x < y { x } else { 0 } }", err);
+  pass = pass + eq_num("step10 const gat let file ok", err.kind(), 0);
+  pass = pass + eq_num("step10 const gat let item count", const_file.item_count(), 5);
+  dhoro bodlano meta: SynMeta = syn_parse_meta("custom(rename = r#\"a,b\"#, values = [1, 2])", err);
+  pass = pass + eq_num("step10 raw meta kind", meta.kind(), SYN_META_LIST);
+  pass = pass + eq_num("step10 raw meta items", meta.list_count(), 2);
   ferot pass;
 }
 
@@ -2298,6 +2326,7 @@ kaj mul() -> songkhya {
   total = total + 11; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
   total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
   total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
+  total = total + 12; pass = pass + step10_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

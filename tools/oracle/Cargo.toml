@@ -9,6 +9,10 @@ description = "Canonical dump oracle: real syn 3.0.10 side of the pirbaba-syn di
 name = "syn-oracle"
 path = "src/main.rs"
 
+[[bin]]
+name = "syn-fuzzgen"
+path = "src/bin/fuzzgen.rs"
+
 [dependencies]
 syn = { version = "=3.0.10", default-features = false, features = ["full", "parsing", "printing", "derive", "clone-impls", "visit", "visit-mut", "fold"] }
 proc-macro2 = "=1.0.107"

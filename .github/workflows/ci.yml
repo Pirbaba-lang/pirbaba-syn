@@ -85,22 +85,41 @@ jobs:
             ~/.cargo/registry
             tools/oracle/target
           key: syn-oracle-${{ runner.os }}-${{ hashFiles('tools/oracle/Cargo.lock') }}
-      - name: Build syn oracle (real syn 3.0.10)
+      - name: Build syn oracle + fuzz generator (real syn 3.0.10)
         run: cargo build --release --locked --manifest-path tools/oracle/Cargo.toml
-      - name: Fetch real corpus (syn / quote / proc-macro2 sources)
+      - name: Fetch real corpus (pinned crates.io sources)
         run: |
           mkdir -p /tmp/corpus-real
           cd /tmp/corpus-real
-          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107; do
+          # Step 10 corpus widening: exact pins, fetched in CI,
+          # never vendored. The original three crates keep their
+          # Step 5 scope (top-level src/*.rs only, no gen/, no
+          # tests) so the old baseline stays comparable; the new
+          # crates contribute src/**/*.rs recursively, excluding
+          # src/tests/**.
+          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107 serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4; do
             curl -fsSL "https://static.crates.io/crates/${crate%-*}/$crate.crate" -o "$crate.crate"
             tar -xzf "$crate.crate"
           done
-          # Top-level src/*.rs of each crate only (no gen/, no tests).
           mkdir -p /tmp/corpus-real/files
           for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107; do
+            count=0
             for f in "$crate"/src/*.rs; do
               cp "$f" "/tmp/corpus-real/files/${crate}--$(basename "$f")"
+              count=$((count + 1))
             done
+            echo "corpus crate $crate files=$count"
+          done
+          for crate in serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4; do
+            count=0
+            find "$crate/src" -type f -name '*.rs' ! -path '*/src/tests/*' -print | LC_ALL=C sort > "/tmp/corpus-real/$crate.files"
+            while IFS= read -r f; do
+              rel=${f#"$crate"/}
+              flat=$(printf '%s' "$rel" | sed 's#/#__#g')
+              cp "$f" "/tmp/corpus-real/files/${crate}--${flat}"
+              count=$((count + 1))
+            done < "/tmp/corpus-real/$crate.files"
+            echo "corpus crate $crate files=$count"
           done
           ls /tmp/corpus-real/files | wc -l
       - name: Differential compare (snippets + real corpus)
@@ -109,12 +128,25 @@ jobs:
           PIRBABA_DUMP: tools/dump/syn-dump
           DIFF_OUT: /tmp/diff-out
         run: sh scripts/diff_compare.sh tools/corpus/snippets /tmp/corpus-real/files
-      - name: Upload diff dumps on failure
+      - name: Differential fuzz (grammar + mutation, seeded)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          GRAMMAR_SEED: "2026122201"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122202"
+          MUTATION_COUNT: "2500"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out
+      - name: Upload diff/fuzz dumps on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: diff-out
-          path: /tmp/diff-out
+          path: |
+            /tmp/diff-out
+            /tmp/fuzz-out
           if-no-files-found: ignore
 
   # SY1 probe (not a required gate): does the ORIGINAL

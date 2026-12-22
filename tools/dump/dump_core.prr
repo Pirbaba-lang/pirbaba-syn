@@ -192,9 +192,72 @@ kaj begin2f(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya,
 kaj begin2n(out: &bodlano nijlekha, depth: songkhya, a: &lekha, n: songkhya, b: &lekha, n2: songkhya, c: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = addnum(out, n); dhoro w: songkhya = add(out, b); dhoro v: songkhya = addnum(out, n2); ferot add(out, c); }
 
 // ---------- tokens ----------
+// Step 10: normalize a literal #[doc = "..."] /
+// #![doc = "..."] token sequence to the same D line the
+// oracle emits for that pattern (and this side emits for
+// /// / //! DOC tokens). This is dump-spec normalization
+// only: the library lexer still tokenizes the attribute
+// form as # + bracket group (documented deviation).
+kaj dump_tok_is(ts: &TokenStream, i: songkhya, kind: songkhya, text: &lekha) -> bul {
+  jodi i < 0 { ferot mittha; }
+  jodi i >= ts.len() { ferot mittha; }
+  jodi ts.token_kind(i) != kind { ferot mittha; }
+  dhoro bodlano got: nijlekha = notun();
+  dhoro ok: bul = ts.token_text(i, &bodlano got);
+  ferot slice_eq_lit(&got, 0, nijlekha_doirgho(&got), text);
+}
+kaj dump_doc_attr(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream, i: songkhya) -> songkhya {
+  jodi dump_tok_is(ts, i, SYN_TOK_PUNCT, "#") == mittha { ferot 0; }
+  dhoro bodlano j: songkhya = i + 1;
+  dhoro bodlano inner: songkhya = 0;
+  jodi dump_tok_is(ts, j, SYN_TOK_PUNCT, "!") {
+    inner = 1;
+    j = j + 1;
+  }
+  jodi j >= ts.len() { ferot 0; }
+  jodi ts.token_kind(j) != SYN_TOK_GROUP { ferot 0; }
+  jodi ts.token_extra(j) != SYN_DELIM_BRACKET { ferot 0; }
+  dhoro bodlano group: TokenStream = ts.group_stream(j);
+  jodi group.len() != 3 { ferot 0; }
+  jodi dump_tok_is(&group, 0, SYN_TOK_IDENT, "doc") == mittha { ferot 0; }
+  jodi dump_tok_is(&group, 1, SYN_TOK_PUNCT, "=") == mittha { ferot 0; }
+  jodi group.token_kind(2) != SYN_TOK_LITERAL { ferot 0; }
+  dhoro lit_kind: songkhya = group.token_extra(2);
+  jodi lit_kind != SYN_LIT_STR {
+    jodi lit_kind != SYN_LIT_RAW_STR { ferot 0; }
+  }
+  dhoro bodlano repr: nijlekha = notun();
+  dhoro rok: bul = group.token_text(2, &bodlano repr);
+  dhoro view: &lekha = nijlekha_lekha(&repr);
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano lit: SynLit = syn_parse_lit(view, &bodlano err);
+  jodi err.is_ok() == mittha { ferot 0; }
+  dhoro bodlano suffix: nijlekha = notun();
+  dhoro sok: bul = lit.suffix(&bodlano suffix, &bodlano err);
+  jodi err.is_ok() == mittha { ferot 0; }
+  jodi nijlekha_doirgho(&suffix) != 0 { ferot 0; }
+  dhoro bodlano value: nijlekha = notun();
+  dhoro vok: bul = lit.value_string(&bodlano value, &bodlano err);
+  jodi err.is_ok() == mittha { ferot 0; }
+  dhoro lo: songkhya = trim_lo(&value, 0, nijlekha_doirgho(&value));
+  dhoro hi: songkhya = trim_hi(&value, lo, nijlekha_doirgho(&value));
+  dhoro a: songkhya = begin1(out, depth, "D ");
+  dhoro b: songkhya = addnum(out, inner);
+  dhoro c: songkhya = add(out, " ");
+  dhoro d: songkhya = hexslice(out, &value, lo, hi);
+  dhoro e: songkhya = nl(out);
+  ferot j - i + 1;
+}
 kaj dump_stream(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < ts.len() {
+    dhoro doc_consumed: songkhya = dump_doc_attr(out, depth, ts, i);
+    jodi doc_consumed > 0 {
+      i = i + doc_consumed;
+      // fall through to the next token by re-checking the
+      // loop condition through a zero-width branch below
+    }
+    jodi doc_consumed == 0 {
     dhoro kind: songkhya = ts.token_kind(i);
     dhoro bodlano text: nijlekha = notun();
     dhoro ok: bul = ts.token_text(i, &bodlano text);
@@ -228,6 +291,7 @@ kaj dump_stream(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream) -> so
       dhoro a7: songkhya = line1(out, depth, "?");
     }
     i = i + 1;
+    }
   }
   ferot 0;
 }
