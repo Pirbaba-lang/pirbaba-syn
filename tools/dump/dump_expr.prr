@@ -1236,12 +1236,12 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
   }
   jodi meta == SYN_META_NAME_VALUE {
     jodi lekha_mil(&norm, "doc") {
-      // #[doc = "..."] vs /// body: only the former has
-      // the literal `doc = "` / `doc = r` prefix shape.
+      // #[doc = ...] vs /// body: only the former has
+      // the literal `doc = ` prefix shape. A string value
+      // dumps as DOCVAL; any other value expr (concat!(..))
+      // dumps structured, like the oracle.
       dhoro bodlano is_attr_form: songkhya = 0;
-      jodi starts_lit(tokens, 0, "doc = \"") { is_attr_form = 1; }
-      jodi starts_lit(tokens, 0, "doc = r\"") { is_attr_form = 1; }
-      jodi starts_lit(tokens, 0, "doc = r#\"") { is_attr_form = 1; }
+      jodi starts_lit(tokens, 0, "doc = ") { is_attr_form = 1; }
       jodi is_attr_form == 1 {
         dhoro bodlano sub: nijlekha = sub_text(tokens, 6, tn);
         dhoro view: &lekha = nijlekha_lekha(&sub);
@@ -1256,20 +1256,24 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
             jodi vok { got = 1; }
           }
         }
-        dhoro f2: songkhya = begin1(out, depth + 1, "DOCVAL ");
         jodi got == 1 {
+          dhoro f2: songkhya = begin1(out, depth + 1, "DOCVAL ");
           // trim spaces/tabs like the /// form (and the
           // oracle, which cannot tell the two forms apart
           // after parsing): DOCVAL is the trimmed value.
           dhoro vlo: songkhya = trim_lo(&val, 0, nijlekha_doirgho(&val));
           dhoro vhi: songkhya = trim_hi(&val, vlo, nijlekha_doirgho(&val));
           dhoro f4: songkhya = hexslice(out, &val, vlo, vhi);
+          dhoro f6: songkhya = nl(out);
+        } nahole jodi err.is_ok() {
+          dhoro f2b: songkhya = dump_expr(out, depth + 1, &ex, item_code, item_env);
         } nahole {
+          dhoro f2c: songkhya = begin1(out, depth + 1, "DOCVAL ");
           dhoro lo2: songkhya = trim_lo(tokens, 0, tn);
           dhoro hi2: songkhya = trim_hi(tokens, lo2, tn);
           dhoro f5: songkhya = hexslice(out, tokens, lo2, hi2);
+          dhoro f6b: songkhya = nl(out);
         }
-        dhoro f6: songkhya = nl(out);
       } nahole {
         dhoro lo3: songkhya = trim_lo(tokens, 0, tn);
         dhoro hi3: songkhya = trim_hi(tokens, lo3, tn);

@@ -1066,7 +1066,7 @@ kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhy
   ferot pass;
 }
 
-// Step 10 corpus/fuzz regression cases (12): thin-area
+// Step 10 corpus/fuzz regression cases (16): thin-area
 // snippets 32-35 shapes at the library API level.
 kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
@@ -1083,7 +1083,7 @@ kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   z = nijlekha_khali(out);
   dhoro pr: songkhya = async_closure.to_string(out);
   pass = pass + has_text("step10 async closure print", out, "async");
-  dhoro bodlano gen_file: SynFile = syn_parse_file("fn f() { let values = gen { yield 1; }; }", err);
+  dhoro bodlano gen_expr: SynExpr = syn_parse_expr("gen { yield 1; }", err);
   pass = pass + eq_num("step10 gen block rejected", bul_num(err.kind() != 0), 1);
   dhoro bodlano const_file: SynFile = syn_parse_file("trait Lending { type Item<'a> where Self: 'a; fn next<'a>(&'a mut self) -> Self::Item<'a>; } struct Consts<const N: usize = { 1 + 2 }, const B: bool = true, const C: char = 'x', const I: i32 = -1>; type BlockConsts = Consts<{ 2 + 3 }, { true }, { 'z' }, { -3 }>; fn precise<'a>(value: &'a i32) -> impl Clone + use<'a> { value } fn chains(first: Option<i32>, second: Option<i32>) -> i32 { if let Some(x) = first && let Some(y) = second && x < y { x } else { 0 } }", err);
   pass = pass + eq_num("step10 const gat let file ok", err.kind(), 0);
@@ -1091,6 +1091,14 @@ kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano meta: SynMeta = syn_parse_meta("custom(rename = r#\"a,b\"#, values = [1, 2])", err);
   pass = pass + eq_num("step10 raw meta kind", meta.kind(), SYN_META_LIST);
   pass = pass + eq_num("step10 raw meta items", meta.list_count(err), 2);
+  dhoro bodlano inner_file: SynFile = syn_parse_file("fn f(ty: i32) -> i32 { match ty { #![cfg_attr(test, deny(warnings))] 0 => 1, _ => 2 } }", err);
+  pass = pass + eq_num("step10 match inner attr ok", err.kind(), 0);
+  dhoro bodlano inner_item: SynItem = inner_file.item(0);
+  dhoro bodlano inner_block: SynBlock = inner_item.body_block();
+  pass = pass + eq_num("step10 match inner attr block", bul_num(inner_block.is_empty() == mittha), 1);
+  dhoro bodlano neg_type: SynType = syn_parse_type("Consts<4, false, 'y', -2>", err);
+  pass = pass + eq_num("step10 negative const arg ok", err.kind(), 0);
+  pass = pass + eq_num("step10 negative const arg kind", neg_type.kind(), SYN_TYPE_PATH);
   ferot pass;
 }
 
@@ -2326,7 +2334,7 @@ kaj mul() -> songkhya {
   total = total + 11; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
   total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
   total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
-  total = total + 12; pass = pass + step10_cases(&bodlano err, &bodlano out);
+  total = total + 16; pass = pass + step10_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

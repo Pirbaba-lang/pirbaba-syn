@@ -2144,21 +2144,38 @@ kaj sy_node_attrs(node: songkhya, holder: songkhya) -> songkhya {
   ferot node;
 }
 // merge attrs into a node that may already carry some
-// (expr statement / unary prefix): count adds, the first
-// holder wins, any remainder visits count-only
+// (expr statement / unary prefix / match inner attrs):
+// the new holder's records come first (they were written
+// before the node's inner attrs upstream), existing
+// records are appended into it so visit sees every meta
+// tree, not a count-only remainder.
 kaj sy_node_attrs_add(node: songkhya, holder: songkhya) -> songkhya {
   dhoro n: songkhya = sy_w(holder, 7);
   jodi n == 0 { ferot node; }
-  dhoro z22: songkhya = sy_wset(node, 22, sy_w(node, 22) + n);
-  jodi sy_w(node, 23) == 0 {
-    dhoro z23: songkhya = sy_wset(node, 23, holder);
+  dhoro existing: songkhya = sy_w(node, 23);
+  jodi existing != 0 {
+    dhoro en: songkhya = sy_w(existing, 7);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < en {
+      dhoro src: songkhya = sy_w(existing, 6) + i * 6 * 8;
+      dhoro dst: songkhya = sy_arr_push(holder, 6, 6);
+      dhoro bodlano w: songkhya = 0;
+      jotokkhon w < 6 {
+        dhoro zw: songkhya = sy_wset(dst, w, sy_w(src, w));
+        w = w + 1;
+      }
+      i = i + 1;
+    }
   }
+  dhoro z22: songkhya = sy_wset(node, 22, sy_w(node, 22) + n);
+  dhoro z23: songkhya = sy_wset(node, 23, holder);
   ferot node;
 }
 // const argument / const default as token text: literal,
 // ident, brace block, or negative literal (upstream
-// const_argument is literal/ident/block; the negative form
-// is a documented permissive deviation). 0 = not a const arg.
+// const_argument parses a Lit, and syn's Lit parser folds
+// -<int/float> into a negative LitInt/LitFloat).
+// 0 = not a const arg.
 kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
   dhoro stream: songkhya = sy_w(p, 0);
   dhoro start: songkhya = sy_w(p, 1);
@@ -2208,9 +2225,26 @@ kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
 // type / assoc value), so it must not be overwritten.
 kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
   dhoro start: songkhya = sy_w(p, 1);
+  dhoro bodlano neg_lit_kind: songkhya = 0;
+  jodi sy_p_is_punct(p, 0, "-") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+      dhoro nrec: songkhya = sy_p_rec(p, 1);
+      jodi sy_w(nrec, 9) == SYN_LIT_INT { neg_lit_kind = SYN_LIT_INT; }
+      jodi sy_w(nrec, 9) == SYN_LIT_FLOAT { neg_lit_kind = SYN_LIT_FLOAT; }
+    }
+  }
   dhoro r: songkhya = sy_parse_const_arg_text_inner(p, node);
   jodi r == 1 {
-    dhoro ce: songkhya = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
+    dhoro bodlano ce: songkhya = 0;
+    jodi neg_lit_kind != 0 {
+      // structured form is Expr::Lit with the signed text
+      // (node words 3/4), not Expr::Unary, like upstream
+      ce = sy3_expr_node(SYN_EXPR_LIT);
+      dhoro nmn: songkhya = sy_node_name(ce, sy_w(node, 3), sy_w(node, 4));
+      dhoro z15n: songkhya = sy_wset(ce, 15, neg_lit_kind);
+    } nahole {
+      ce = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
+    }
     jodi ce != 0 {
       jodi sy_w(node, 22) == 0 {
         dhoro z23: songkhya = sy_wset(node, 23, ce);
@@ -2470,6 +2504,14 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
     dhoro ok: songkhya = sy_parse_const_arg_text(p, node2);
     ferot node2;
   }
+  // negative numeric literal: upstream Lit folds the sign
+  jodi sy_p_is_punct(p, 0, "-") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+      dhoro node2n: songkhya = sy_node_new(33);
+      dhoro okn: songkhya = sy_parse_const_arg_text(p, node2n);
+      ferot node2n;
+    }
+  }
   // bool literals lex as idents here; upstream LitBool is a
   // const argument / assoc const value
   dhoro bodlano is_bool: songkhya = 0;
@@ -2507,6 +2549,9 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
               dhoro b2: songkhya = sy_p_bump(p);
               dhoro bodlano node4: songkhya = 0;
               jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL { node4 = sy_node_new(35); }
+              jodi sy_p_is_punct(p, 0, "-") {
+                jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL { node4 = sy_node_new(35); }
+              }
               jodi sy_p_is_ident(p, 0, "true") { node4 = sy_node_new(35); }
               jodi sy_p_is_ident(p, 0, "false") { node4 = sy_node_new(35); }
               jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
@@ -6947,6 +6992,11 @@ kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
   dhoro child: songkhya = sy3_group_child(p, 0);
   dhoro b2: songkhya = sy_p_bump(p);
   dhoro sp: songkhya = sy_sub_parser(child, 0);
+  // inner attrs (#![...] before the arms) merge into the
+  // match expr's attrs upstream (serde_derive corpus)
+  dhoro inner_holder: songkhya = sy_buf(40);
+  dhoro ria: songkhya = sy_parse_attrs(sp, inner_holder, 6, 1);
+  dhoro zia: songkhya = sy_node_attrs(node, inner_holder);
   jotokkhon sy_p_at_eof(sp) == mittha {
     dhoro arm_attrs: songkhya = sy_p_attrs_holder(sp);
     dhoro pat: songkhya = sy3_parse_pat(sp, 2);
@@ -7297,6 +7347,19 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
       dhoro node15: songkhya = sy3_expr_node(SYN_EXPR_TRY_BLOCK);
       dhoro z6l: songkhya = sy_wset(node15, 6, blk6);
       ferot node15;
+    }
+  }
+  // gen block: syn 3.0.10 has no ExprGen and rejects it;
+  // do not read it as a struct literal named `gen`
+  jodi sy3_is_kw(p, 0, "gen") == 1 {
+    dhoro bodlano gen_block: songkhya = 0;
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE { gen_block = 1; }
+    jodi sy3_is_kw(p, 1, "move") == 1 {
+      jodi sy3_group_delim(p, 2) == SYN_DELIM_BRACE { gen_block = 1; }
+    }
+    jodi gen_block == 1 {
+      dhoro egen: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "gen blocks are not supported by syn 3.0.10");
+      ferot 0;
     }
   }
   // closure

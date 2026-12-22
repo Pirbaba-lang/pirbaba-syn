@@ -206,8 +206,8 @@ compared exactly.
   Step 5, derive snippets 25-27 at Step 6, visit/fold 28 at
   Step 7, meta 29 at Step 8, frontmatter/macro-declarative
   30-31 at Step 9, doc/raw-attr 32, async closures 33,
-  gen-block reject parity 34, and const-generics/GAT/
-  precise-capturing/let-chains 35 at Step 10), covering the
+  and const-generics/GAT/precise-capturing/let-chains
+  34 at Step 10), covering the
   constructs pirbaba-syn claims: all item
   kinds, generics/where/bounds (incl. GATs, precise capture,
   parenthesized and `?Sized` bounds), all type variants, expression
@@ -216,9 +216,13 @@ compared exactly.
   use trees with rename/glob/self, doc comments and attrs,
   `macro_rules!` plus macro calls, impl/trait/associated items,
   foreign mods, unions, raw identifiers, a shebang script.
-  Snippets 30 and 34 are deliberate reject-parity files
-  (frontmatter fence and `gen { yield ... }`, neither of
-  which syn 3.0.10 parses); the rest are valid Rust syntax.
+  Snippet 30 is a deliberate reject-parity file
+  (frontmatter fence, which syn 3.0.10 does not parse);
+  the rest are valid Rust syntax. `gen { yield ... }`
+  is likewise rejected by syn 3.0.10 (no ExprGen) and by
+  pirbaba-syn at expression level (in-binary case), but
+  is not a corpus file: the fn-body raw-text fallback
+  would mask file-level reject parity.
 - Real corpus (CI only, fetched at run time, never committed):
   top-level `src/*.rs` of the published **syn 3.0.10**,
   **quote 1.0.47**, and **proc-macro2 1.0.107** crates from

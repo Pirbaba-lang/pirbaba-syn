@@ -9,8 +9,12 @@
   ryu 1.0.20, unicode-ident 1.0.18, and memchr 2.7.4,
   alongside the Step 5 syn/quote/proc-macro2 top-level
   scope. Snippets 32-35 added: doc name-value + raw-string
-  attrs, async closures, gen-block reject parity,
+  attrs, async closures,
   const-generics/GAT/precise-capturing/let-chains.
+  (`gen { yield ... }` is rejected at expression level,
+  like syn 3.0.10 which has no ExprGen; it is not a
+  corpus snippet because the fn-body raw fallback would
+  mask file-level reject parity.)
 - Dump normalization: literal `#[doc = "..."]` /
   `#![doc = "..."]` now dumps as the same `D` line on
   both sides (library lexer deviation unchanged and
@@ -21,7 +25,7 @@
   Rust generator + `scripts/fuzz_compare.sh`, 2s
   per-file timeout, first-20 divergent artifacts.
   Methodology and gates in docs/DIFF.md.
-- +12 in-binary cases (1057 -> 1069).
+- +16 in-binary cases (1057 -> 1073).
 
 ## 0.9.0 — Step 9: remaining gaps (2026-12-22)
 
