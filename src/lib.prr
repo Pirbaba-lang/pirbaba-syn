@@ -2156,7 +2156,7 @@ kaj sy14_print_params(gen: songkhya, out: &bodlano nijlekha) -> songkhya {
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < sy_w(gen, 9) {
       dhoro child: songkhya = sy_node_at(gen, i);
-      dhoro is_lt: songkhya = 0;
+      dhoro bodlano is_lt: songkhya = 0;
       jodi child != 0 { jodi sy_w(child, 0) == 41 { is_lt = 1; } }
       jodi is_lt == 1 - pass {
         jodi wrote == 1 { dhoro sp: songkhya = sy_jog(out, ", "); }
