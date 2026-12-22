@@ -1864,9 +1864,18 @@ kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
   }
   jodi sy_p_is_punct(p, 0, "-") {
     jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+      dhoro rec: songkhya = sy_p_rec(p, 1);
+      dhoro bodlano out: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+      dhoro m: songkhya = sy_jog(&bodlano out, "-");
+      dhoro lt: songkhya = sy_jog_ptr(&bodlano out, sy_w(rec, 1), sy_w(rec, 2));
+      dhoro len: songkhya = nijlekha_doirgho(&out);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&out); }
+      dhoro rt2: songkhya = sy_set_text(node, 3, 4, ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano out);
       dhoro b2: songkhya = sy_p_bump(p);
       dhoro b3: songkhya = sy_p_bump(p);
-      dhoro rt2: songkhya = sy_range_text(stream, start, sy_w(p, 1), node, 3, 4);
       ferot 1;
     }
     ferot 0;
@@ -2138,6 +2147,16 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
     dhoro ok: songkhya = sy_parse_const_arg_text(p, node2);
     ferot node2;
   }
+  // bool literals lex as idents here; upstream LitBool is a
+  // const argument / assoc const value
+  dhoro bodlano is_bool: songkhya = 0;
+  jodi sy_p_is_ident(p, 0, "true") { is_bool = 1; }
+  jodi sy_p_is_ident(p, 0, "false") { is_bool = 1; }
+  jodi is_bool == 1 {
+    dhoro node2b: songkhya = sy_node_new(33);
+    dhoro okb: songkhya = sy_parse_const_arg_text(p, node2b);
+    ferot node2b;
+  }
   jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
     dhoro grec: songkhya = sy_p_rec(p, 0);
     jodi sy_w(grec, 9) == SYN_DELIM_BRACE {
@@ -2165,6 +2184,8 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
               dhoro b2: songkhya = sy_p_bump(p);
               dhoro bodlano node4: songkhya = 0;
               jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL { node4 = sy_node_new(35); }
+              jodi sy_p_is_ident(p, 0, "true") { node4 = sy_node_new(35); }
+              jodi sy_p_is_ident(p, 0, "false") { node4 = sy_node_new(35); }
               jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
                 dhoro grec2: songkhya = sy_p_rec(p, 0);
                 jodi sy_w(grec2, 9) == SYN_DELIM_BRACE { node4 = sy_node_new(35); }
