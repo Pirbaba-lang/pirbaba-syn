@@ -3559,7 +3559,20 @@ fn step14_cases() -> String {
     if let Pat::TupleStruct(ts) = &p1 {
         s14_attr_line(&mut out, "pat", &ts.attrs);
     }
-    let t1: Type = syn::parse_str("#[cfg(x)] u8").unwrap();
+    // Type::parse also rejects leading attrs upstream
+    // (attrs arrive via containing contexts); assign like pat.
+    let t1: Type = syn::parse::Parser::parse_str(
+        |input: syn::parse::ParseStream| {
+            let attrs = input.call(Attribute::parse_outer)?;
+            let mut ty = Type::parse(input)?;
+            if let Type::Path(tp) = &mut ty {
+                tp.attrs = attrs;
+            }
+            Ok(ty)
+        },
+        "#[cfg(x)] u8",
+    )
+    .unwrap();
     if let Type::Path(tp) = &t1 {
         s14_attr_line(&mut out, "type", &tp.attrs);
     }
