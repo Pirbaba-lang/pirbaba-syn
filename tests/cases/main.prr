@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-8. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-9. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -867,6 +867,205 @@ kaj meta_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("lit parse selector", syn_lit_parse_as(&lit1, SYN_PARSE_AS_PATH, err), 1);
   ferot pass;
 }
+// ---- Step 9 hook callbacks (ctx = word buffer) ----
+kaj ctx_is(ctx: songkhya, want: &lekha) -> bul {
+  dhoro bodlano t: nijlekha = fresh();
+  dhoro ok: bul = syn_mut_ctx_text(ctx, &bodlano t);
+  jodi ok == mittha { ferot mittha; }
+  ferot text_eq(&t, want);
+}
+kaj cb_keep_all(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_stop_at_2(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi i == 2 { ferot SYN_MUT_STOP; }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_skip_expr(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == SYN_VISIT_EXPR { ferot SYN_MUT_SKIP; }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_rename_x(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == SYN_VISIT_IDENT {
+    jodi ctx_is(ctx, "x") {
+      dhoro ok: bul = syn_mut_ctx_replace(ctx, "y");
+      ferot SYN_MUT_REPLACE;
+    }
+  }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_skip_group_rename_x(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == SYN_VISIT_TOKEN_STREAM { ferot SYN_MUT_SKIP; }
+  ferot cb_rename_x(ctx, i, kind);
+}
+kaj cb_remove_lit(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == SYN_VISIT_LIT_INT { ferot SYN_MUT_REMOVE; }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_error_on_z(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi ctx_is(ctx, "z") { ferot SYN_MUT_ERROR; }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_meta_stop_1(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi i == 1 { ferot SYN_MUT_STOP; }
+  ferot SYN_MUT_KEEP;
+}
+kaj cb_meta_error_0(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi i == 0 { ferot SYN_MUT_ERROR; }
+  ferot SYN_MUT_KEEP;
+}
+// Step 9 frontmatter + macro declarative cases (16)
+kaj frontmatter_macro_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano file: SynFile = syn_parse_file("fn main() {}", err);
+  pass = pass + eq_num("frontmatter absent normal", bul_num(syn_file_has_frontmatter(&file)), 0);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("frontmatter text none", bul_num(syn_file_frontmatter_text(&file, out)), 0);
+  dhoro bodlano sh: SynFile = syn_parse_file("#!/usr/bin/env run-cargo-script\nfn main() {}", err);
+  pass = pass + eq_num("frontmatter absent shebang", bul_num(syn_file_has_frontmatter(&sh)), 0);
+  dhoro bodlano fm: SynFile = syn_parse_file("---\n[dependencies]\n---\nfn main() {}", err);
+  pass = pass + eq_num("frontmatter fence rejected", bul_num(err.kind() != 0), 1);
+  dhoro bodlano fm2: SynFile = syn_parse_file("```cargo\n[dependencies]\n```\nfn main() {}", err);
+  pass = pass + eq_num("cargo fence rejected", bul_num(err.kind() != 0), 1);
+  dhoro bodlano mfile: SynFile = syn_parse_file("macro twice($e:expr) { $e + $e } macro noop() {} fn f() {}", err);
+  pass = pass + eq_num("macro declarative file ok", err.kind(), 0);
+  pass = pass + eq_num("macro declarative item count", mfile.item_count(), 3);
+  dhoro bodlano m0: SynItem = mfile.item(0);
+  pass = pass + eq_num("macro declarative kind verbatim", m0.kind(), SYN_ITEM_VERBATIM);
+  pass = pass + eq_num("macro declarative is", bul_num(syn_item_is_macro_declarative(&m0)), 1);
+  z = nijlekha_khali(out);
+  dhoro ok1: bul = syn_item_macro_name(&m0, out);
+  pass = pass + eq_text("macro declarative name", out, "twice");
+  z = nijlekha_khali(out);
+  dhoro ok2: bul = syn_item_macro_params(&m0, out);
+  pass = pass + eq_text("macro declarative params", out, "$e : expr");
+  z = nijlekha_khali(out);
+  dhoro ok3: bul = syn_item_macro_body(&m0, out);
+  pass = pass + eq_text("macro declarative body", out, "$e + $e");
+  pass = pass + eq_num("macro declarative params delim", syn_item_macro_params_delim(&m0), SYN_DELIM_PAREN);
+  dhoro bodlano m1: SynItem = mfile.item(1);
+  z = nijlekha_khali(out);
+  dhoro ok4: bul = syn_item_macro_params(&m1, out);
+  pass = pass + eq_text("macro declarative empty params", out, "");
+  dhoro bodlano bad: SynFile = syn_parse_file("macro broken;", err);
+  pass = pass + eq_num("macro declarative no body rejected", bul_num(err.kind() != 0), 1);
+  ferot pass;
+}
+// Step 9 visit hook cases (12)
+kaj visit_hook_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano file: SynFile = syn_parse_file("fn f() { x + 1 }", err);
+  dhoro bodlano vis: SynVisit = syn_visit_file(&file);
+  pass = pass + eq_num("visit each all", syn_visit_each(&vis, cb_keep_all), vis.count());
+  pass = pass + eq_num("visit each early stop", syn_visit_each(&vis, cb_stop_at_2), 3);
+  dhoro bodlano pruned: SynVisit = syn_visit_prune(&vis, cb_skip_expr);
+  pass = pass + eq_num("visit prune expr gone", pruned.count_kind(SYN_VISIT_EXPR), 0);
+  pass = pass + eq_num("visit prune smaller", bul_num(pruned.count() < vis.count()), 1);
+  pass = pass + eq_num("visit prune keeps file", pruned.count_kind(SYN_VISIT_FILE), 1);
+  pass = pass + eq_num("visit prune keeps fn", pruned.count_kind(SYN_VISIT_ITEM_FN), 1);
+  dhoro bodlano stopped: SynVisit = syn_visit_prune(&vis, cb_stop_at_2);
+  pass = pass + eq_num("visit prune stop truncates", stopped.count(), 2);
+  dhoro bodlano e: SynExpr = syn_parse_expr("x + y", err);
+  dhoro bodlano evis: SynVisit = syn_visit_expr(&e);
+  pass = pass + eq_num("visit each expr", syn_visit_each(&evis, cb_keep_all), evis.count());
+  pass = pass + eq_num("visit banglish each", syn_visit_protteke(&evis, cb_keep_all), evis.count());
+  dhoro bodlano epruned: SynVisit = syn_visit_chhantai_koro(&evis, cb_skip_expr);
+  pass = pass + eq_num("visit banglish prune", epruned.count(), 0);
+  pass = pass + eq_num("visit frontmatter kind absent", vis.count_kind(SYN_VISIT_FRONTMATTER), 0);
+  ferot pass;
+}
+// Step 9 visit-mut + fold hook cases (22)
+kaj mut_fold_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano e: SynExpr = syn_parse_expr("x + x * 2", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("visit-mut expr edits", syn_visit_mut_expr(&e, cb_rename_x, out, err), 2);
+  pass = pass + eq_text("visit-mut expr text", out, "y + y * 2");
+  dhoro bodlano e2: SynExpr = syn_parse_expr("f(x) + x", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold hook skip group edits", syn_fold_hook_expr(&e2, cb_skip_group_rename_x, out, err), 1);
+  pass = pass + eq_text("fold hook skip group text", out, "f(x) + y");
+  dhoro bodlano e3: SynExpr = syn_parse_expr("x + 1", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("visit-mut remove breaks reparse", syn_visit_mut_expr(&e3, cb_remove_lit, out, err), 0 - 1);
+  dhoro bodlano e4: SynExpr = syn_parse_expr("z + 1", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold hook error action", syn_fold_hook_expr(&e4, cb_error_on_z, out, err), 0 - 1);
+  dhoro bodlano ty: SynType = syn_parse_type("Vec<x>", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold hook type edits", syn_fold_hook_type(&ty, cb_rename_x, out, err), 1);
+  pass = pass + eq_text("fold hook type text", out, "Vec<y>");
+  dhoro bodlano pth: SynPath = syn_parse_path("a::x::b", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("visit-mut path edits", syn_visit_mut_path(&pth, cb_rename_x, out, err), 1);
+  pass = pass + eq_text("visit-mut path text", out, "a::y::b");
+  dhoro bodlano pat: SynPat = syn_parse_pat("Some(x)", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold hook pat edits", syn_fold_hook_pat(&pat, cb_rename_x, out, err), 1);
+  pass = pass + eq_text("fold hook pat text", out, "Some(y)");
+  dhoro bodlano file: SynFile = syn_parse_file("struct S { x: i32 } fn f() { x }", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("visit-mut file edits", syn_visit_mut_file(&file, cb_rename_x, out, err), 2);
+  pass = pass + has_text("visit-mut file text", out, "y");
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input("struct S { x: i32 }", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold hook derive edits", syn_fold_hook_derive_input(&d, cb_rename_x, out, err), 1);
+  pass = pass + eq_text("fold hook derive text", out, "struct S { y: i32 }");
+  dhoro bodlano meta: SynMeta = syn_parse_meta("cfg(feature = \"x\")", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold rename meta ident", syn_fold_rename_ident_meta(&meta, "feature", "name", out, err), 1);
+  pass = pass + has_text("fold rename meta text", out, "name");
+  dhoro bodlano ty2: SynType = syn_parse_type("&'a str", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold rename lifetime count", syn_fold_rename_lifetime_type(&ty2, "'a", "'b", out, err), 1);
+  pass = pass + eq_text("fold rename lifetime text", out, "&'b str");
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("fold rename lifetime invalid", syn_fold_rename_lifetime_type(&ty2, "a", "'b", out, err), 0 - 1);
+  ferot pass;
+}
+// Step 9 nested meta iterator/callback cases (18)
+kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano meta: SynMeta = syn_parse_meta("derive(Debug, Clone, Copy)", err);
+  dhoro bodlano it: SynMetaIter = syn_meta_iter(&meta, err);
+  pass = pass + eq_num("meta iter count", it.count(), 3);
+  pass = pass + eq_num("meta iter remaining start", it.remaining(), 3);
+  dhoro bodlano first: SynMeta = it.next(err);
+  z = nijlekha_khali(out);
+  dhoro ok1: bul = first.path_text(out);
+  pass = pass + eq_text("meta iter first", out, "Debug");
+  pass = pass + eq_num("meta iter remaining after one", it.remaining(), 2);
+  dhoro bodlano second: SynMeta = it.poroborti(err);
+  z = nijlekha_khali(out);
+  dhoro ok2: bul = second.path_text(out);
+  pass = pass + eq_text("meta iter second banglish", out, "Clone");
+  dhoro bodlano third: SynMeta = it.next(err);
+  dhoro bodlano fourth: SynMeta = it.next(err);
+  pass = pass + eq_num("meta iter end empty", bul_num(fourth.is_empty()), 1);
+  pass = pass + eq_num("meta iter end err ok", err.kind(), 0);
+  dhoro rz: songkhya = it.reset();
+  pass = pass + eq_num("meta iter reset remaining", it.remaining(), 3);
+  pass = pass + eq_num("meta nested callback all", syn_meta_parse_nested(&meta, cb_keep_all, err), 3);
+  pass = pass + eq_num("meta nested callback early stop", syn_meta_parse_nested(&meta, cb_meta_stop_1, err), 2);
+  pass = pass + eq_num("meta nested callback error", syn_meta_parse_nested(&meta, cb_meta_error_0, err), 0 - 1);
+  dhoro bodlano cfg: SynMeta = syn_parse_meta("cfg_attr(feature = \"x\", derive(Debug))", err);
+  pass = pass + eq_num("meta nested cfg_attr count", syn_meta_parse_nested(&cfg, cb_keep_all, err), 2);
+  dhoro bodlano cit: SynMetaIter = syn_meta_iter_koro(&cfg, err);
+  dhoro bodlano c0: SynMeta = cit.next(err);
+  pass = pass + eq_num("meta nested cfg_attr first kind", c0.kind(), SYN_META_NAME_VALUE);
+  dhoro bodlano c1: SynMeta = cit.next(err);
+  pass = pass + eq_num("meta nested cfg_attr second kind", c1.kind(), SYN_META_LIST);
+  pass = pass + eq_num("meta nested recurse derive", syn_meta_parse_nested(&c1, cb_keep_all, err), 1);
+  dhoro bodlano path_meta: SynMeta = syn_parse_meta("inline", err);
+  dhoro bodlano pit: SynMetaIter = syn_meta_iter(&path_meta, err);
+  pass = pass + eq_num("meta iter non-list empty", bul_num(pit.is_empty()), 1);
+  ferot pass;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -2095,6 +2294,10 @@ kaj mul() -> songkhya {
   total = total + 21; pass = pass + meta_cases1(&bodlano err, &bodlano out);
   total = total + 22; pass = pass + meta_cases2(&bodlano err, &bodlano out);
   total = total + 19; pass = pass + meta_cases3(&bodlano err, &bodlano out);
+  total = total + 16; pass = pass + frontmatter_macro_cases(&bodlano err, &bodlano out);
+  total = total + 12; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
+  total = total + 22; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
+  total = total + 18; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

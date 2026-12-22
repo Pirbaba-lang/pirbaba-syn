@@ -115,6 +115,49 @@ kaj meta_demo(err: &bodlano SynError) -> songkhya {
   dhoro q5: songkhya = chhapao_line("");
   ferot 0;
 }
+kaj demo_rename_x(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == SYN_VISIT_IDENT {
+    dhoro bodlano t: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano t);
+    dhoro ok: bul = syn_mut_ctx_text(ctx, &bodlano t);
+    jodi nijlekha_doirgho(&t) == 1 {
+      jodi nijlekha_bait_e(&t, 0) == 120 {
+        dhoro r: bul = syn_mut_ctx_replace(ctx, "y");
+        ferot SYN_MUT_REPLACE;
+      }
+    }
+  }
+  ferot SYN_MUT_KEEP;
+}
+kaj demo_count_meta(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_MUT_KEEP;
+}
+// Step 9: frontmatter (none upstream), macro declarative,
+// nested meta callback, visit-mut hook.
+kaj step9_demo(err: &bodlano SynError) -> songkhya {
+  dhoro bodlano file: SynFile = syn_parse_file("macro twice($e:expr) { $e + $e } fn f() {}", err);
+  dhoro bodlano m0: SynItem = file.item(0);
+  dhoro bodlano mname: nijlekha = nijlekha_notun();
+  dhoro a1: songkhya = nijlekha_shuru(&bodlano mname);
+  dhoro ok1: bul = syn_item_macro_name(&m0, &bodlano mname);
+  dhoro bodlano meta: SynMeta = syn_parse_meta("derive(Debug, Clone, Copy)", err);
+  dhoro nested: songkhya = syn_meta_parse_nested(&meta, demo_count_meta, err);
+  dhoro bodlano e: SynExpr = syn_parse_expr("x + x", err);
+  dhoro bodlano mutated: nijlekha = nijlekha_notun();
+  dhoro a2: songkhya = nijlekha_shuru(&bodlano mutated);
+  dhoro edits: songkhya = syn_visit_mut_expr(&e, demo_rename_x, &bodlano mutated, err);
+  dhoro q1: songkhya = chhapao("step9: frontmatter=");
+  jodi syn_file_has_frontmatter(&file) { dhoro q2: songkhya = chhapao("some"); }
+  nahole { dhoro q3: songkhya = chhapao("none"); }
+  dhoro q4: songkhya = chhapao(" macro=");
+  dhoro q5: songkhya = nijlekha_chhapao(&mname);
+  dhoro q6: songkhya = chhapao(" nested=");
+  dhoro q7: songkhya = print_num(nested);
+  dhoro q8: songkhya = chhapao(" mut=");
+  dhoro q9: songkhya = nijlekha_chhapao(&mutated);
+  dhoro qa: songkhya = chhapao_line("");
+  ferot 0;
+}
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
@@ -199,6 +242,7 @@ kaj mul() -> songkhya {
   jodi dd != 0 { ferot dd; }
   dhoro vf: songkhya = visit_fold_demo(&bodlano err);
   dhoro md: songkhya = meta_demo(&bodlano err);
+  dhoro sd: songkhya = step9_demo(&bodlano err);
   jodi vf != 0 { ferot vf; }
   ferot 0;
 }

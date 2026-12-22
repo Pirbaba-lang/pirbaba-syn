@@ -389,3 +389,15 @@ literal form is not in the corpus — proc-macro2
 tokenizes it as a doc token, the Pirbaba lexer emits
 `#` + bracket group (token-layer deviation); the meta
 layer handles it and it is unit-tested.
+
+Step 9 additions: the `FILE` line gains
+`frontmatter=<none|some>` (oracle reads
+`file.frontmatter`; syn 3.0.10 always reports `none`),
+and a VISITMUT section (`VISITMUT total=` +
+`VISITMUTCOUNT <KindName> <n>` + `VISITMUTHASH`) follows
+VISIT: the oracle walks real `syn::visit_mut::VisitMut`
+(same kind ids; `visit_attributes_mut`, the one extra
+method, recurses unrecorded), the Pirbaba side emits its
+event stream. Corpus snippets 30 (frontmatter fence:
+token lines + `FILE_ERROR` on both sides) and 31 (macro
+declarative verbatim + macro_rules) join: 98 files.

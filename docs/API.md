@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 8 (0.8.0)
+# API — pirbaba-syn Step 9 (0.9.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -448,3 +448,56 @@ Pirbaba has no type alias (pirbaba-clap CL1).
   LitStr::parse equivalents (string/raw-string lits
   only; suffix errors after a successful parse, like
   upstream; inner spans relative to the value text).
+
+## Hooks, frontmatter, macro declarative (Step 9)
+
+Callback shape everywhere: `kaj(ctx, index, kind) ->
+songkhya` returning an action constant (`SYN_MUT_KEEP`
+0, `SYN_MUT_SKIP` 1, `SYN_MUT_REPLACE` 2,
+`SYN_MUT_REMOVE` 3, `SYN_MUT_STOP` 4, `SYN_MUT_ERROR`
+5; `SYN_FOLD_*` aliases). `ctx` is a word buffer the
+library fills before each call; read it with the
+`syn_*_ctx_*` helpers, never raw words.
+
+- Frontmatter: `syn_file_has_frontmatter(&file) -> bul`
+  (always false on parsed files — syn 3.0.10 never
+  populates `File.frontmatter`; a `---` fence is a
+  parse error), `syn_file_frontmatter_text(&file, out)
+  -> bul`. Banglish `syn_file_frontmatter_ache`, Bangla
+  `সিন_ফাইল_ফ্রন্টম্যাটার_আছে`.
+- Macro declarative: `macro name(params) { body }` is
+  an Item::Verbatim item (upstream `parse_macro2`);
+  `syn_item_is_macro_declarative(&item)`,
+  `syn_item_macro_name/params/body(&item, out)`,
+  `syn_item_macro_params_delim(&item)`.
+- Visit hooks: `syn_visit_each(&visit, cb) -> delivered`
+  (STOP ends early, SKIP prunes the subtree),
+  `syn_visit_prune(&visit, cb) -> SynVisit` (materialized
+  pruned stream). Ctx: `syn_visit_ctx_kind/depth/index/
+  line/col/name/text`. Banglish `syn_visit_protteke`,
+  `syn_visit_chhantai_koro`.
+- Visit-mut / fold hooks (token callback walk, ctx
+  classified by visit kind: ident, lifetime, literal
+  kinds, token-stream group, doc meta; punct kind 0):
+  `syn_visit_mut_file/expr/pat/type/path/derive_input/meta
+  (&node, cb, out, err) -> edits | -1` and the same set
+  as `syn_fold_hook_*`. Actions: KEEP, SKIP (group kept
+  whole, no descent), REPLACE (set replacement first
+  with `syn_mut_ctx_replace(ctx, "...")` /
+  `syn_fold_ctx_replace`), REMOVE, STOP (rest unchanged),
+  ERROR (-1 + err). Output reprinted and reparsed;
+  reparse failure is -1 with `out` untouched. Ctx:
+  `syn_mut_ctx_kind/depth/occurrence/token_kind/
+  delimiter/text` (+ `syn_fold_ctx_*` aliases).
+- Fold convenience: `syn_fold_rename_lifetime_type/expr/
+  file(&node, "'a", "'b", out, err)`,
+  `syn_fold_rename_ident_meta(&meta, old, new, out, err)`.
+- Nested meta: `syn_meta_iter(&meta, err) -> SynMetaIter`
+  with `count/index/remaining/reset/next(err)` (empty
+  handle at end, err ok; Banglish `poroborti`,
+  `syn_meta_iter_koro`); `syn_meta_parse_nested(&meta,
+  cb, err) -> delivered | -1` (STOP = early success,
+  ERROR = -1; recurse on list items for nesting). Ctx:
+  `syn_meta_ctx_index/kind/meta/path`. Banglish
+  `syn_meta_nested_parse_koro`, Bangla
+  `সিন_মেটা_নেস্টেড_পার্স_করো`.

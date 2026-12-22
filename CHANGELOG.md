@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.9.0 — Step 9: remaining gaps (2026-12-22)
+
+- Frontmatter, upstream-exact: syn 3.0.10's `Frontmatter`
+  is an empty `#[non_exhaustive]` placeholder and
+  `parse_file` always sets it `None` — a leading `---`
+  cargo fence is a parse error upstream. Mirrored:
+  `syn_file_has_frontmatter` (always false on parsed
+  files) + `syn_file_frontmatter_text`, leading-punct
+  items rejected, dump `FILE ... frontmatter=none`,
+  corpus snippet 30 (frontmatter error parity). Visit
+  coverage stays 187/189 emitted kinds: Frontmatter and
+  TypeGroup/ExprGroup cannot arise from source text,
+  upstream included.
+- Visit hooks: `syn_visit_each` (callback per event,
+  `SYN_MUT_STOP` early exit, `SYN_MUT_SKIP` subtree
+  pruning) + `syn_visit_prune` (materialized pruned
+  stream), ctx helpers `syn_visit_ctx_*`.
+- Visit-mut + fold hooks: token callback walk
+  `syn_visit_mut_file/expr/pat/type/path/derive_input/meta`
+  and `syn_fold_hook_*` (same engine): ctx classified by
+  visit kind (ident/lifetime/lit kinds/token-stream
+  group/doc), actions keep/skip-group/replace/remove/
+  stop/error, `syn_mut_ctx_replace`, reprint+reparse
+  validation, edits counted. Plus
+  `syn_fold_rename_lifetime_type/expr/file` and
+  `syn_fold_rename_ident_meta`. Deviation: one hook
+  with kind in ctx instead of 189 per-node methods;
+  token-level mutation; macro tokens walked.
+- `parse_nested_meta` equivalent: `SynMetaIter`
+  (`syn_meta_iter`, `next`/`poroborti`, `remaining`,
+  `reset`; early stop by not calling) +
+  `syn_meta_parse_nested` callback (stop/error).
+- Macro declarative `macro name(params) { body }`:
+  Item::Verbatim like upstream `parse_macro2`, with
+  name/params/body/params-delim accessors; corpus
+  snippet 31. `macro broken;` rejected.
+- Differential: FILE frontmatter field + VISITMUT
+  total/counts/hash vs real `syn::visit_mut` (oracle
+  features visit-mut + fold), corpus 96 -> 98 files.
+- +68 in-binary cases (994 -> 1062), demo `step9:` line,
+  `run_tests.sh` 15 -> 16 checks. SY2 workaround kept.
+
 ## 0.8.0 — Step 8: Meta structured parsing (2026-12-22)
 
 - Structured `SynMeta` / `SynAttribute` (syn

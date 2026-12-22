@@ -15,7 +15,7 @@ byabohar dump_expr;
 //
 // Format: indent = 2 spaces per depth. Top level:
 //   DUMP1 / TOKENS / token lines (depth 1) /
-//   FILE shebang=<hex|-> attrs=<n> / attr lines (depth 1) /
+//   FILE shebang=<hex|-> frontmatter=<none|some> attrs=<n> / attr lines (depth 1) /
 //   ITEMS <n> / item trees (depth 1) /
 //   VISIT total=<n> / VISITCOUNT lines / VISITHASH <n>
 //   (Step 7, parsed files only)
@@ -834,7 +834,28 @@ kaj dump_visit(out: &bodlano nijlekha, file: &SynFile) -> songkhya {
     kind = kind + 1;
   }
   dhoro c: songkhya = emitn(out, 0, "VISITHASH ", dump_visit_hash(&vis));
+  // Step 9 VISITMUT: oracle counts syn::visit_mut over
+  // the same kind ids; pirbaba-syn emits its event
+  // stream (the visit-mut hook walk shares it).
+  dhoro d: songkhya = emitn(out, 0, "VISITMUT total=", vis.count());
+  dhoro bodlano kind2: songkhya = 1;
+  jotokkhon kind2 <= 189 {
+    dhoro e: songkhya = dump_visitmut_count(out, &vis, kind2);
+    kind2 = kind2 + 1;
+  }
+  dhoro f: songkhya = emitn(out, 0, "VISITMUTHASH ", dump_visit_hash(&vis));
   ferot 0;
+}
+kaj dump_visitmut_count(out: &bodlano nijlekha, vis: &SynVisit, kind: songkhya) -> songkhya {
+  dhoro c: songkhya = vis.count_kind(kind);
+  jodi c == 0 { ferot 0; }
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = syn_visit_kind_name(kind, &bodlano name);
+  dhoro a: songkhya = begin1(out, 0, "VISITMUTCOUNT ");
+  dhoro b: songkhya = addn(out, &name);
+  dhoro d: songkhya = add(out, " ");
+  dhoro e: songkhya = addnum(out, c);
+  ferot nl(out);
 }
 
 // ---------- main ----------
@@ -930,6 +951,9 @@ kaj mul() -> songkhya {
   } nahole {
     dhoro o11: songkhya = hexslice(&bodlano out, &shebang, 0, nijlekha_doirgho(&shebang));
   }
+  dhoro o12a: songkhya = add(&bodlano out, " frontmatter=");
+  jodi syn_file_has_frontmatter(&file) { dhoro o12b: songkhya = add(&bodlano out, "some"); }
+  nahole { dhoro o12c: songkhya = add(&bodlano out, "none"); }
   dhoro o12: songkhya = add(&bodlano out, " attrs=");
   dhoro o13: songkhya = addnum(&bodlano out, file.attr_count());
   dhoro o14: songkhya = nl(&bodlano out);

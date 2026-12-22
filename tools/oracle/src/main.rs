@@ -2505,6 +2505,256 @@ visit_counter_impl!(
     (189, visit_where_predicate, syn::WherePredicate),
 );
 
+// Step 9: visit_mut counter, same kind ids as visit.
+// visit_attributes_mut (the one extra VisitMut method)
+// recurses without recording: pirbaba-syn's event stream
+// has no attributes-vector kind, upstream visit neither.
+struct VisitMutCounter {
+    depth: i64,
+    events: Vec<(i64, i64)>,
+}
+macro_rules! visit_mut_counter_impl {
+    ($(($id:expr, $method:ident, $ty:ty)),* $(,)?) => {
+        impl syn::visit_mut::VisitMut for VisitMutCounter {
+            $(
+                fn $method(&mut self, node: &mut $ty) {
+                    self.events.push(($id, self.depth));
+                    self.depth += 1;
+                    syn::visit_mut::$method(self, node);
+                    self.depth -= 1;
+                }
+            )*
+            fn visit_token_stream_mut(&mut self, _node: &mut proc_macro2::TokenStream) {
+                self.events.push((152, self.depth));
+            }
+            fn visit_attributes_mut(&mut self, node: &mut Vec<syn::Attribute>) {
+                syn::visit_mut::visit_attributes_mut(self, node);
+            }
+        }
+    };
+}
+visit_mut_counter_impl!(
+    (1, visit_abi_mut, syn::Abi),
+    (2, visit_angle_bracketed_generic_arguments_mut, syn::AngleBracketedGenericArguments),
+    (3, visit_arm_mut, syn::Arm),
+    (4, visit_assoc_const_mut, syn::AssocConst),
+    (5, visit_assoc_type_mut, syn::AssocType),
+    (6, visit_attr_style_mut, syn::AttrStyle),
+    (7, visit_attribute_mut, syn::Attribute),
+    (8, visit_bin_op_mut, syn::BinOp),
+    (9, visit_block_mut, syn::Block),
+    (10, visit_bound_lifetimes_mut, syn::BoundLifetimes),
+    (11, visit_captured_param_mut, syn::CapturedParam),
+    (12, visit_const_param_mut, syn::ConstParam),
+    (13, visit_constraint_mut, syn::Constraint),
+    (14, visit_data_mut, syn::Data),
+    (15, visit_data_enum_mut, syn::DataEnum),
+    (16, visit_data_struct_mut, syn::DataStruct),
+    (17, visit_data_union_mut, syn::DataUnion),
+    (18, visit_derive_input_mut, syn::DeriveInput),
+    (19, visit_expr_mut, syn::Expr),
+    (20, visit_expr_array_mut, syn::ExprArray),
+    (21, visit_expr_assign_mut, syn::ExprAssign),
+    (22, visit_expr_async_mut, syn::ExprAsync),
+    (23, visit_expr_await_mut, syn::ExprAwait),
+    (24, visit_expr_binary_mut, syn::ExprBinary),
+    (25, visit_expr_block_mut, syn::ExprBlock),
+    (26, visit_expr_break_mut, syn::ExprBreak),
+    (27, visit_expr_call_mut, syn::ExprCall),
+    (28, visit_expr_cast_mut, syn::ExprCast),
+    (29, visit_expr_closure_mut, syn::ExprClosure),
+    (30, visit_expr_const_mut, syn::ExprConst),
+    (31, visit_expr_continue_mut, syn::ExprContinue),
+    (32, visit_expr_field_mut, syn::ExprField),
+    (33, visit_expr_for_loop_mut, syn::ExprForLoop),
+    (34, visit_expr_group_mut, syn::ExprGroup),
+    (35, visit_expr_if_mut, syn::ExprIf),
+    (36, visit_expr_index_mut, syn::ExprIndex),
+    (37, visit_expr_infer_mut, syn::ExprInfer),
+    (38, visit_expr_let_mut, syn::ExprLet),
+    (39, visit_expr_lit_mut, syn::ExprLit),
+    (40, visit_expr_loop_mut, syn::ExprLoop),
+    (41, visit_expr_macro_mut, syn::ExprMacro),
+    (42, visit_expr_match_mut, syn::ExprMatch),
+    (43, visit_expr_method_call_mut, syn::ExprMethodCall),
+    (44, visit_expr_paren_mut, syn::ExprParen),
+    (45, visit_expr_path_mut, syn::ExprPath),
+    (46, visit_expr_range_mut, syn::ExprRange),
+    (47, visit_expr_raw_addr_mut, syn::ExprRawAddr),
+    (48, visit_expr_reference_mut, syn::ExprReference),
+    (49, visit_expr_repeat_mut, syn::ExprRepeat),
+    (50, visit_expr_return_mut, syn::ExprReturn),
+    (51, visit_expr_struct_mut, syn::ExprStruct),
+    (52, visit_expr_try_mut, syn::ExprTry),
+    (53, visit_expr_try_block_mut, syn::ExprTryBlock),
+    (54, visit_expr_tuple_mut, syn::ExprTuple),
+    (55, visit_expr_unary_mut, syn::ExprUnary),
+    (56, visit_expr_unsafe_mut, syn::ExprUnsafe),
+    (57, visit_expr_while_mut, syn::ExprWhile),
+    (58, visit_expr_yield_mut, syn::ExprYield),
+    (59, visit_field_mut, syn::Field),
+    (60, visit_field_pat_mut, syn::FieldPat),
+    (61, visit_field_value_mut, syn::FieldValue),
+    (62, visit_fields_mut, syn::Fields),
+    (63, visit_fields_named_mut, syn::FieldsNamed),
+    (64, visit_fields_unnamed_mut, syn::FieldsUnnamed),
+    (65, visit_file_mut, syn::File),
+    (66, visit_fn_arg_mut, syn::FnArg),
+    (67, visit_fn_ptr_variadic_mut, syn::FnPtrVariadic),
+    (68, visit_foreign_item_mut, syn::ForeignItem),
+    (69, visit_foreign_item_fn_mut, syn::ForeignItemFn),
+    (70, visit_foreign_item_macro_mut, syn::ForeignItemMacro),
+    (71, visit_foreign_item_static_mut, syn::ForeignItemStatic),
+    (72, visit_foreign_item_type_mut, syn::ForeignItemType),
+    (73, visit_frontmatter_mut, syn::Frontmatter),
+    (74, visit_generic_argument_mut, syn::GenericArgument),
+    (75, visit_generic_param_mut, syn::GenericParam),
+    (76, visit_generics_mut, syn::Generics),
+    (77, visit_ident_mut, proc_macro2::Ident),
+    (78, visit_impl_item_mut, syn::ImplItem),
+    (79, visit_impl_item_const_mut, syn::ImplItemConst),
+    (80, visit_impl_item_fn_mut, syn::ImplItemFn),
+    (81, visit_impl_item_macro_mut, syn::ImplItemMacro),
+    (82, visit_impl_item_type_mut, syn::ImplItemType),
+    (83, visit_index_mut, syn::Index),
+    (84, visit_item_mut, syn::Item),
+    (85, visit_item_const_mut, syn::ItemConst),
+    (86, visit_item_enum_mut, syn::ItemEnum),
+    (87, visit_item_extern_crate_mut, syn::ItemExternCrate),
+    (88, visit_item_fn_mut, syn::ItemFn),
+    (89, visit_item_foreign_mod_mut, syn::ItemForeignMod),
+    (90, visit_item_impl_mut, syn::ItemImpl),
+    (91, visit_item_macro_mut, syn::ItemMacro),
+    (92, visit_item_mod_mut, syn::ItemMod),
+    (93, visit_item_static_mut, syn::ItemStatic),
+    (94, visit_item_struct_mut, syn::ItemStruct),
+    (95, visit_item_trait_mut, syn::ItemTrait),
+    (96, visit_item_trait_alias_mut, syn::ItemTraitAlias),
+    (97, visit_item_type_mut, syn::ItemType),
+    (98, visit_item_union_mut, syn::ItemUnion),
+    (99, visit_item_use_mut, syn::ItemUse),
+    (100, visit_label_mut, syn::Label),
+    (101, visit_lifetime_mut, syn::Lifetime),
+    (102, visit_lifetime_param_mut, syn::LifetimeParam),
+    (103, visit_lit_mut, syn::Lit),
+    (104, visit_lit_bool_mut, syn::LitBool),
+    (105, visit_lit_byte_mut, syn::LitByte),
+    (106, visit_lit_byte_str_mut, syn::LitByteStr),
+    (107, visit_lit_char_mut, syn::LitChar),
+    (108, visit_lit_cstr_mut, syn::LitCStr),
+    (109, visit_lit_float_mut, syn::LitFloat),
+    (110, visit_lit_int_mut, syn::LitInt),
+    (111, visit_lit_str_mut, syn::LitStr),
+    (112, visit_local_mut, syn::Local),
+    (113, visit_local_init_mut, syn::LocalInit),
+    (114, visit_macro_mut, syn::Macro),
+    (115, visit_macro_delimiter_mut, syn::MacroDelimiter),
+    (116, visit_member_mut, syn::Member),
+    (117, visit_meta_mut, syn::Meta),
+    (118, visit_meta_list_mut, syn::MetaList),
+    (119, visit_meta_name_value_mut, syn::MetaNameValue),
+    (120, visit_named_arg_mut, syn::NamedArg),
+    (121, visit_parenthesized_generic_arguments_mut, syn::ParenthesizedGenericArguments),
+    (122, visit_pat_mut, syn::Pat),
+    (123, visit_pat_guard_mut, syn::PatGuard),
+    (124, visit_pat_ident_mut, syn::PatIdent),
+    (125, visit_pat_or_mut, syn::PatOr),
+    (126, visit_pat_paren_mut, syn::PatParen),
+    (127, visit_pat_reference_mut, syn::PatReference),
+    (128, visit_pat_rest_mut, syn::PatRest),
+    (129, visit_pat_slice_mut, syn::PatSlice),
+    (130, visit_pat_struct_mut, syn::PatStruct),
+    (131, visit_pat_tuple_mut, syn::PatTuple),
+    (132, visit_pat_tuple_struct_mut, syn::PatTupleStruct),
+    (133, visit_pat_type_mut, syn::PatType),
+    (134, visit_pat_wild_mut, syn::PatWild),
+    (135, visit_path_mut, syn::Path),
+    (136, visit_path_arguments_mut, syn::PathArguments),
+    (137, visit_path_segment_mut, syn::PathSegment),
+    (138, visit_pointer_mutability_mut, syn::PointerMutability),
+    (139, visit_precise_capture_mut, syn::PreciseCapture),
+    (140, visit_predicate_lifetime_mut, syn::PredicateLifetime),
+    (141, visit_predicate_type_mut, syn::PredicateType),
+    (142, visit_qself_mut, syn::QSelf),
+    (143, visit_range_limits_mut, syn::RangeLimits),
+    (144, visit_receiver_mut, syn::Receiver),
+    (145, visit_receiver_kind_mut, syn::ReceiverKind),
+    (146, visit_return_type_mut, syn::ReturnType),
+    (147, visit_safety_mut, syn::Safety),
+    (148, visit_signature_mut, syn::Signature),
+    (149, visit_static_mutability_mut, syn::StaticMutability),
+    (150, visit_stmt_mut, syn::Stmt),
+    (151, visit_stmt_macro_mut, syn::StmtMacro),
+    (153, visit_trait_bound_mut, syn::TraitBound),
+    (154, visit_trait_item_mut, syn::TraitItem),
+    (155, visit_trait_item_const_mut, syn::TraitItemConst),
+    (156, visit_trait_item_fn_mut, syn::TraitItemFn),
+    (157, visit_trait_item_macro_mut, syn::TraitItemMacro),
+    (158, visit_trait_item_type_mut, syn::TraitItemType),
+    (159, visit_type_mut, syn::Type),
+    (160, visit_type_array_mut, syn::TypeArray),
+    (161, visit_type_fn_ptr_mut, syn::TypeFnPtr),
+    (162, visit_type_group_mut, syn::TypeGroup),
+    (163, visit_type_impl_trait_mut, syn::TypeImplTrait),
+    (164, visit_type_infer_mut, syn::TypeInfer),
+    (165, visit_type_macro_mut, syn::TypeMacro),
+    (166, visit_type_never_mut, syn::TypeNever),
+    (167, visit_type_param_mut, syn::TypeParam),
+    (168, visit_type_param_bound_mut, syn::TypeParamBound),
+    (169, visit_type_paren_mut, syn::TypeParen),
+    (170, visit_type_path_mut, syn::TypePath),
+    (171, visit_type_ptr_mut, syn::TypePtr),
+    (172, visit_type_reference_mut, syn::TypeReference),
+    (173, visit_type_slice_mut, syn::TypeSlice),
+    (174, visit_type_trait_object_mut, syn::TypeTraitObject),
+    (175, visit_type_tuple_mut, syn::TypeTuple),
+    (176, visit_un_op_mut, syn::UnOp),
+    (177, visit_use_glob_mut, syn::UseGlob),
+    (178, visit_use_group_mut, syn::UseGroup),
+    (179, visit_use_name_mut, syn::UseName),
+    (180, visit_use_path_mut, syn::UsePath),
+    (181, visit_use_rename_mut, syn::UseRename),
+    (182, visit_use_tree_mut, syn::UseTree),
+    (183, visit_variadic_mut, syn::Variadic),
+    (184, visit_variant_mut, syn::Variant),
+    (185, visit_vis_restricted_mut, syn::VisRestricted),
+    (186, visit_visibility_mut, syn::Visibility),
+    (187, visit_where_clause_mut, syn::WhereClause),
+    (188, visit_where_clause_placement_mut, syn::WhereClausePlacement),
+    (189, visit_where_predicate_mut, syn::WherePredicate),
+);
+fn dump_visit_mut(out: &mut Out, file: &mut File) {
+    use syn::visit_mut::VisitMut as _;
+    let mut counter = VisitMutCounter {
+        depth: 0,
+        events: Vec::new(),
+    };
+    counter.visit_file_mut(file);
+    out.line(0, &format!("VISITMUT total={}", counter.events.len()));
+    let mut counts = [0i64; 190];
+    for (kind, _depth) in &counter.events {
+        counts[*kind as usize] += 1;
+    }
+    for kind in 1..=189i64 {
+        let count = counts[kind as usize];
+        if count > 0 {
+            out.line(
+                0,
+                &format!(
+                    "VISITMUTCOUNT {} {}",
+                    VISIT_KIND_NAMES[(kind - 1) as usize],
+                    count
+                ),
+            );
+        }
+    }
+    let mut hash: i64 = 0;
+    for (kind, depth) in &counter.events {
+        hash = (hash * 131 + kind * 17 + depth) % 1_000_000_007;
+    }
+    out.line(0, &format!("VISITMUTHASH {}", hash));
+}
+
 fn dump_visit(out: &mut Out, file: &File) {
     use syn::visit::Visit as _;
     let mut counter = VisitCounter {
@@ -2595,7 +2845,7 @@ fn main() {
     // syn parses the original text (shebang included); its shebang
     // field is cross-checked only via our own detection above, which
     // is what the dump reports (both sides detect identically).
-    let file = match syn::parse_file(&text) {
+    let mut file = match syn::parse_file(&text) {
         Ok(file) => file,
         Err(_) => {
             out.line(0, "FILE_ERROR");
@@ -2610,7 +2860,12 @@ fn main() {
     };
     out.line(
         0,
-        &format!("FILE shebang={} attrs={}", shebang_hex, file.attrs.len()),
+        &format!(
+            "FILE shebang={} frontmatter={} attrs={}",
+            shebang_hex,
+            if file.frontmatter.is_some() { "some" } else { "none" },
+            file.attrs.len()
+        ),
     );
     dump_attrs(&mut out, 1, &file.attrs);
     out.line(0, &format!("ITEMS {}", file.items.len()));
@@ -2618,5 +2873,6 @@ fn main() {
         dump_item(&mut out, 1, item);
     }
     dump_visit(&mut out, &file);
+    dump_visit_mut(&mut out, &mut file);
     print!("{}", out.buf);
 }

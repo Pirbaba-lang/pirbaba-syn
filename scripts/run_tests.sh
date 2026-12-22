@@ -1,5 +1,5 @@
 #!/bin/sh
-# pirbaba-syn Steps 1-8 tests: build demo + in-binary cases,
+# pirbaba-syn Steps 1-9 tests: build demo + in-binary cases,
 # then assert stdout / exit codes.
 # Usage: PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
 #        sh scripts/run_tests.sh
@@ -49,6 +49,7 @@ check "demo derive"     0 "derive: Struct Pair derives=2 Debug,Clone impl=<'a, T
 check "demo visit"      0 "visit: events=" - examples/demo/demo
 check "demo fold"       0 "fold: total + total" - examples/demo/demo
 check "demo meta"       0 "meta: cfg_attr items=2 gated derives=2" - examples/demo/demo
+check "demo step9"      0 "step9: frontmatter=none macro=twice nested=3 mut=y + y" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
