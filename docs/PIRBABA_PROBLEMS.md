@@ -258,7 +258,18 @@ DeriveInput / split_for_impl on released Pirbaba 0.12.0.
 New Pirbaba functions were kept small (SY1 workaround:
 split functions, no large consumer function; the dump
 tool gained 8 small derive functions and 3 call lines in
-`dump_item`). No new compiler/stdlib problem is claimed
-until the Step 6 CI run verdict is recorded here; SY1
-remains open upstream and is not re-filed. Inherited
-CL1/CL36/CL45 unchanged.
+`dump_item`). No new compiler/stdlib problems hit while
+writing Step 6. CI green on commit 5175a6a, run
+51040911016, both jobs, Pirbaba 0.12.0 pinned:
+in-binary cases PASS 846/846, `run_tests.sh` 12/12,
+differential exact 94 / allowlisted 0 / divergent 0
+(corpus 94 files / 38,153 lines / 1,232,687 bytes). The
+first Step 6 run (51040543343, commit a176d31) was red
+for our own bugs (where trailing comma, corpus precise
+capturing in a where bound, one wrong test expectation)
+and incidentally ran on Pirbaba 0.13.0, published
+mid-step, because CI then installed the latest release;
+CI was then pinned to 0.12.0 to finish Step 6 as
+briefed. SY1 remains open upstream and is not re-filed;
+its 0.13.0 isolation probe belongs to the re-pin slice.
+Inherited CL1/CL36/CL45 unchanged.

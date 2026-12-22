@@ -148,8 +148,13 @@ both layers' cores:
   as token lines, fields/variants with attrs and defaults)
   and three derive corpus snippets; field/variant attrs are
   compared there even though the `MEMBER` section still
-  omits them. Measured results are recorded in
-  [docs/DIFF.md](docs/DIFF.md) / [docs/PARITY.md](docs/PARITY.md).
+  omits them. Measured (CI run 51040911016, commit
+  5175a6a, both jobs green, Pirbaba 0.12.0 pinned):
+  corpus 94 files / 38,153 lines / 1,232,687 bytes
+  (27 snippets + the same 67 real files); **exact 94,
+  allowlisted 0, divergent 0**. Regression:
+  `run_tests.sh` 12/12, in-binary cases PASS 846/846
+  (757 Step 5 regression + 89 new).
 
 ## Quickstart (English)
 

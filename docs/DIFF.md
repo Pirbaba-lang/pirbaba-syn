@@ -208,12 +208,31 @@ only in that encoded form, not proven equal in full;
 visit/fold, structured meta parsing and `LitStr::parse`
 remain missing (see [PARITY.md](PARITY.md)).
 
-## Measured results (Step 6)
+## Measured results (Step 6 close, Pirbaba 0.12.0)
 
-Recorded after the Step 6 CI run (DERIVE subtree + 3
-derive snippets; corpus expected 94 files = 27 snippets +
-the same 67 real files). Until that run is green this
-section claims no numbers.
+CI run 51040911016, commit 5175a6a, both jobs green,
+Pirbaba 0.12.0 pinned (`PIRBABA_VERSION=0.12.0`):
+
+- Corpus: 94 files, 38,153 lines, 1,232,687 bytes
+  (27 snippet files + top-level `src/*.rs` of syn 3.0.10 /
+  quote 1.0.47 / proc-macro2 1.0.107, fetched in CI).
+- **Exact 94, allowlisted 0, divergent 0.** The allowlist
+  is empty. Every struct/enum/union item in the corpus
+  now also compares its DERIVE subtree.
+- Progression: first Step 6 compare exact 91 /
+  divergent 3 (run 51040543343, commit a176d31; that run
+  installed Pirbaba 0.13.0, published mid-step, because
+  CI then took the latest release) -> fix batch exact 94
+  / divergent 0 on pinned 0.12.0 (51040911016). The three
+  divergences were the three new snippets: where-clause
+  trailing comma missing from WHERE_CLAUSE tokens
+  (25/26) and a snippet using precise capturing in a
+  where bound, which upstream syn rejects there (27).
+- Regression: `run_tests.sh` 12/12, in-binary cases
+  PASS 846/846 (757 + 89 derive cases).
+
+The Pirbaba 0.13.0 re-pin is a separate labelled slice
+after this close; its verdict is recorded when it runs.
 
 ## How to run
 

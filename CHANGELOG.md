@@ -38,18 +38,32 @@
   there even though the MEMBER section still omits them;
   enum MEMBER variant vis is hardcoded `inherited`
   (upstream discards variant vis) and named variant
-  fields dump their real vis. Allowlist stays empty;
-  measured CI results are recorded in `docs/DIFF.md`.
-- +89 in-binary cases (757 -> 846 expected: derive
+  fields dump their real vis. Allowlist stays empty.
+  Measured (CI run 51040911016, commit 5175a6a, both
+  jobs green, Pirbaba 0.12.0 pinned): corpus 94 files /
+  38,153 lines / 1,232,687 bytes (27 snippets + 67 real
+  files); exact 94, allowlisted 0, divergent 0.
+  Progression: first compare exact 91 / divergent 3
+  (run 51040543343; that run got Pirbaba 0.13.0,
+  published mid-step, before CI was pinned to 0.12.0 to
+  finish Step 6 as briefed) -> fix batch 94/0. Fix-batch
+  bugs were ours: where-clause trailing comma dropped
+  from split tokens, precise capturing used in a where
+  bound in a corpus snippet (upstream rejects it there),
+  and a test expecting `where T: Clone(T);` to reject
+  (upstream parses it as a parenthesized bound).
+- +89 in-binary cases (757 -> 846: derive
   struct/union/attrs/fields 35, enum/variants 20,
-  generics/split/errors 34) and one demo line
-  (`derive: Struct Pair derives=2 Debug,Clone
-  impl=<'a, T: Clone> ty=<'a, T>`), `run_tests.sh`
-  11 -> 12 checks. Counts are CI-proven only once the
-  Step 6 run is green; see `docs/DIFF.md`.
-- Stayed on released Pirbaba 0.12.0 (0.13 re-pin is a
-  later gate; pirbaba-syn was not in that re-pin list).
-  No registry publish/signing in this step.
+  generics/split/errors 34; PASS 846/846 in the green
+  run above) and one demo line (`derive: Struct Pair
+  derives=2 Debug,Clone impl=<'a, T: Clone>
+  ty=<'a, T>`), `run_tests.sh` 11 -> 12 checks (12/12).
+  Library 10,828 lines; dump main.prr 916 lines; oracle
+  2,047 lines of Rust.
+- Stayed on released Pirbaba 0.12.0 for the Step 6
+  proof (CI pinned after 0.13.0 published mid-step; the
+  0.13.0 re-pin + SY1-vs-0.13 probe is the next labelled
+  slice). No registry publish/signing in this step.
 
 ## 0.5.0 — Step 5 (2026-12-22)
 

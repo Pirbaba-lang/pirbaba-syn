@@ -7,8 +7,9 @@ layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
 see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl**.
 Package 0.6.0,
-requires Pirbaba >= 0.12 (compiler 0.13 unreleased at ship
-time; built only on released Pirbaba). This is not full syn
+requires Pirbaba >= 0.12 (Step 6 proven on pinned
+released Pirbaba 0.12.0; 0.13.0 was published mid-step
+and its re-pin is the next labelled slice). This is not full syn
 parity. DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
 different API spelling, or implemented without a dedicated
@@ -267,8 +268,23 @@ rejected with upstream's message, trailing tokens an
 error. `FieldModifiers` is empty upstream in 3.0.10, so
 no mutability/safety surface exists to expose. Three
 derive corpus snippets (25/26/27) join the differential
-corpus; measured results are recorded in
-[DIFF.md](DIFF.md) after the Step 6 CI run.
+corpus. Measured (CI run 51040911016, commit 5175a6a,
+both jobs green, Pirbaba 0.12.0 pinned): corpus 94
+files / 38,153 lines / 1,232,687 bytes (27 snippets +
+67 real files); **exact 94, allowlisted 0, divergent
+0**; `run_tests.sh` 12/12; in-binary cases PASS 846/846
+(757 regression + 89 new). First Step 6 compare (run
+51040543343, commit a176d31) was exact 91 / divergent 3
+and cases 845/846 — and, because CI then installed the
+latest release, it ran on Pirbaba 0.13.0, published
+mid-step; the fix batch pinned CI to 0.12.0 to finish
+Step 6 as briefed before the separate 0.13.0 re-pin
+slice. Fix-batch bugs were ours: where-clause trailing
+comma dropped from split tokens, a corpus snippet using
+precise capturing in a where bound (upstream rejects
+it there), and a test expecting `where T: Clone(T);` to
+reject (upstream parses `Clone(T)` as a parenthesized
+bound, unit struct).
 
 ## Step 6 deviations (documented, deliberate)
 
