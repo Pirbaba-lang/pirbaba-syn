@@ -61,3 +61,29 @@ pub fn async_closure_arm() -> i32 {
         }
     }
 }
+
+pub struct gen {
+    pub x: i32,
+}
+
+pub fn gen_struct_literal() -> i32 {
+    let l = gen { x: 5 };
+    l.x
+}
+
+pub fn for_range_open() -> i32 {
+    let mut total = 0;
+    for i in 0.. {
+        total += i;
+        break;
+    }
+    total
+}
+
+use ::{self as root};
+
+#[derive(Debug, Self)]
+pub struct DeriveSelf;
+
+#[doc = 'x']
+pub struct DocChar;

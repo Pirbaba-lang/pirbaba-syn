@@ -5744,6 +5744,16 @@ kaj sy3_can_start_expr(p: songkhya) -> songkhya {
   }
   ferot 0;
 }
+// range end: in no-struct-literal position (for/while
+// header) a brace group is the body, not the range end:
+// `for i in 0.. { .. }`
+kaj sy3_range_end_ok(p: songkhya, ctx: songkhya) -> songkhya {
+  jodi sy3_can_start_expr(p) == 0 { ferot 0; }
+  jodi ctx == 1 {
+    jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE { ferot 0; }
+  }
+  ferot 1;
+}
 // structured Expr from a token range, or 0 when the range
 // is not exactly one expression (caller keeps raw text)
 kaj sy3_expr_from_range(stream: songkhya, a: songkhya, b: songkhya) -> songkhya {
@@ -6614,7 +6624,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
             dhoro fl: songkhya = sy_node_flag(node3, SYN_EFLAG_CLOSED_RANGE);
           }
           dhoro z6c: songkhya = sy_wset(node3, 6, lhs);
-          jodi sy3_can_start_expr(p) == 1 {
+          jodi sy3_range_end_ok(p, ctx) == 1 {
             dhoro end_expr: songkhya = sy3_parse_expr_prec(p, ctx, 3);
             jodi end_expr == 0 { ferot 0; }
             dhoro z7c: songkhya = sy_wset(node3, 7, end_expr);
@@ -6644,7 +6654,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
           dhoro fl2: songkhya = sy_node_flag(node5, SYN_EFLAG_CLOSED_RANGE);
         }
         dhoro z6e: songkhya = sy_wset(node5, 6, lhs);
-        jodi sy3_can_start_expr(p) == 1 {
+        jodi sy3_range_end_ok(p, ctx) == 1 {
           dhoro end_expr2: songkhya = sy3_parse_expr_prec(p, ctx, 3);
           jodi end_expr2 == 0 { ferot 0; }
           dhoro z7e: songkhya = sy_wset(node5, 7, end_expr2);
@@ -7394,7 +7404,23 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
   // do not read it as a struct literal named `gen`
   jodi sy3_is_kw(p, 0, "gen") == 1 {
     dhoro bodlano gen_block: songkhya = 0;
-    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE { gen_block = 1; }
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      // `gen { x: 5 }` is a struct literal named gen
+      // upstream; `gen { yield .. }` is the gen block
+      dhoro grec: songkhya = sy_p_rec(p, 1);
+      dhoro child: songkhya = sy_w(grec, 10);
+      dhoro bodlano struct_like: songkhya = 0;
+      jodi sy_w(child, 1) == 0 { struct_like = 1; }
+      jodi sy_w(child, 1) >= 2 {
+        dhoro cp: songkhya = sy_sub_parser(child, 0);
+        jodi sy_p_kind(cp, 0) == SYN_TOK_IDENT {
+          jodi sy_p_is_punct(cp, 1, ":") { struct_like = 1; }
+          jodi sy_p_is_punct(cp, 1, ",") { struct_like = 1; }
+        }
+        jodi sy_p_is_punct(cp, 0, "..") { struct_like = 1; }
+      }
+      jodi struct_like == 0 { gen_block = 1; }
+    }
     jodi sy3_is_kw(p, 1, "move") == 1 {
       jodi sy3_group_delim(p, 2) == SYN_DELIM_BRACE { gen_block = 1; }
     }
@@ -7410,7 +7436,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
   jodi sy_p_is_punct(p, 0, "..") {
     dhoro b19: songkhya = sy_p_bump(p);
     dhoro node16: songkhya = sy3_expr_node(SYN_EXPR_RANGE);
-    jodi sy3_can_start_expr(p) == 1 {
+    jodi sy3_range_end_ok(p, ctx) == 1 {
       dhoro end_expr: songkhya = sy3_parse_expr_prec(p, ctx, 3);
       jodi end_expr == 0 { ferot 0; }
       dhoro z7c: songkhya = sy_wset(node16, 7, end_expr);
@@ -10093,8 +10119,10 @@ kaj sy4_use_flatten_walk(node: songkhya, prefix: &bodlano nijlekha, state: songk
     dhoro g1: songkhya = sy_jog_ptr(out, pptr, plen);
     dhoro g2: songkhya = sy_jog(out, "*");
   } nahole jodi sy_eq_lekha(sy_w(node, 1), sy_w(node, 2), "self") {
-    jodi plen >= 2 {
+    jodi plen > 2 {
       dhoro g3: songkhya = sy_jog_ptr(out, pptr, plen - 2);
+    } nahole jodi plen == 2 {
+      dhoro g3b: songkhya = sy_jog(out, "::self");
     } nahole {
       dhoro g4: songkhya = sy_jog(out, "self");
     }
@@ -10626,7 +10654,9 @@ kaj sy6_derive_segment_valid(p: songkhya, a: songkhya, b: songkhya) -> songkhya 
     jodi sy7_is_keyword(p + lo, i - lo) {
       jodi sy_eq_lekha(p + lo, i - lo, "crate") == mittha {
         jodi sy_eq_lekha(p + lo, i - lo, "self") == mittha {
-          jodi sy_eq_lekha(p + lo, i - lo, "super") == mittha { ferot 0; }
+          jodi sy_eq_lekha(p + lo, i - lo, "super") == mittha {
+          jodi sy_eq_lekha(p + lo, i - lo, "Self") == mittha { ferot 0; }
+        }
         }
       }
     }

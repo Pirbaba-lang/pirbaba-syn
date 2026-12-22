@@ -127,7 +127,7 @@ impl Gen {
             1 => "Send".into(),
             2 => "Sync".into(),
             3 => "std::fmt::Debug".into(),
-            4 => format!("Iterator<Item = {}>", self.ty_nested(depth.saturating_sub(1))),
+            4 => format!("Iterator<Item = {}>", self.cast_ty(0)),
             5 => format!("Trait<Item: {}>", self.bound(depth - 1)),
             6 => format!(
                 "for<'a> Fn(&'a {}) -> {}",
@@ -135,7 +135,7 @@ impl Gen {
                 self.ty_nested(depth - 1)
             ),
             7 => format!("Fn({}) -> {}", self.ty_nested(depth - 1), self.ty_nested(depth - 1)),
-            _ => format!("Trait<Assoc = {}, FLAG = true>", self.ty_nested(depth - 1)),
+            _ => format!("Trait<Assoc = {}, FLAG = true>", self.cast_ty(0)),
         }
     }
 
@@ -183,8 +183,8 @@ impl Gen {
             0 => format!("Vec<{}>", self.ty_nested(depth - 1)),
             1 => format!("Option<{}>", self.ty_nested(depth - 1)),
             2 => format!("Result<{}, String>", self.ty_nested(depth - 1)),
-            3 => format!("&{} {}", self.lifetime(), self.ty_nested(depth - 1)),
-            4 => format!("&{} mut {}", self.lifetime(), self.ty_nested(depth - 1)),
+            3 => format!("&{} {}", self.lifetime(), self.cast_ty(0)),
+            4 => format!("&{} mut {}", self.lifetime(), self.cast_ty(0)),
             5 => format!("[{}]", self.ty_nested(depth - 1)),
             6 => format!(
                 "[{}; {}]",
@@ -210,7 +210,7 @@ impl Gen {
             13 | 14 => format!("Box<dyn {}>", self.bound(depth - 1)),
             15 => format!(
                 "<{} as Trait>::Assoc",
-                self.ty_nested(depth - 1)
+                self.cast_ty(0)
             ),
             16 => format!(
                 "std::collections::HashMap<String, {}>",
@@ -234,37 +234,66 @@ impl Gen {
             };
         }
         match self.rng.below(12) {
-            0 => format!("Some({})", self.pat(depth - 1)),
-            1 => format!("Ok({})", self.pat(depth - 1)),
-            2 => format!("({}, {})", self.pat(depth - 1), self.pat(depth - 1)),
+            0 => format!("Some({})", self.pat_nested(depth - 1)),
+            1 => format!("Ok({})", self.pat_nested(depth - 1)),
+            2 => format!("({}, {})", self.pat_nested(depth - 1), self.pat_nested(depth - 1)),
             3 => format!(
                 "Point {{ x: {}, y }}",
-                self.pat(depth - 1)
+                self.pat_nested(depth - 1)
             ),
-            4 => format!("[{}, .., {}]", self.pat(depth - 1), self.pat(depth - 1)),
+            4 => format!("[{}, .., {}]", self.pat_nested(depth - 1), self.pat_nested(depth - 1)),
             5 => format!(
                 "{} | {}",
                 self.rng.pick(&["None", "Some(value)", "0", "'x'"]),
                 self.rng.pick(&["None", "Some(other)", "1", "'y'"])
             ),
-            6 => format!("&{}", self.pat(depth - 1)),
+            6 => format!("&{}", self.pat_nested(depth - 1)),
             7 => format!("{}..={}", self.rng.below(5), 5 + self.rng.below(10)),
             8 => format!("{}..", self.rng.below(5)),
             9 => format!("..{}", 5 + self.rng.below(10)),
-            10 => format!("({})", self.pat(depth - 1)),
-            _ => format!("Variant::Tuple({}, {})", self.pat(depth - 1), self.pat(depth - 1)),
+            10 => format!("({})", self.pat_nested(depth - 1)),
+            _ => format!("Variant::Tuple({}, {})", self.pat_nested(depth - 1), self.pat_nested(depth - 1)),
         }
     }
 
     // let / let-else patterns: syn rejects or/range/ref
-    // patterns with type ascription or else clause
+    // patterns with type ascription or else clause, and
+    // `let _ = .. else` / `if let _ = ..`
     fn pat_simple(&mut self) -> String {
         match self.rng.below(5) {
             0 => self.ident(),
             1 => format!("Some({})", self.ident()),
             2 => format!("Ok({})", self.ident()),
             3 => format!("({}, {})", self.ident(), self.ident()),
-            _ => "_".into(),
+            _ => format!("mut {}", self.ident()),
+        }
+    }
+
+    // nested pattern position: no or/range at this level
+    fn pat_nested(&mut self, depth: usize) -> String {
+        if depth == 0 {
+            return self.pat_simple();
+        }
+        match self.rng.below(6) {
+            0 => format!("Some({})", self.pat_nested(depth - 1)),
+            1 => format!("Ok({})", self.pat_nested(depth - 1)),
+            2 => format!("({}, {})", self.pat_nested(depth - 1), self.pat_nested(depth - 1)),
+            3 => format!("Point {{ x: {}, y }}", self.pat_nested(depth - 1)),
+            4 => format!("[{}, .., {}]", self.pat_simple(), self.pat_simple()),
+            _ => format!("&{}", self.pat_simple()),
+        }
+    }
+
+    // if-let / while-let pattern: or/range allowed, `_` not
+    fn pat_cond(&mut self) -> String {
+        match self.rng.below(7) {
+            0 => format!("Some({})", self.ident()),
+            1 => "Some(value) | None".into(),
+            2 => "0..=9".into(),
+            3 => format!("Point {{ x: {}, y }}", self.ident()),
+            4 => format!("[{}, .., {}]", self.ident(), self.ident()),
+            5 => self.pat_literal(),
+            _ => format!("Ok({})", self.ident()),
         }
     }
 
@@ -335,7 +364,7 @@ impl Gen {
             ),
             16 => format!(
                 "if let {} = ({}) && ({}) {{ {} }} else {{ {} }}",
-                self.pat(depth - 1),
+                self.pat_cond(),
                 self.expr(depth - 1),
                 self.expr(0),
                 self.expr(depth - 1),
@@ -399,13 +428,13 @@ impl Gen {
             4 => format!("{};", self.expr(depth)),
             5 => format!(
                 "for {} in ({}) {{ let _ = {}; }}",
-                self.pat(depth),
+                self.pat_simple(),
                 self.expr(depth),
                 self.ident()
             ),
             6 => format!(
                 "while let {} = ({}) && ({}) {{ break; }}",
-                self.pat(depth),
+                self.pat_cond(),
                 self.expr(depth),
                 self.expr(0)
             ),

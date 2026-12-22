@@ -1240,8 +1240,14 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
         jodi err.is_ok() {
           jodi ex.kind() == SYN_EXPR_LIT {
             dhoro bodlano lit: SynLit = ex.lit();
-            dhoro vok: bul = lit.value_string(&bodlano val, &bodlano err);
-            jodi vok { got = 1; }
+            jodi lit.kind() == SYN_LIT_STR {
+              dhoro vok: bul = lit.value_string(&bodlano val, &bodlano err);
+              jodi vok { got = 1; }
+            }
+            jodi lit.kind() == SYN_LIT_RAW_STR {
+              dhoro vok2: bul = lit.value_string(&bodlano val, &bodlano err);
+              jodi vok2 { got = 1; }
+            }
           }
         }
         jodi got == 1 {
