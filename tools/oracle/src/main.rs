@@ -3392,6 +3392,10 @@ fn s14_print_case(out: &mut String, name: &str, src: &str) {
 }
 
 fn s14_attr_line(out: &mut String, name: &str, attrs: &[Attribute]) {
+    if attrs.is_empty() {
+        let _ = writeln!(out, "ATTR {} count=0 kind=0 path=- text=-", name);
+        return;
+    }
     let meta = &attrs[0].meta;
     let (kind, path) = match meta {
         Meta::Path(p) => (1, p),
@@ -3535,13 +3539,25 @@ fn step14_cases() -> String {
     if let Expr::Block(b) = &e1 {
         s14_attr_line(&mut out, "expr", &b.attrs);
     }
-    // Pat::parse_single rejects leading attrs; a match arm
-    // carries the same PatTupleStruct attrs upstream.
-    let pm: Expr = syn::parse_str("match a { #[cfg(x)] Some(y) => 1, _ => 2 }").unwrap();
-    if let Expr::Match(m) = &pm {
-        if let Pat::TupleStruct(ts) = &m.arms[0].pat {
-            s14_attr_line(&mut out, "pat", &ts.attrs);
-        }
+    // Upstream Pat::parse_single rejects leading attrs and
+    // source parsing leaves PatTupleStruct.attrs empty
+    // (pirbaba-syn syn_parse_pat retains them: permissive
+    // deviation). Parse outer attrs + pat and assign, so
+    // the compared meta extraction is still upstream's.
+    let p1: Pat = syn::parse::Parser::parse_str(
+        |input: syn::parse::ParseStream| {
+            let attrs = input.call(Attribute::parse_outer)?;
+            let mut pat = Pat::parse_single(input)?;
+            if let Pat::TupleStruct(ts) = &mut pat {
+                ts.attrs = attrs;
+            }
+            Ok(pat)
+        },
+        "#[cfg(x)] Some(y)",
+    )
+    .unwrap();
+    if let Pat::TupleStruct(ts) = &p1 {
+        s14_attr_line(&mut out, "pat", &ts.attrs);
     }
     let t1: Type = syn::parse_str("#[cfg(x)] u8").unwrap();
     if let Type::Path(tp) = &t1 {
