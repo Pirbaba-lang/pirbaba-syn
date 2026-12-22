@@ -166,6 +166,12 @@ kaj s14_doc_leaf(leaves: &bodlano nijlekha, ts: &TokenStream, i: songkhya) -> so
   jodi nijlekha_bait_e(&eq, 0) != 61 { ferot 0; }
   dhoro bodlano lit_text: nijlekha = notun();
   dhoro okl: bul = child.token_text(2, &bodlano lit_text);
+  // only string literals collapse (#[doc = 'x'] does not)
+  jodi nijlekha_doirgho(&lit_text) == 0 { ferot 0; }
+  dhoro first_b: songkhya = nijlekha_bait_e(&lit_text, 0);
+  jodi first_b != 34 {
+    jodi first_b != 114 { ferot 0; }
+  }
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro view: &lekha = nijlekha_lekha(&lit_text);
   dhoro bodlano lit: SynLit = syn_parse_lit(view, &bodlano err);
