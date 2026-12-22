@@ -6046,6 +6046,17 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
   jotokkhon sotto {
     // a range cannot be the LHS of another operator
     jodi sy_w(lhs, 0) == 100 + SYN_EXPR_RANGE { thamo; }
+    // a block-like LHS (if/match/loop/block/...) is not a
+    // binary/assign/range/cast operand, except && / ||
+    // (condition position: `if match .. {} && x {}`); the
+    // statement/arm then ends at the closing brace, so a
+    // following `*x = ..;` is its own statement
+    jodi sy3_expr_block_like(lhs) == 1 {
+      dhoro bop: songkhya = sy3_peek_binop(p);
+      jodi bop != SYN_BINOP_AND {
+        jodi bop != SYN_BINOP_OR { thamo; }
+      }
+    }
     dhoro op: songkhya = sy3_peek_binop(p);
     jodi op != 0 {
       dhoro prec: songkhya = sy3_binop_prec(op);
@@ -6235,6 +6246,15 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
   dhoro bodlano node: songkhya = sy3_parse_atom(p, ctx);
   jodi node == 0 { ferot 0; }
   jotokkhon sotto {
+    // a block-like atom takes only . / ? trailers: a
+    // following (...) / [...] starts the next statement
+    // or match-arm pattern, it is not a call/index on the
+    // block (`for .. {} (a, b)`, arm `{ .. } (P, Q) =>`)
+    jodi sy3_expr_block_like(node) == 1 {
+      jodi sy_p_is_punct(p, 0, ".") == mittha {
+        jodi sy_p_is_punct(p, 0, "?") == mittha { thamo; }
+      }
+    }
     jodi sy_p_is_punct(p, 0, ".") {
       // .. and ..= are range operators, not field access
       dhoro b: songkhya = sy_p_bump(p);
@@ -6924,6 +6944,39 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
 }
 
 // ---- Stmt / Block (syn Stmt, 4 variants) ----
+// expression keywords can never start a macro path, so
+// `if !first {}` / `while !input.is_empty() {}` /
+// `return !x;` are expressions, not `path ! ident` macro
+// items or `path ! {}` macro statements. Path keywords
+// (self/super/crate) and macro_rules stay macro-capable.
+kaj sy3_is_expr_kw(p: songkhya, ahead: songkhya) -> songkhya {
+  jodi sy_p_is_ident(p, ahead, "if") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "while") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "for") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "match") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "loop") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "return") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "break") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "continue") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "yield") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "let") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "else") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "in") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "as") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "where") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "move") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "async") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "const") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "unsafe") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "try") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "ref") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "mut") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "dyn") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "await") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "true") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "false") { ferot 1; }
+  ferot 0;
+}
 // item-statement lookahead, approximating upstream
 // parse_stmt's keyword dispatch (attrs skipped)
 kaj sy3_stmt_is_item(p: songkhya) -> songkhya {
@@ -6998,7 +7051,9 @@ kaj sy3_stmt_is_item(p: songkhya) -> songkhya {
     jodi sy_p_is_ident(p, ahead + 1, "fn") { ferot 1; }
     ferot 0;
   }
-  // macro definition invocation: path ! ident ...
+  // macro definition invocation: path ! ident ..., but
+  // never an expression keyword (`if !first {}` is an if)
+  jodi sy3_is_expr_kw(p, ahead) == 1 { ferot 0; }
   jodi sy_p_kind(p, ahead) == SYN_TOK_IDENT {
     dhoro bodlano j: songkhya = ahead;
     jotokkhon sy_p_is_punct(p, j + 1, "::") {
@@ -7024,6 +7079,8 @@ kaj sy3_stmt_is_macro(p: songkhya) -> songkhya {
       ahead = ahead + 2;
     }
   }
+  // `if !{ .. } {}` / `return !{ .. };` are expressions
+  jodi sy3_is_expr_kw(p, ahead) == 1 { ferot 0; }
   jodi sy_p_kind(p, ahead) != SYN_TOK_IDENT {
     jodi sy_p_is_punct(p, ahead, "::") == mittha { ferot 0; }
     ahead = ahead + 1;

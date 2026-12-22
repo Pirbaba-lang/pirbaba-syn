@@ -259,6 +259,75 @@ kaj fix_batch1_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya
   pass = pass + has_text("macro doc detail newline", out, "/// Doc.\n");
   ferot pass;
 }
+// Step 5 fix batch 2 regressions (30 cases; mul adds 30)
+kaj fix_batch2_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  // keyword + ! is an expression, not a macro item/stmt
+  pass = pass + eq_num("stmt if not kind", stmt_print("if !first { x(); }", err, out), SYN_STMT_EXPR);
+  dhoro bodlano s1: SynStmt = syn_parse_stmt("if !first { x(); }", err);
+  dhoro bodlano e1: SynExpr = s1.expr();
+  pass = pass + eq_num("stmt if not expr", e1.kind(), SYN_EXPR_IF);
+  pass = pass + eq_num("stmt while not kind", stmt_print("while !input.is_empty() { x(); }", err, out), SYN_STMT_EXPR);
+  dhoro bodlano s2: SynStmt = syn_parse_stmt("while !input.is_empty() { x(); }", err);
+  dhoro bodlano e2: SynExpr = s2.expr();
+  pass = pass + eq_num("stmt while not expr", e2.kind(), SYN_EXPR_WHILE);
+  pass = pass + eq_num("stmt if not peek", stmt_print("if !input.peek(Token![<]) { x(); }", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_num("stmt return not kind", stmt_print("return !x;", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_num("stmt if not block cond", stmt_print("if !{ x } { y(); }", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_num("block if while not count", block_print("{ if !first { x(); } while !input.is_empty() { y(); } }", err, out), 2);
+  pass = pass + eq_num("block attr if not count", block_print("{ #[cfg(feature = \"full\")] if !ready { x(); } }", err, out), 1);
+  // real macro items/statements still detected
+  pass = pass + eq_num("stmt macro_rules item", stmt_print("macro_rules! foo { () => {} }", err, out), SYN_STMT_ITEM);
+  pass = pass + eq_num("stmt macro brace stmt", stmt_print("foo! { x(); }", err, out), SYN_STMT_MACRO);
+  pass = pass + eq_num("stmt macro ident item", stmt_print("foo! bar { x(); }", err, out), SYN_STMT_ITEM);
+  // block-like stmt ends at its brace: *p = .. is next stmt
+  pass = pass + eq_num("block if deref count", block_print("{ if c { x(); } *p = y; }", err, out), 2);
+  dhoro bodlano b1: SynBlock = syn_parse_block("{ if c { x(); } *p = y; }", err);
+  dhoro bodlano bs1: SynStmt = b1.stmt_at(0);
+  dhoro bodlano be1: SynExpr = bs1.expr();
+  pass = pass + eq_num("block if deref first", be1.kind(), SYN_EXPR_IF);
+  dhoro bodlano bs2: SynStmt = b1.stmt_at(1);
+  dhoro bodlano be2: SynExpr = bs2.expr();
+  pass = pass + eq_num("block if deref second", be2.kind(), SYN_EXPR_ASSIGN);
+  // for-loop then tuple / deref-assign are separate stmts
+  pass = pass + eq_num("block for tuple count", block_print("{ for ch in s.chars() { total += 1; } (total, lines) }", err, out), 2);
+  dhoro bodlano b2: SynBlock = syn_parse_block("{ for ch in s.chars() { total += 1; } (total, lines) }", err);
+  dhoro bodlano bs3: SynStmt = b2.stmt_at(0);
+  dhoro bodlano be3: SynExpr = bs3.expr();
+  pass = pass + eq_num("block for tuple first", be3.kind(), SYN_EXPR_FOR_LOOP);
+  dhoro bodlano bs4: SynStmt = b2.stmt_at(1);
+  dhoro bodlano be4: SynExpr = bs4.expr();
+  pass = pass + eq_num("block for tuple second", be4.kind(), SYN_EXPR_TUPLE);
+  pass = pass + eq_num("block for deref count", block_print("{ for t in g.stream() { append(t); } *g = make(); }", err, out), 2);
+  dhoro bodlano b3: SynBlock = syn_parse_block("{ for t in g.stream() { append(t); } *g = make(); }", err);
+  dhoro bodlano bs5: SynStmt = b3.stmt_at(1);
+  dhoro bodlano be5: SynExpr = bs5.expr();
+  pass = pass + eq_num("block for deref second", be5.kind(), SYN_EXPR_ASSIGN);
+  pass = pass + eq_num("block while deref count", block_print("{ while c { x(); } *p = y; }", err, out), 2);
+  // . / ? trailers and condition && still continue a block
+  pass = pass + eq_num("stmt unsafe method kind", stmt_print("unsafe { f() }.make_owned()", err, out), SYN_STMT_EXPR);
+  dhoro bodlano s3: SynStmt = syn_parse_stmt("unsafe { f() }.make_owned()", err);
+  dhoro bodlano e3: SynExpr = s3.expr();
+  pass = pass + eq_num("stmt unsafe method expr", e3.kind(), SYN_EXPR_METHOD_CALL);
+  pass = pass + eq_num("expr match try", expr_print("match x { _ => y }?", err, out), SYN_EXPR_TRY);
+  pass = pass + eq_num("expr if match and", expr_print("if match x { _ => true } && y { z(); }", err, out), SYN_EXPR_IF);
+  dhoro bodlano e4: SynExpr = syn_parse_expr("if match x { _ => true } && y { z(); }", err);
+  dhoro bodlano e5: SynExpr = e4.child1();
+  pass = pass + eq_num("expr if match and cond", e5.kind(), SYN_EXPR_BINARY);
+  // tt.rs eq shape: tuple field scrutinee, arm block then
+  // tuple pattern is the next arm, not a call on the block
+  dhoro bodlano tf: SynFile = syn_parse_file("fn eq() -> bool { match (self.0, other.0) { (A(g1), A(g2)) => { x(); } (B(o1), B(o2)) => { y(); } _ => false } }", err);
+  dhoro bodlano ti: SynItem = tf.item(0);
+  dhoro bodlano tb: SynBlock = ti.body_block();
+  pass = pass + eq_num("tt eq body stmts", tb.stmt_count(), 1);
+  dhoro bodlano ts1: SynStmt = tb.stmt_at(0);
+  dhoro bodlano te1: SynExpr = ts1.expr();
+  pass = pass + eq_num("tt eq match kind", te1.kind(), SYN_EXPR_MATCH);
+  dhoro bodlano te2: SynExpr = te1.child1();
+  pass = pass + eq_num("tt eq scrutinee tuple", te2.kind(), SYN_EXPR_TUPLE);
+  pass = pass + eq_num("expr arm block slice pat", expr_print("match x { _ => { y(); } [a] => z }", err, out), SYN_EXPR_MATCH);
+  ferot pass;
+}
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -1475,6 +1544,7 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_text("mod inner 1 name", &out, "S");
 
   total = total + 31; pass = pass + fix_batch1_cases(&bodlano err, &bodlano out);
+  total = total + 30; pass = pass + fix_batch2_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
