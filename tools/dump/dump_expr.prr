@@ -9,6 +9,7 @@ byabohar env;
 byabohar process;
 byabohar syn;
 byabohar dump_core;
+byabohar main;
 // dump_expr.prr -- syn-dump path/type/generics/expr/pat/
 // stmt/block/attr dumpers (Step 5). Split out of main.prr:
 // Pirbaba 0.12.0 segfaults building the single-file dump
