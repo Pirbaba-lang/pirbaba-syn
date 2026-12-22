@@ -10,8 +10,8 @@ Package 0.6.0,
 requires Pirbaba >= 0.13 (Step 6 proven on pinned
 released Pirbaba 0.12.0 first; 0.13.0 was published
 mid-step and CI was then re-pinned to 0.13.0 in a
-labelled slice with an SY1 probe job; verdict recorded
-in DIFF.md). This is not full syn
+labelled slice with an SY1 probe job; run 51041835777
+green on 0.13.0, counts unchanged, probe builds). This is not full syn
 parity. DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
 different API spelling, or implemented without a dedicated
@@ -335,6 +335,6 @@ bound, unit struct).
    generated cases, closing the Step 5 dump gaps above
    with real accessors).
 4. ~~Pirbaba 0.13 re-pin~~ done as a labelled slice after
-   the Step 6 close on 0.12.0 (floor now 0.13, SY1 probe
-   job added; verdict in DIFF.md).
+   the Step 6 close on 0.12.0 (floor now 0.13; run
+   51041835777 green, exact 94/94, SY1 probe builds).
 5. Freeze at 0.6.0 / registry publish + signing.

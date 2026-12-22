@@ -278,6 +278,14 @@ an `sy1-probe` job (not a gate) builds
 recursive consumer function over `SynExpr`, the SY1
 shape class — reporting `SY1_PROBE_RESULT`
 (builds-and-runs / segfault 139 / diagnostic). Result
-recorded here once that run finishes; the <90-line
-workaround stays in shipped code regardless until the
-creator chat rules. Inherited CL1/CL36/CL45 unchanged.
+(CI run 51041835777, commit eb3a3e6, Pirbaba 0.13.0):
+`SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.0
+exit=0`, probe prints `sy1-probe ok`; required gates
+unchanged (cases PASS 846/846, run_tests 12/12,
+differential exact 94 / allowlisted 0 / divergent 0).
+Caveat: the probe is a synthetic shape-class function,
+not the exact original 279-line `dump_expr`, so SY1 is
+not claimed fixed upstream on this evidence alone; the
+<90-line workaround stays in shipped code regardless
+until the creator chat rules. No new problems on
+0.13.0. Inherited CL1/CL36/CL45 unchanged.

@@ -67,8 +67,13 @@
   package now requires >= 0.13) plus an `sy1-probe` CI
   job (not a gate) building a synthetic ~530-line
   branch-heavy consumer function to isolate SY1 against
-  0.13.0; verdict recorded in `docs/DIFF.md` /
-  `docs/PIRBABA_PROBLEMS.md` once that run finishes.
+  0.13.0. Verdict (CI run 51041835777, commit eb3a3e6,
+  all three jobs green, Pirbaba 0.13.0): cases PASS
+  846/846, `run_tests.sh` 12/12, differential exact 94 /
+  allowlisted 0 / divergent 0 (counts unchanged), and
+  `SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.0
+  exit=0` (synthetic shape class; not claimed as proof
+  SY1 is fixed upstream).
   The <90-line workaround stays in shipped code
   regardless until the creator chat rules. No registry
   publish/signing in this step.

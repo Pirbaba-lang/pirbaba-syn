@@ -240,9 +240,17 @@ separate labelled slice, with a third `sy1-probe` job
 branch-heavy consumer function over `SynExpr`
 (`tools/sy1-probe/`) and reports `SY1_PROBE_RESULT`
 (builds-and-runs / segfault exit 139 / diagnostic) for
-the SY1 large-function shape on 0.13.0. The re-pin
-verdict and probe result are recorded here once that
-run finishes; until then this section claims no numbers.
+the SY1 large-function shape on 0.13.0. Verdict (CI run
+51041835777, commit eb3a3e6, all three jobs green,
+Pirbaba 0.13.0): `run_tests.sh` 12/12 (cases PASS
+846/846), differential corpus 94 files / 38,153 lines /
+1,232,687 bytes, **exact 94, allowlisted 0, divergent
+0** — counts unchanged from the 0.12.0 close. SY1 probe:
+`SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.0 exit=0`
+(the synthetic large function builds and prints
+`sy1-probe ok`; this is the shape class, not the exact
+original 279-line `dump_expr`, so it does not by itself
+prove SY1 fixed upstream).
 
 ## How to run
 
