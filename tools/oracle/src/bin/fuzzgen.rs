@@ -127,15 +127,15 @@ impl Gen {
             1 => "Send".into(),
             2 => "Sync".into(),
             3 => "std::fmt::Debug".into(),
-            4 => format!("Iterator<Item = {}>", self.ty(depth.saturating_sub(1))),
+            4 => format!("Iterator<Item = {}>", self.ty_nested(depth.saturating_sub(1))),
             5 => format!("Trait<Item: {}>", self.bound(depth - 1)),
             6 => format!(
                 "for<'a> Fn(&'a {}) -> {}",
-                self.ty(depth - 1),
-                self.ty(depth - 1)
+                self.ty_nested(depth - 1),
+                self.ty_nested(depth - 1)
             ),
-            7 => format!("Fn({}) -> {}", self.ty(depth - 1), self.ty(depth - 1)),
-            _ => format!("Trait<Assoc = {}, FLAG = true>", self.ty(depth - 1)),
+            7 => format!("Fn({}) -> {}", self.ty_nested(depth - 1), self.ty_nested(depth - 1)),
+            _ => format!("Trait<Assoc = {}, FLAG = true>", self.ty_nested(depth - 1)),
         }
     }
 
@@ -164,7 +164,9 @@ impl Gen {
             .join(" + ")
     }
 
-    fn ty(&mut self, depth: usize) -> String {
+    fn ty(&mut self, depth: usize) -> String { self.ty_impl(depth, false) }
+    fn ty_nested(&mut self, depth: usize) -> String { self.ty_impl(depth, true) }
+    fn ty_impl(&mut self, depth: usize, nested: bool) -> String {
         if depth == 0 {
             return match self.rng.below(8) {
                 0 => self.type_name(),
@@ -178,40 +180,41 @@ impl Gen {
             };
         }
         match self.rng.below(18) {
-            0 => format!("Vec<{}>", self.ty(depth - 1)),
-            1 => format!("Option<{}>", self.ty(depth - 1)),
-            2 => format!("Result<{}, String>", self.ty(depth - 1)),
-            3 => format!("&{} {}", self.lifetime(), self.ty(depth - 1)),
-            4 => format!("&{} mut {}", self.lifetime(), self.ty(depth - 1)),
-            5 => format!("[{}]", self.ty(depth - 1)),
+            0 => format!("Vec<{}>", self.ty_nested(depth - 1)),
+            1 => format!("Option<{}>", self.ty_nested(depth - 1)),
+            2 => format!("Result<{}, String>", self.ty_nested(depth - 1)),
+            3 => format!("&{} {}", self.lifetime(), self.ty_nested(depth - 1)),
+            4 => format!("&{} mut {}", self.lifetime(), self.ty_nested(depth - 1)),
+            5 => format!("[{}]", self.ty_nested(depth - 1)),
             6 => format!(
                 "[{}; {}]",
-                self.ty(depth - 1),
+                self.ty_nested(depth - 1),
                 self.rng.pick(&["0", "4", "N", "{ 2 + 3 }"])
             ),
-            7 => format!("({}, {})", self.ty(depth - 1), self.ty(depth - 1)),
-            8 => format!("({})", self.ty(depth - 1)),
-            9 => format!("*const {}", self.ty(depth - 1)),
-            10 => format!("*mut {}", self.ty(depth - 1)),
+            7 => format!("({}, {})", self.ty_nested(depth - 1), self.ty_nested(depth - 1)),
+            8 => format!("({})", self.ty_nested(depth - 1)),
+            9 => format!("*const {}", self.ty_nested(depth - 1)),
+            10 => format!("*mut {}", self.ty_nested(depth - 1)),
             11 => format!(
                 "fn({}) -> {}",
-                self.ty(depth - 1),
-                self.ty(depth - 1)
+                self.ty_nested(depth - 1),
+                self.ty_nested(depth - 1)
             ),
             12 => format!(
                 "unsafe extern \"C\" fn({}) -> {}",
-                self.ty(depth - 1),
-                self.ty(depth - 1)
+                self.ty_nested(depth - 1),
+                self.ty_nested(depth - 1)
             ),
-            13 => format!("impl {} + use<'a>", self.bounds(depth - 1)),
-            14 => format!("dyn {} + {}", self.bound(depth - 1), self.lifetime()),
+            13 if !nested => format!("impl {} + use<'a>", self.bounds(depth - 1)),
+            14 if !nested => format!("dyn {} + {}", self.bound(depth - 1), self.lifetime()),
+            13 | 14 => format!("Box<dyn {}>", self.bound(depth - 1)),
             15 => format!(
                 "<{} as Trait>::Assoc",
-                self.ty(depth - 1)
+                self.ty_nested(depth - 1)
             ),
             16 => format!(
                 "std::collections::HashMap<String, {}>",
-                self.ty(depth - 1)
+                self.ty_nested(depth - 1)
             ),
             _ => format!("Box<dyn {}>", self.bound(depth - 1)),
         }

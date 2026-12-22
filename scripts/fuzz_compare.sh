@@ -108,6 +108,7 @@ grammar_pirbaba_reject=0
 grammar_both_reject=0
 grammar_crash=0
 grammar_saved=0
+grammar_saved_rej=0
 
 for file in "$OUT_DIR"/grammar/grammar-*.rs; do
     [ -f "$file" ] || continue
@@ -146,9 +147,12 @@ for file in "$OUT_DIR"/grammar/grammar-*.rs; do
         grammar_exact=$((grammar_exact + 1))
     else
         grammar_divergent=$((grammar_divergent + 1))
-        if [ "$grammar_saved" -lt 20 ]; then
+        if [ "$oracle_accept" -eq 1 ] && [ "$pirbaba_accept" -eq 1 ] && [ "$grammar_saved" -lt 20 ]; then
             grammar_saved=$((grammar_saved + 1))
             save_failure grammar "$grammar_total" "$file" "$oracle_out" "$pirbaba_out"
+        elif [ "$grammar_saved_rej" -lt 10 ]; then
+            grammar_saved_rej=$((grammar_saved_rej + 1))
+            save_failure grammar-reject "$grammar_total" "$file" "$oracle_out" "$pirbaba_out"
         else
             echo "DIVERGENT grammar $file"
         fi

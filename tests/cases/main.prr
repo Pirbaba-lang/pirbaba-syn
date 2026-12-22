@@ -1066,7 +1066,7 @@ kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhy
   ferot pass;
 }
 
-// Step 10 corpus/fuzz regression cases (18): thin-area
+// Step 10 corpus/fuzz regression cases (17): thin-area
 // snippets 32-35 shapes at the library API level.
 kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
@@ -2339,7 +2339,7 @@ kaj mul() -> songkhya {
   total = total + 11; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
   total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
   total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
-  total = total + 18; pass = pass + step10_cases(&bodlano err, &bodlano out);
+  total = total + 17; pass = pass + step10_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

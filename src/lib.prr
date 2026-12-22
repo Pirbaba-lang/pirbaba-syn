@@ -6420,9 +6420,14 @@ kaj sy3_parse_pat_atom(p: songkhya) -> songkhya {
     }
     ferot node14;
   }
-  // single ident: binding (syn PatIdent, even capitalized)
+  // single ident: binding (syn PatIdent, even capitalized);
+  // path keywords stay PatPath (`let crate = ..` upstream)
   jodi single_ident == 1 {
     dhoro seg: songkhya = sy_node_at(path, 0);
+    jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "crate") { ferot holder; }
+    jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "self") { ferot holder; }
+    jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "super") { ferot holder; }
+    jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "Self") { ferot holder; }
     dhoro node15: songkhya = sy3_pat_node(SYN_PAT_IDENT);
     dhoro nm4: songkhya = sy_node_name(node15, sy_w(seg, 1), sy_w(seg, 2));
     jodi sy_p_eat_punct(p, "@") {
@@ -10573,6 +10578,59 @@ kaj sy6_derive_scan(st: songkhya, target: songkhya, out: &bodlano nijlekha) -> s
   jodi target < 0 { ferot count; }
   ferot 0;
 }
+// one derive segment must be a mod-style path (upstream
+// parse_args::<Punctuated<Path, Comma>> rejects the whole
+// list otherwise: `derive(Debug Clone)` yields no paths)
+kaj sy6_derive_segment_valid(p: songkhya, a: songkhya, b: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = a;
+  jotokkhon i < b { jodi sy_b(p, i) == 32 { i = i + 1; } nahole { thamo; } }
+  jodi i >= b { ferot 1; }
+  jodi i + 1 < b {
+    jodi sy_b(p, i) == 58 { jodi sy_b(p, i + 1) == 58 { i = i + 2; } }
+  }
+  jotokkhon sotto {
+    jotokkhon i < b { jodi sy_b(p, i) == 32 { i = i + 1; } nahole { thamo; } }
+    dhoro bodlano lo: songkhya = i;
+    jodi i + 1 < b {
+      jodi sy_b(p, i) == 114 { jodi sy_b(p, i + 1) == 35 { i = i + 2; lo = i; } }
+    }
+    jodi i >= b { ferot 0; }
+    jodi sy_is_ident_start(sy_b(p, i)) == mittha { ferot 0; }
+    jotokkhon i < b {
+      jodi sy_is_ident_cont(sy_b(p, i)) { i = i + 1; } nahole { thamo; }
+    }
+    jodi sy7_is_keyword(p + lo, i - lo) {
+      jodi sy_eq_lekha(p + lo, i - lo, "crate") == mittha {
+        jodi sy_eq_lekha(p + lo, i - lo, "self") == mittha {
+          jodi sy_eq_lekha(p + lo, i - lo, "super") == mittha { ferot 0; }
+        }
+      }
+    }
+    jotokkhon i < b { jodi sy_b(p, i) == 32 { i = i + 1; } nahole { thamo; } }
+    jodi i < b {
+      jodi sy_b(p, i) == 60 {
+        dhoro bodlano depth: songkhya = 0;
+        jotokkhon i < b {
+          jodi sy_b(p, i) == 60 { depth = depth + 1; }
+          jodi sy_b(p, i) == 62 { depth = depth - 1; }
+          i = i + 1;
+          jodi depth == 0 { thamo; }
+        }
+        jodi depth != 0 { ferot 0; }
+        jotokkhon i < b { jodi sy_b(p, i) == 32 { i = i + 1; } nahole { thamo; } }
+      }
+    }
+    jodi i >= b { ferot 1; }
+    dhoro bodlano more: songkhya = 0;
+    jodi i + 1 < b {
+      jodi sy_b(p, i) == 58 {
+        jodi sy_b(p, i + 1) == 58 { i = i + 2; more = 1; }
+      }
+    }
+    jodi more == 0 { ferot 0; }
+  }
+  ferot 0;
+}
 // scan one derive attr's token text; returns new count, or
 // -1 when the target path was appended to out
 kaj sy6_derive_scan_attr(rec: songkhya, target: songkhya, out: &bodlano nijlekha, count0: songkhya) -> songkhya {
@@ -10588,6 +10646,9 @@ kaj sy6_derive_scan_attr(rec: songkhya, target: songkhya, out: &bodlano nijlekha
   }
   jodi lo < 0 { ferot count0; }
   dhoro bodlano count: songkhya = count0;
+  dhoro bodlano pass: songkhya = 0;
+  jotokkhon pass < 2 {
+  count = count0;
   dhoro bodlano seg: songkhya = lo;
   dhoro bodlano depth: songkhya = 0;
   dhoro bodlano j: songkhya = lo;
@@ -10605,12 +10666,18 @@ kaj sy6_derive_scan_attr(rec: songkhya, target: songkhya, out: &bodlano nijlekha
     }
     jodi at_end == 1 { is_comma = 1; }
     jodi is_comma == 1 {
-      dhoro r: songkhya = sy6_derive_segment(p, seg, j, target, out, count);
-      jodi r < 0 { ferot 0 - 1; }
-      count = r;
+      jodi pass == 0 {
+        jodi sy6_derive_segment_valid(p, seg, j) == 0 { ferot count0; }
+      } nahole {
+        dhoro r: songkhya = sy6_derive_segment(p, seg, j, target, out, count);
+        jodi r < 0 { ferot 0 - 1; }
+        count = r;
+      }
       seg = j + 1;
     }
     j = j + 1;
+  }
+  pass = pass + 1;
   }
   ferot count;
 }
@@ -14017,6 +14084,20 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
   jotokkhon i < b {
     dhoro rec: songkhya = sy_tok_rec(stream, i);
     jodi sy_w(rec, 0) != SYN_TOK_IDENT { thamo; }
+    // meta path segments are Idents upstream: strict
+    // keywords (impl/ref/move/return/...) reject, path
+    // keywords (crate/self/super) stay legal
+    jodi sy7_is_keyword(sy_w(rec, 1), sy_w(rec, 2)) {
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") == mittha {
+        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
+            dhoro pf0: songkhya = nijlekha_mukto(&bodlano path);
+            dhoro e0: bul = sy8_err(err, "expected nested attribute");
+            ferot 0;
+          }
+        }
+      }
+    }
     jodi segs > 0 { dhoro j1: songkhya = sy_jog(&bodlano path, "::"); }
     dhoro j2: songkhya = sy_jog_ptr(&bodlano path, sy_w(rec, 1), sy_w(rec, 2));
     segs = segs + 1;
@@ -14063,6 +14144,13 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
       jodi inner_lo >= inner_hi {
         dhoro pf2: songkhya = nijlekha_mukto(&bodlano path);
         dhoro e2: bul = sy8_err(err, "expected expression");
+        ferot 0;
+      }
+      // upstream MetaNameValue value is a full Expr:
+      // `rename = "a" "b"` rejects the whole meta list
+      jodi sy3_expr_from_range(stream, inner_lo, inner_hi) == 0 {
+        dhoro pf2b: songkhya = nijlekha_mukto(&bodlano path);
+        dhoro e2b: bul = sy8_err(err, "expected expression");
         ferot 0;
       }
     }
