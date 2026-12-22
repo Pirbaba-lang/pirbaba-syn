@@ -14204,7 +14204,7 @@ bastobayon SynMeta {
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 3), sy_w(ami.st, 4));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
     dhoro bodlano err: SynError = syn_error_notun();
-    dhoro p: SynPath = syn_parse_path(view, &bodlano err);
+    dhoro bodlano p: SynPath = syn_parse_path(view, &bodlano err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot p;
   }
@@ -14261,7 +14261,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro ex: SynExpr = syn_parse_expr(view, err);
+    dhoro bodlano ex: SynExpr = syn_parse_expr(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot ex;
   }
@@ -14274,7 +14274,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro lit: SynLit = syn_parse_lit(view, err);
+    dhoro bodlano lit: SynLit = syn_parse_lit(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot lit;
   }
@@ -14291,7 +14291,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro ex: SynExpr = syn_parse_expr(view, err);
+    dhoro bodlano ex: SynExpr = syn_parse_expr(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot ex;
   }
@@ -14304,7 +14304,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro ty: SynType = syn_parse_type(view, err);
+    dhoro bodlano ty: SynType = syn_parse_type(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot ty;
   }
@@ -14317,7 +14317,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro lit: SynLit = syn_parse_lit(view, err);
+    dhoro bodlano lit: SynLit = syn_parse_lit(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot lit;
   }
@@ -14330,7 +14330,7 @@ bastobayon SynMeta {
     dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
     dhoro view: &lekha = nijlekha_lekha(&tmp);
-    dhoro p: SynPath = syn_parse_path(view, err);
+    dhoro bodlano p: SynPath = syn_parse_path(view, err);
     dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot p;
   }
@@ -14341,7 +14341,7 @@ bastobayon SynMeta {
     jodi n < 0 { ferot 0 - 1; }
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < n {
-      dhoro item: SynMeta = ami.list_item(i, err);
+      dhoro bodlano item: SynMeta = ami.list_item(i, err);
       jodi item.kind() != SYN_META_PATH {
         dhoro e: bul = sy8_err(err, "expected path");
         ferot 0 - 1;
@@ -14352,7 +14352,7 @@ bastobayon SynMeta {
     ferot n;
   }
   kaj parse_args_path_at(&ami, i: songkhya, out: &bodlano nijlekha, err: &bodlano SynError) -> bul {
-    dhoro item: SynMeta = ami.list_item(i, err);
+    dhoro bodlano item: SynMeta = ami.list_item(i, err);
     jodi item.is_empty() { ferot mittha; }
     jodi item.kind() != SYN_META_PATH {
       ferot sy8_err(err, "expected path");
@@ -14373,22 +14373,22 @@ kaj syn_meta_parse_args(meta: &SynMeta, selector: songkhya, err: &bodlano SynErr
   jodi selector == SYN_PARSE_AS_PATH_LIST { ferot meta.parse_args_path_count(err); }
   jodi selector == SYN_PARSE_AS_META_LIST { ferot meta.list_count(err); }
   jodi selector == SYN_PARSE_AS_EXPR {
-    dhoro ex: SynExpr = meta.parse_args_expr(err);
+    dhoro bodlano ex: SynExpr = meta.parse_args_expr(err);
     jodi ex.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_TYPE {
-    dhoro ty: SynType = meta.parse_args_type(err);
+    dhoro bodlano ty: SynType = meta.parse_args_type(err);
     jodi ty.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_LIT {
-    dhoro lit: SynLit = meta.parse_args_lit(err);
+    dhoro bodlano lit: SynLit = meta.parse_args_lit(err);
     jodi lit.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_PATH {
-    dhoro p: SynPath = meta.parse_args_path(err);
+    dhoro bodlano p: SynPath = meta.parse_args_path(err);
     jodi p.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
@@ -14405,7 +14405,7 @@ bastobayon SynAttribute {
   }
   kaj meta(&ami) -> SynMeta { ferot SynMeta { st: ami.st }; }
   kaj path_text(&ami, out: &bodlano nijlekha) -> bul {
-    dhoro m: SynMeta = ami.meta();
+    dhoro bodlano m: SynMeta = ami.meta();
     ferot m.path_text(out);
   }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
@@ -14451,7 +14451,7 @@ kaj syn_lit_parse_expr(lit: &SynLit, err: &bodlano SynError) -> SynExpr {
     ferot SynExpr { st: 0 };
   }
   dhoro view: &lekha = nijlekha_lekha(&val);
-  dhoro ex: SynExpr = syn_parse_expr(view, err);
+  dhoro bodlano ex: SynExpr = syn_parse_expr(view, err);
   dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
   jodi ex.is_empty() { ferot ex; }
   jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynExpr { st: 0 }; }
@@ -14465,7 +14465,7 @@ kaj syn_lit_parse_type(lit: &SynLit, err: &bodlano SynError) -> SynType {
     ferot SynType { st: 0 };
   }
   dhoro view: &lekha = nijlekha_lekha(&val);
-  dhoro ty: SynType = syn_parse_type(view, err);
+  dhoro bodlano ty: SynType = syn_parse_type(view, err);
   dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
   jodi ty.is_empty() { ferot ty; }
   jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynType { st: 0 }; }
@@ -14479,7 +14479,7 @@ kaj syn_lit_parse_path(lit: &SynLit, err: &bodlano SynError) -> SynPath {
     ferot SynPath { st: 0 };
   }
   dhoro view: &lekha = nijlekha_lekha(&val);
-  dhoro p: SynPath = syn_parse_path(view, err);
+  dhoro bodlano p: SynPath = syn_parse_path(view, err);
   dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
   jodi p.is_empty() { ferot p; }
   jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynPath { st: 0 }; }
@@ -14493,7 +14493,7 @@ kaj syn_lit_parse_meta(lit: &SynLit, err: &bodlano SynError) -> SynMeta {
     ferot SynMeta { st: 0 };
   }
   dhoro view: &lekha = nijlekha_lekha(&val);
-  dhoro m: SynMeta = syn_parse_meta(view, err);
+  dhoro bodlano m: SynMeta = syn_parse_meta(view, err);
   dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
   jodi m.is_empty() { ferot m; }
   jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynMeta { st: 0 }; }
@@ -14501,22 +14501,22 @@ kaj syn_lit_parse_meta(lit: &SynLit, err: &bodlano SynError) -> SynMeta {
 }
 kaj syn_lit_parse_as(lit: &SynLit, selector: songkhya, err: &bodlano SynError) -> songkhya {
   jodi selector == SYN_PARSE_AS_EXPR {
-    dhoro ex: SynExpr = syn_lit_parse_expr(lit, err);
+    dhoro bodlano ex: SynExpr = syn_lit_parse_expr(lit, err);
     jodi ex.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_TYPE {
-    dhoro ty: SynType = syn_lit_parse_type(lit, err);
+    dhoro bodlano ty: SynType = syn_lit_parse_type(lit, err);
     jodi ty.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_PATH {
-    dhoro p: SynPath = syn_lit_parse_path(lit, err);
+    dhoro bodlano p: SynPath = syn_lit_parse_path(lit, err);
     jodi p.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
   jodi selector == SYN_PARSE_AS_META {
-    dhoro m: SynMeta = syn_lit_parse_meta(lit, err);
+    dhoro bodlano m: SynMeta = syn_lit_parse_meta(lit, err);
     jodi m.is_empty() { ferot 0 - 1; }
     ferot 1;
   }
