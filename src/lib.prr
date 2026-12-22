@@ -802,6 +802,7 @@ kaj sy_is_xid_start_cp(cp: songkhya) -> bul {
 }
 kaj sy_is_xid_cont_cp(cp: songkhya) -> bul {
   jodi cp < 128 {
+    jodi cp == 95 { ferot sotto; }
     jodi sy_is_xid_start_cp(cp) { ferot sotto; }
     jodi cp >= 48 {
       jodi cp <= 57 { ferot sotto; }

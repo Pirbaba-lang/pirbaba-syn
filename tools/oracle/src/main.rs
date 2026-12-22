@@ -3535,9 +3535,13 @@ fn step14_cases() -> String {
     if let Expr::Block(b) = &e1 {
         s14_attr_line(&mut out, "expr", &b.attrs);
     }
-    let p1: Pat = syn::parse::Parser::parse_str(Pat::parse_single, "#[cfg(x)] Some(y)").unwrap();
-    if let Pat::TupleStruct(ts) = &p1 {
-        s14_attr_line(&mut out, "pat", &ts.attrs);
+    // Pat::parse_single rejects leading attrs; a match arm
+    // carries the same PatTupleStruct attrs upstream.
+    let pm: Expr = syn::parse_str("match a { #[cfg(x)] Some(y) => 1, _ => 2 }").unwrap();
+    if let Expr::Match(m) = &pm {
+        if let Pat::TupleStruct(ts) = &m.arms[0].pat {
+            s14_attr_line(&mut out, "pat", &ts.attrs);
+        }
     }
     let t1: Type = syn::parse_str("#[cfg(x)] u8").unwrap();
     if let Type::Path(tp) = &t1 {
