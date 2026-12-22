@@ -272,8 +272,14 @@ found by the harness (listed in `CHANGELOG.md` 0.5.0 and
   shape**: one function, 40-branch `nahole jodi` chain
   over every Expr kind (683 lines), replacing the
   earlier sequential-`jodi` synthetic probe that never
-  triggered the bug. Probe verdict is recorded in the
-  CHANGELOG 0.7.1 entry. The shipped split workaround
+  triggered the bug. Probe verdict (CI run
+  51079536077, Pirbaba 0.13.1):
+  `SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.1
+  exit=0` — the original unsplit shape builds and runs
+  on the fix release. All gates identical to the
+  0.13.0 baseline (cases PASS 932/932, run_tests
+  14/14, differential exact 95 / allowlisted 0 /
+  divergent 0). The shipped split workaround
   in `tools/dump/dump_expr.prr` is **kept**
   (safe-but-deferred consolidation: refactor risk, no
   user-visible benefit). SY2 remains open (fix in

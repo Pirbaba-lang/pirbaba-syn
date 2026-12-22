@@ -24,7 +24,17 @@
   safe on 0.13.1. SY2 workaround (define-callee-first)
   also kept — its fix is in flight on pirbaba-lang main,
   not in 0.13.1.
-- Verdict: pending CI (filled in by the docs commit).
+- Verdict (CI run 51079536077, commit adc2671, all
+  three jobs green, Pirbaba 0.13.1): in-binary cases
+  PASS 932/932, `run_tests.sh` 14/14, differential
+  exact 95 / allowlisted 0 / divergent 0 (corpus 95
+  files / 38,440 lines / 1,239,955 bytes) — identical
+  to the 0.13.0 baseline. SY1 original-shape probe:
+  `SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.1
+  exit=0`, prints `sy1-probe ok`. First re-pin run
+  51079141242 was green on all gates but the probe
+  reported `diagnostic exit=1` (our bug: `notun()` is a
+  dump_core helper, not std); fixed in adc2671.
 
 ## 0.7.0 — Step 7 (2026-12-22)
 
