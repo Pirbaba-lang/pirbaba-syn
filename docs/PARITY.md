@@ -339,9 +339,18 @@ the canonical printed form, macro tokens follow the
 token rule); visit-mut and the rest of `Fold` MISSING.
 Differential coverage is the `VISIT` dump section
 (per-kind counts + kind-sequence hash, see
-[DIFF.md](DIFF.md)) plus corpus snippet 28; measured
-Step 7 numbers TBD-CI (coordinator fills in after the
-Step 7 CI run).
+[DIFF.md](DIFF.md)) plus corpus snippet 28. Measured
+(CI run 51056675219, commit f21327b, all three jobs
+green, Pirbaba 0.13.0): corpus 95 files / 38,440 lines
+/ 1,239,955 bytes, **exact 95, allowlisted 0, divergent
+0** (VISIT section included; the oracle counts all 189
+visit kinds, pirbaba-syn emits 187 — Frontmatter not
+retained, TypeGroup/ExprGroup cannot arise from source
+text — so exact means counts + sequence hash matched
+on this corpus, where the non-emitted kinds do not
+occur). Regression: `run_tests.sh` 14/14, in-binary
+cases PASS 932/932 (846 + 86); SY1 probe
+builds-and-runs, exit 0. Library 13,736 lines.
 
 ## Step 8 candidates (user gate)
 

@@ -38,18 +38,25 @@
   stream (per-kind counts plus a hash over the emitted
   kind sequence; see [docs/DIFF.md](docs/DIFF.md)) and
   corpus snippet 28 (visit/fold shapes), corpus
-  94 -> 95 files. Measured: TBD-CI (coordinator fills
-  in corpus lines/bytes, exact/allowlisted/divergent
-  and the CI run id after the Step 7 run; not invented
-  here).
+  94 -> 95 files. Measured (CI run 51056675219, commit
+  f21327b, all three jobs green, Pirbaba 0.13.0): corpus
+  95 files / 38,440 lines / 1,239,955 bytes, **exact 95,
+  allowlisted 0, divergent 0** (VISIT section included).
+  Progression: compile red 51050479602 (`sy_parse_attrs`
+  arity) -> compile red 51051680904 (`SynVisit` method
+  order; SY2 candidate, see
+  [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md))
+  -> differential exact 63 / divergent 32 (51052033694)
+  -> 94 / 1 (51055123940) -> 95 / 0 (51056675219).
 - +86 in-binary cases (846 -> 932: visit expr
   order/depth/span 18, file/item/derive/use-tree 20,
   type/path/generics/bound/pat/stmt/block/lit/deep/
   macro 26, fold rename 12, fold pat/derive/lit/
-  no-match/error 10; PASS TBD-CI) and two demo lines
+  no-match/error 10; PASS 932/932) and two demo lines
   (`visit: events=<n> exprs=<n> idents=<n>`,
   `fold: total + total`), `run_tests.sh` 12 -> 14
-  checks (TBD-CI). Library TBD-CI lines.
+  checks (14/14). Library 13,736 lines (`src/lib.prr`).
+  SY1 probe builds-and-runs, exit 0.
 - SY1 update: fixed on pirbaba-lang main `24eac849`
   (else-if chain depth: a snapshot varcount array
   overwrote the assembler table pointer at depth 48);

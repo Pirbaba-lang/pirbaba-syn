@@ -311,5 +311,57 @@ still has the bug, so Step 7 code keeps the workaround
 (small functions, shallow else-if) and this repo stays
 pinned to 0.13.0 until the fix release ships and a
 labelled re-pin slice moves the floor. No new
-compiler/stdlib problems logged by worker C this step;
-CI verdict TBD-CI.
+compiler/stdlib problems from the visit/fold work
+itself; one candidate, SY2 below, surfaced in the
+`SynVisit` impl method ordering. CI verdict (run
+51056675219, commit f21327b, all three jobs green,
+Pirbaba 0.13.0): in-binary cases PASS 932/932
+(846 + 86), `run_tests.sh` 14/14, differential exact
+95 / allowlisted 0 / divergent 0 (corpus 95 files /
+38,440 lines / 1,239,955 bytes, VISIT section
+included), library `src/lib.prr` 13,736 lines, SY1
+probe builds-and-runs exit 0. Progression: compile
+red 51050479602 (`sy_parse_attrs` arity) -> compile
+red 51051680904 (`SynVisit` method order, SY2) ->
+differential exact 63 / divergent 32 (51052033694) ->
+94 / 1 (51055123940) -> 95 / 0 (51056675219).
+Inherited CL1/CL36/CL45 unchanged.
+
+### SY2 (candidate): later-defined impl method not callable from earlier method
+
+- Version: Pirbaba 0.13.0 (released).
+- Severity: low (positioned diagnostic, trivial
+  workaround; no miscompilation seen).
+- Evidence: CI run 51051680904, compile red with a
+  trait/impl/method error at `src/lib.prr:13170` on
+  `ami.text(i, out)` inside `SynVisit::name`, where
+  `text` was defined later in the same `bastobayon
+  SynVisit` block than `name`. Reordering the impl so
+  `text` is defined before `name` made the same call
+  compile (in place in shipped code, with a comment
+  that `text()` must precede `name()`); the step then
+  closed green on run 51056675219.
+- Minimal repro sketch (not isolated locally; CI is
+  the judge — candidate until the creator confirms
+  this is unintended):
+
+  ```pirbaba
+  kathamo S { st: songkhya }
+  bastobayon S {
+    kaj name(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+      ferot ami.text(i, out); // text defined below
+    }
+    kaj text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+      ferot sotto;
+    }
+  }
+  ```
+
+- Expected: a method resolves regardless of definition
+  order within its impl block (Rust-like), or the
+  order requirement is documented.
+- Actual: trait/impl/method error at the `ami.text(...)`
+  call when `text` is defined after `name`.
+- Workaround: define the callee before the caller in
+  the impl block. In place for `SynVisit`
+  (`text()` before `name()`).

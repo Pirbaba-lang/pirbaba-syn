@@ -180,10 +180,14 @@ both layers' cores:
   invalid new name). No visit-mut and no per-node fold
   hooks. The differential harness gained a `VISIT`
   section (per-kind counts + hash over the emitted kind
-  sequence) and corpus snippet 28; measured Step 7
-  numbers are recorded in
-  [CHANGELOG.md](CHANGELOG.md) after CI (TBD-CI at
-  writing).
+  sequence) and corpus snippet 28. Measured (CI run
+  51056675219, commit f21327b, all three jobs green,
+  Pirbaba 0.13.0): corpus 95 files / 38,440 lines /
+  1,239,955 bytes; **exact 95, allowlisted 0, divergent
+  0** (VISIT section included). Regression:
+  `run_tests.sh` 14/14, in-binary cases PASS 932/932
+  (846 Step 6 regression + 86 new); SY1 probe
+  builds-and-runs, exit 0. Library 13,736 lines.
 
 ## Quickstart (English)
 

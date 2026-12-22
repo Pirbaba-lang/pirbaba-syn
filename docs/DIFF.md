@@ -74,14 +74,18 @@ ITEMS <n>
   `VISITHASH <hash>` over the emitted kind sequence in
   pre-order. Counts and hash are over the kinds each
   side emits: the oracle walks real syn's `Visit` trait
-  (all 189 node kinds), the Pirbaba side walks the
-  `SynVisit` event stream (`syn_visit_file`). The
-  section therefore pins traversal order and node
+  and counts all 189 visit kinds; the Pirbaba side
+  walks the `SynVisit` event stream (`syn_visit_file`)
+  and emits 187 kinds (Frontmatter is not retained;
+  TypeGroup/ExprGroup cannot arise from source text).
+  The section therefore pins traversal order and node
   multiplicity, not node payloads (already pinned by
-  the tree sections above); a kind one side emits and
-  the other does not is a divergence like any other,
-  reconciled in wording by the coordinator after the
-  first Step 7 CI run (TBD-CI).
+  the tree sections above). Exact 95/95 at Step 7 close
+  means the per-kind counts and the kind-sequence hash
+  matched on this corpus, where the non-emitted kinds
+  do not occur; a corpus file exercising a non-emitted
+  kind would diverge like any other mismatch, not be
+  silently normalized.
 
 ## Normalizations (deliberate, both sides)
 
@@ -185,8 +189,14 @@ compared exactly.
     already pin; counts + hash pin exactly what Step 7
     adds — pre-order traversal shape and node
     multiplicity over the emitted kinds. The oracle
-    counts all 189 upstream `Visit` kinds; any kind the
-    Pirbaba event stream does not emit (or emits extra)
+    counts all 189 upstream `Visit` kinds; pirbaba-syn
+    emits 187 kinds (Frontmatter is not retained;
+    TypeGroup/ExprGroup cannot arise from source text).
+    Exact 95/95 at Step 7 close therefore means counts
+    plus sequence hash matched on this corpus, where
+    the non-emitted kinds do not occur. Any kind one
+    side emits and the other does not — including a
+    future corpus file exercising a non-emitted kind —
     shows up as a count/hash divergence, not a silent
     normalization.
 
@@ -281,13 +291,32 @@ prove SY1 fixed upstream).
 
 ## Measured results (Step 7 close)
 
-TBD-CI: coordinator fills in the CI run id, corpus
-files/lines/bytes (expected 95 files: 28 snippets + 67
-real files), exact/allowlisted/divergent, and regression
-counts (`run_tests.sh` 14 checks, in-binary cases
-846 + 86 = 932) after the Step 7 CI run. Not invented
-here. The new `VISIT`/`VISITCOUNT`/`VISITHASH` section
-is part of every dump from this step on.
+CI run 51056675219, commit f21327b, all three jobs
+green, Pirbaba 0.13.0:
+
+- Corpus: 95 files, 38,440 lines, 1,239,955 bytes
+  (28 snippet files + top-level `src/*.rs` of syn 3.0.10 /
+  quote 1.0.47 / proc-macro2 1.0.107, fetched in CI).
+- **Exact 95, allowlisted 0, divergent 0.** The allowlist
+  is empty. The new `VISIT`/`VISITCOUNT`/`VISITHASH`
+  section is part of every dump from this step on, so
+  the visit event stream is included in the exact match:
+  the oracle counts all 189 visit kinds, pirbaba-syn
+  emits 187 kinds (Frontmatter is not retained;
+  TypeGroup/ExprGroup cannot arise from source text),
+  and exact 95/95 means per-kind counts plus the
+  kind-sequence hash matched on this corpus, where the
+  non-emitted kinds do not occur.
+- Progression: compile red 51050479602 (`sy_parse_attrs`
+  arity) -> compile red 51051680904 (`SynVisit` method
+  order; SY2 candidate, see
+  [PIRBABA_PROBLEMS.md](PIRBABA_PROBLEMS.md)) ->
+  differential exact 63 / divergent 32 (51052033694) ->
+  94 / 1 (51055123940) -> 95 / 0 (51056675219).
+- Regression: `run_tests.sh` 14/14, in-binary cases
+  PASS 932/932 (846 + 86 visit/fold cases). Library
+  `src/lib.prr` 13,736 lines. SY1 probe
+  builds-and-runs, exit 0.
 
 ## How to run
 
