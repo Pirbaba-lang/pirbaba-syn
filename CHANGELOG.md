@@ -26,6 +26,37 @@
   per-file timeout, first-20 divergent artifacts.
   Methodology and gates in docs/DIFF.md.
 - +17 in-binary cases (1057 -> 1074).
+- Verdict: CI run 51111121231, commit 222ab66, all three
+  jobs green on Pirbaba 0.13.1. Corpus 98 -> 187 files /
+  38,532 -> 66,905 lines / 1,241,416 -> 2,290,829 bytes
+  (36 snippets + 151 real files: syn 48, quote 7,
+  proc-macro2 12, serde_derive 18, heck 9, itoa 2,
+  ryu 16, unicode-ident 2, memchr 37), exact 187/187,
+  allowlisted 0, divergent 0. Grammar fuzz seed
+  2026122201: exact 2500/2500, oracle_reject 0, crash 0.
+  Mutation fuzz seed 2026122202: agree-accept exact 454,
+  agree-accept divergent 0, agree-reject 810, mismatch
+  1236 (permissive 1235 / strict 1, documented
+  raw-fallback deviation), crash 0. Cases 1074/1074,
+  run_tests 16/16.
+- Bugs found by the widened corpus/fuzz and fixed
+  in-step: match inner attributes; negative const
+  generic args/defaults as folded Lit; doc concat/char/
+  int name-value dump; gen-block rejection (struct
+  literal named `gen` still parses); earlier-boundary
+  rule scoped to statement/arm position; Fn-sugar bound
+  return type without-plus; meta path keyword strictness
+  (crate/self/super/unsafe/Self stay legal) and
+  name-value expr validation; derive-list strictness
+  (missing/double comma, keyword segments reject whole
+  list); PatPath for `let crate/super/Self`, PatIdent
+  for `let self`; trailing-plus bounds retained in
+  printing; range-pattern guard endpoint; struct-pattern
+  field shorthand accessor; `use ::{self as ..}` flatten;
+  `for i in 0.. {}` range end vs body brace. Snippets
+  35-36 are the regression corpus for these shapes.
+- No new Pirbaba compiler/stdlib problems (SY1/SY2
+  workarounds kept).
 
 ## 0.9.0 — Step 9: remaining gaps (2026-12-22)
 

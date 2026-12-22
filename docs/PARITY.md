@@ -1,13 +1,13 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 7 is **lexer/TokenStream (the proc-macro2 layer syn
+Step 10 is **lexer/TokenStream (the proc-macro2 layer syn
 stands on) + AST item subset + structured Type / Path /
 Generics + structured Expr / Stmt / Pat + literal value
 layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
 see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl +
 visit event stream + fold rename/replace subset**.
-Package 0.8.0,
+Package 0.10.0,
 requires Pirbaba >= 0.13.1 (Step 7 proven on pinned
 released Pirbaba 0.13.0, run 51057387456; CI then
 re-pinned to 0.13.1 in a labelled slice — 0.13.1 ships
@@ -406,3 +406,42 @@ no closure-based `parse_nested_meta`/`syn::meta::parser`
    on pirbaba-lang main `24eac849`; released 0.13.0
    still has the bug, workaround stays until then).
 5. Freeze at 0.8.0 / registry publish + signing.
+
+## Step 10: corpus widening + differential fuzz
+
+Package 0.10.0, Pirbaba 0.13.1. No new API surface
+except `SynPat::field_shorthand` and
+`SynGenerics::param_default_expr`; the step widened
+proof and fixed bugs the wider proof exposed
+(match inner attrs, negative const args/defaults,
+earlier-boundary rule scoping, Fn-bound return
+without-plus, meta/derive/pat keyword strictness,
+trailing-plus bounds, range-guard endpoint, gen
+struct-literal vs gen-block, for-range body brace,
+use-self flatten, doc name-value shapes).
+Measured (CI run 51111121231, commit 222ab66, all
+three jobs green): corpus 187 files / 66,905 lines /
+2,290,829 bytes exact 187/187 allowlisted 0;
+grammar fuzz seed 2026122201 exact 2500/2500;
+mutation fuzz seed 2026122202 agree-accept exact
+454 / divergent 0 / agree-reject 810 / mismatch
+1236 (permissive 1235, strict 1) / crash 0;
+cases 1074/1074, run_tests 16/16. See DIFF.md.
+Remaining PARTIAL/MISSING unchanged in kind:
+parse_quote/custom_keyword/custom_punctuation
+MISSING; per-node fold/visit-mut hooks PARTIAL
+(one hook + kind); Group/Verbatim from source not
+produced; strict accept/reject parity NOT claimed
+(permissive raw-text fallback, mutation mismatch
+rate above is the counted signal); doc-token lexer
+deviation unchanged (dump normalization only).
+
+## Step 11 candidates (user gate)
+
+1. 1.0 readiness audit (honest DONE/PARTIAL/MISSING
+   against a 1.0 bar, API freeze list, docs/API.md
+   completeness, fresh-install consumer proof).
+2. Freeze + registry publish/signing (needs the
+   user's explicit gate; signing seed is his).
+3. parse_quote / custom_keyword / custom_punctuation
+   surface.

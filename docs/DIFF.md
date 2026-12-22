@@ -206,8 +206,9 @@ compared exactly.
   Step 5, derive snippets 25-27 at Step 6, visit/fold 28 at
   Step 7, meta 29 at Step 8, frontmatter/macro-declarative
   30-31 at Step 9, doc/raw-attr 32, async closures 33,
-  and const-generics/GAT/precise-capturing/let-chains
-  34 at Step 10), covering the
+  const-generics/GAT/precise-capturing/let-chains 34,
+  and corpus/fuzz regression shapes 35-36 at Step 10),
+  covering the
   constructs pirbaba-syn claims: all item
   kinds, generics/where/bounds (incl. GATs, precise capture,
   parenthesized and `?Sized` bounds), all type variants, expression
@@ -403,6 +404,48 @@ The library lexer itself still tokenizes the attribute
 form as `#` + group (documented deviation in
 PARITY.md); only the dump spec treats the forms alike,
 exactly as it already did for `///` / `//!`.
+
+## Measured results (Step 10 close, Pirbaba 0.13.1)
+
+CI run 51111121231, commit 222ab66, all three jobs green:
+
+- Corpus: **187 files, 66,905 lines, 2,290,829 bytes**
+  (36 snippets + 151 real files: syn 3.0.10 48,
+  quote 1.0.47 7, proc-macro2 1.0.107 12,
+  serde_derive 1.0.219 18, heck 0.5.0 9, itoa 1.0.15 2,
+  ryu 1.0.20 16, unicode-ident 1.0.18 2,
+  memchr 2.7.4 37). Before Step 10: 98 files /
+  38,532 lines / 1,241,416 bytes.
+- **Exact 187, allowlisted 0, divergent 0.**
+- Grammar fuzz seed 2026122201, 2500 files:
+  **exact 2500, divergent 0, oracle_reject 0,
+  pirbaba_reject 0, both_reject 0, crash 0.**
+  Progression: exact 1939 / oracle_reject 479 ->
+  2224 / 267 -> 2376 / 116 -> 2482 / 18 -> 2500 / 0
+  (generator validity fixes; both-accept divergences
+  were pirbaba-syn bugs, fixed with snippet 35-36
+  regressions).
+- Mutation fuzz seed 2026122202, 2500 files:
+  **agree-accept exact 454, agree-accept divergent 0,
+  agree-reject 810, mismatch 1236
+  (mismatch_permissive 1235, mismatch_strict 1),
+  crash 0.** Progression: agree-accept divergent
+  30 -> 8 -> 5 -> 0 (meta/derive/pat strictness,
+  trailing-plus bounds, doc lit, field shorthand,
+  gen struct literal, for-range, use-self flatten).
+  The mismatch rate is the documented permissive
+  raw-fallback deviation above; the single strict
+  mismatch (oracle accepts, pirbaba-syn rejects) is
+  counted in the same line and not separately gated.
+- Regression: in-binary cases **1074/1074**,
+  `run_tests.sh` **16/16**, SY1 probe builds-and-runs.
+
+Scope, honestly: exact-match on this corpus and these
+fuzz seeds/templates/snippets only, under the
+normalizations above. Accept/reject parity is NOT
+claimed (mutation mismatch 1236/2500); file-level
+reject parity for `gen { yield .. }` is masked by the
+fn-body fallback and not claimed.
 
 ## How to run
 

@@ -424,3 +424,22 @@ differential exact 98 / allowlisted 0 / divergent 0
 syn::visit_mut, frontmatter error parity snippet 30,
 macro declarative snippet 31). Inherited
 CL1/CL36/CL45 unchanged.
+
+## Step 10
+
+Corpus widening (serde_derive/heck/itoa/ryu/
+unicode-ident/memchr) + seeded grammar/mutation
+differential fuzz on Pirbaba 0.13.1. **No new
+compiler/stdlib problems.** Every divergence was a
+pirbaba-syn bug, a dump-spec gap, or a generator
+artifact (see CHANGELOG 0.10.0 bug list); mutation
+accept/reject mismatch (1236/2500, permissive
+1235 / strict 1) is pirbaba-syn's documented
+raw-fallback permissiveness, not a compiler issue.
+SY1 split workaround kept deferred; SY2
+define-callee-first workaround kept (fix not in
+0.13.1). CI green run 51111121231, commit 222ab66,
+all three jobs: cases 1074/1074, run_tests 16/16,
+corpus exact 187/187 allowlisted 0, grammar fuzz
+2500/2500 exact, mutation agree-accept divergent
+0, crash 0. Inherited CL1/CL36/CL45 unchanged.
