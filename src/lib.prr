@@ -12953,7 +12953,8 @@ kaj sy7_macro_invocation(v: songkhya, depth: songkhya, item: songkhya) -> songkh
   dhoro stream: songkhya = sy7_tokenize(sy_w(item, 9), sy_w(item, 10));
   jodi stream != 0 {
     dhoro p: songkhya = sy_sub_parser(stream, 0);
-    dhoro sk: songkhya = sy_parse_attrs(p);
+    dhoro holder: songkhya = sy_buf(40);
+    dhoro sk: songkhya = sy_parse_attrs(p, holder, 0, 0);
     dhoro path: songkhya = sy3_parse_path_parts(p);
     jodi path != 0 {
       jodi sy_p_at_eof(p) == mittha {
@@ -13371,7 +13372,7 @@ kaj sy7_fold_finish(tp: songkhya, tl: songkhya, mode: songkhya, out: &bodlano ni
   dhoro p: songkhya = sy_sub_parser(stream, 0);
   jodi mode == 0 {
     dhoro file: songkhya = sy_buf(10);
-    dhoro at: songkhya = sy_parse_attrs(p);
+    dhoro at: songkhya = sy_parse_attrs(p, file, 5, 1);
     dhoro r: songkhya = sy_parse_items(p, file);
     jodi sy_p_at_eof(p) == mittha {
       dhoro f2: songkhya = sy7_fold_fail(err, "fold: transformed file does not reparse");
