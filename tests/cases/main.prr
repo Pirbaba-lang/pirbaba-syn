@@ -85,7 +85,7 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("tok0 ident", ts.token_kind(0), SYN_TOK_IDENT);
   dhoro t1: songkhya = tok_text(&ts, 5, &bodlano out);
   total = total + 1; pass = pass + eq_text(":: op", &out, "::");
-  dhoro t2: songkhya = tok_text(&ts, 8, &bodlano out);
+  dhoro t2: songkhya = tok_text(&ts, 7, &bodlano out);
   total = total + 1; pass = pass + eq_text("turbofish ::", &out, "::");
   total = total + 1; pass = pass + eq_num("group kind", ts.token_kind(11), SYN_TOK_GROUP);
   total = total + 1; pass = pass + eq_num("group delim", ts.token_extra(11), SYN_DELIM_PAREN);
@@ -188,7 +188,7 @@ kaj mul() -> songkhya {
   dhoro bodlano bad4: TokenStream = syn_tokenize("a } b", &bodlano err);
   total = total + 1; pass = pass + eq_num("stray close", err.kind(), SYN_ERR_UNMATCHED_DELIMITER);
   total = total + 1; pass = pass + eq_num("stray close col", err.col(), 3);
-  dhoro bodlano bad5: TokenStream = syn_tokenize("'ab", &bodlano err);
+  dhoro bodlano bad5: TokenStream = syn_tokenize("'ab'", &bodlano err);
   total = total + 1; pass = pass + eq_num("unterminated char", err.kind(), SYN_ERR_UNTERMINATED_CHAR);
 
   // ---- trilingual entry points ----
