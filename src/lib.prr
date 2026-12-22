@@ -8420,7 +8420,10 @@ kaj sy4_int_parts(p: songkhya, len: songkhya, want_digits: songkhya, digits_out:
       i = i + 1;
     }
   }
-  jodi suffix_off < 0 { suffix_off = len; }
+  jodi suffix_off < 0 {
+    jodi sy_w(cell, 0) != 0 { ferot 0 - 1; }
+    suffix_off = len;
+  }
   jodi has_digit == 0 { ferot sy4_fail(cell, 10, i); }
   jodi sy4_suffix_ok(p, len, suffix_off, cell) == mittha { ferot 0 - 1; }
   jodi want_digits == 1 {
@@ -8513,11 +8516,11 @@ kaj sy4_float_parts(p: songkhya, len: songkhya, want_digits: songkhya, digits_ou
   jotokkhon i < len {
     dhoro c: songkhya = sy_b(p, i);
     jodi c == 95 { i = i + 1; }
-    nahole jodi c >= 48 { jodi c <= 57 {
+    nahole jodi sy_is_digit(c) {
       jodi has_e == 1 { has_exponent = 1; }
       dhoro db: bul = bait_jog(&bodlano tmp, c);
       i = i + 1;
-    } nahole { suffix_off = i; thamo; } }
+    }
     nahole jodi c == 46 {
       jodi has_e == 1 { ferot sy4_fail(cell, 15, i); }
       jodi has_dot == 1 { ferot sy4_fail(cell, 15, i); }
@@ -8541,7 +8544,10 @@ kaj sy4_float_parts(p: songkhya, len: songkhya, want_digits: songkhya, digits_ou
       i = i + 1;
     } nahole { suffix_off = i; thamo; }
   }
-  jodi suffix_off < 0 { suffix_off = len; }
+  jodi suffix_off < 0 {
+    jodi sy_w(cell, 0) != 0 { ferot 0 - 1; }
+    suffix_off = len;
+  }
   jodi has_e == 1 {
     jodi has_exponent == 0 { ferot sy4_fail(cell, 15, suffix_off); }
   }

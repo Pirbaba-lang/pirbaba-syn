@@ -1130,7 +1130,7 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("lit escape nul", nijlekha_bait_e(&out, 7), 0);
   total = total + 1; pass = pass + eq_num("lit x kind", lit_value("\"\\x41\\x7A\"", &bodlano err, &bodlano out), SYN_LIT_STR);
   total = total + 1; pass = pass + eq_text("lit x value", &out, "Az");
-  total = total + 1; pass = pass + eq_num("lit u kind", lit_value("\"\\u{1F600}\\u{41_42}\"", &bodlano err, &bodlano out), SYN_LIT_STR);
+  total = total + 1; pass = pass + eq_num("lit u kind", lit_value("\"\\u{1F_600}\\u{41}\\u{42}\"", &bodlano err, &bodlano out), SYN_LIT_STR);
   total = total + 1; pass = pass + eq_text("lit u value", &out, "😀AB");
   total = total + 1; pass = pass + eq_num("lit line cont", lit_value("\"a\\\n   b\"", &bodlano err, &bodlano out), SYN_LIT_STR);
   total = total + 1; pass = pass + eq_text("lit line cont value", &out, "ab");
