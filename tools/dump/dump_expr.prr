@@ -1140,7 +1140,12 @@ kaj dump_meta_subtree(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, 
   // doc-comment form: tokens are the body, not meta text
   dhoro bodlano is_doc_comment: songkhya = 0;
   jodi lekha_mil(path, "doc") {
-    jodi starts_lit(tokens, 0, "doc =") == mittha { is_doc_comment = 1; }
+    dhoro bodlano is_form: songkhya = 0;
+    jodi starts_lit(tokens, 0, "doc =") { is_form = 1; }
+    jodi starts_lit(tokens, 0, "doc (") { is_form = 1; }
+    jodi starts_lit(tokens, 0, "doc [") { is_form = 1; }
+    jodi starts_lit(tokens, 0, "doc {") { is_form = 1; }
+    jodi is_form == 0 { is_doc_comment = 1; }
   }
   dhoro a: songkhya = begin1(out, depth + 1, "META ");
   jodi is_doc_comment == 1 {

@@ -14026,20 +14026,21 @@ kaj syn_attribute_parse_koro(src: &lekha, err: &bodlano SynError) -> SynAttribut
 }
 // doc-comment body -> quoted string literal text
 kaj sy8_quote_doc(body_p: songkhya, body_l: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano n: songkhya = 1;
   dhoro a: songkhya = sy_jog(out, "\"");
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < body_l {
     dhoro c: songkhya = sy_b(body_p, i);
-    jodi c == 34 { dhoro e1: songkhya = sy_jog(out, "\\\""); }
-    nahole jodi c == 92 { dhoro e2: songkhya = sy_jog(out, "\\\\"); }
-    nahole jodi c == 10 { dhoro e3: songkhya = sy_jog(out, "\\n"); }
-    nahole jodi c == 13 { dhoro e4: songkhya = sy_jog(out, "\\r"); }
-    nahole jodi c == 9 { dhoro e5: songkhya = sy_jog(out, "\\t"); }
-    nahole { dhoro ok: bul = bait_jog(out, c); }
+    jodi c == 34 { dhoro e1: songkhya = sy_jog(out, "\\\""); n = n + 2; }
+    nahole jodi c == 92 { dhoro e2: songkhya = sy_jog(out, "\\\\"); n = n + 2; }
+    nahole jodi c == 10 { dhoro e3: songkhya = sy_jog(out, "\\n"); n = n + 2; }
+    nahole jodi c == 13 { dhoro e4: songkhya = sy_jog(out, "\\r"); n = n + 2; }
+    nahole jodi c == 9 { dhoro e5: songkhya = sy_jog(out, "\\t"); n = n + 2; }
+    nahole { dhoro ok: bul = bait_jog(out, c); n = n + 1; }
     i = i + 1;
   }
   dhoro b: songkhya = sy_jog(out, "\"");
-  ferot nijlekha_doirgho(out);
+  ferot n + 1;
 }
 // attr record -> SynMeta buf (re-parse tokens text)
 kaj sy8_meta_from_rec(rec: songkhya) -> songkhya {
@@ -14052,9 +14053,26 @@ kaj sy8_meta_from_rec(rec: songkhya) -> songkhya {
   jodi sy_eq_lekha(path_p, path_l, "doc") {
     // comment form: tokens = body only (no "doc =")
     dhoro bodlano is_form: songkhya = 0;
-    jodi tok_l >= 5 {
+    jodi tok_l >= 4 {
       jodi sy_b(tok_p, 0) == 100 {
-        jodi sy_b(tok_p, 3) == 32 { is_form = 1; }
+        jodi sy_b(tok_p, 1) == 111 {
+          jodi sy_b(tok_p, 2) == 99 {
+            dhoro c3: songkhya = sy_b(tok_p, 3);
+            jodi c3 == 40 { is_form = 1; }
+            jodi c3 == 61 { is_form = 1; }
+            jodi c3 == 91 { is_form = 1; }
+            jodi c3 == 123 { is_form = 1; }
+            jodi c3 == 32 {
+              jodi tok_l >= 5 {
+                dhoro c4: songkhya = sy_b(tok_p, 4);
+                jodi c4 == 40 { is_form = 1; }
+                jodi c4 == 61 { is_form = 1; }
+                jodi c4 == 91 { is_form = 1; }
+                jodi c4 == 123 { is_form = 1; }
+              }
+            }
+          }
+        }
       }
     }
     jodi is_form == 0 {

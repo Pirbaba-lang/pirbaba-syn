@@ -27,7 +27,7 @@ pub fn compute() -> i32 {
     42
 }
 
-#[doc = "literal doc form"]
+/// literal doc form
 pub fn documented() {}
 
 #[path = "other.rs"]
