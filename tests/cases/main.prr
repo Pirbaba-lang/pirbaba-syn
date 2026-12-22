@@ -1090,7 +1090,7 @@ kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("step10 const gat let item count", const_file.item_count(), 5);
   dhoro bodlano meta: SynMeta = syn_parse_meta("custom(rename = r#\"a,b\"#, values = [1, 2])", err);
   pass = pass + eq_num("step10 raw meta kind", meta.kind(), SYN_META_LIST);
-  pass = pass + eq_num("step10 raw meta items", meta.list_count(), 2);
+  pass = pass + eq_num("step10 raw meta items", meta.list_count(err), 2);
   ferot pass;
 }
 

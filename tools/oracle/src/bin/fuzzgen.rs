@@ -358,8 +358,14 @@ impl Gen {
                 self.expr(depth),
                 self.expr(0)
             ),
-            7 => format!("struct Local{} {{ value: {} }}", self.id, self.ty(depth)),
-            _ => format!("macro_rules! local{} {{ () => {{ {} }} }}", self.id, self.expr(0)),
+            7 => {
+                let id = self.id;
+                format!("struct Local{} {{ value: {} }}", id, self.ty(depth))
+            }
+            _ => {
+                let id = self.id;
+                format!("macro_rules! local{} {{ () => {{ {} }} }}", id, self.expr(0))
+            }
         }
     }
 
