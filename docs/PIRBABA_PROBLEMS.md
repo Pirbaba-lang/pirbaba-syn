@@ -186,3 +186,30 @@ DIFF-RESULTS-PENDING
   alone: what remains is dump logic statements
   (~1,030 `dhoro` bindings), control structure and
   comments, not header verbosity. CI verdict pending.
+- Bisect outcome: stubbing the `dump_expr` body (the
+  279-line function in dump_expr.prr) made syn-dump
+  BUILD in CI run 51032432236 -- the oracle built, the
+  corpus was fetched and the compare ran, failing only
+  on the stub's divergences. So the `dump_expr` body
+  size/shape triggers the segfault, and the
+  oracle+compare pipeline itself is proven. (Other
+  large functions in the same file, dump_path /
+  dump_type / dump_generics at ~133-136 lines and
+  dump_attr at 101, were present in that build.)
+- Workaround now applied: `dump_expr` split into a
+  thin dispatcher (71 lines; empty check, EXPR header
+  with op/name/label extras, newline) plus
+  dump_expr_a/b/c/d (36/84/80/42 lines) by variant
+  group, each taking `kind` as a parameter and
+  returning a `songkhya` handled flag (1 if it handled
+  the kind, 0 otherwise); the dispatcher stops at the
+  first handled and still returns 0 as before.
+  `dump_pat` (151 lines) split the same way:
+  dispatcher 30 lines (PAT header), dump_pat_a/b
+  65/70 lines. Branch bodies moved unchanged (only
+  first-branch headers and the handled-flag plumbing
+  are new; string-literal multiset of dump_expr.prr
+  verified unchanged), so output order and semantics
+  are identical: header first, then children from
+  exactly one sub-function. dump_expr.prr is now
+  1,192 lines. CI verdict pending.
