@@ -31,3 +31,17 @@ compiler problems: two immutable-variable assignments the
 compiler correctly rejected, bool literals (`PANIC = false`)
 not classified as assoc-const, and negative const defaults
 printing `- 1` instead of `-1`.
+
+## Step 3
+
+No new compiler/stdlib problems hit while writing Step 3
+(structured Expr/Stmt/Pat). CI green on commit 0760c83,
+run 51020519043, Pirbaba 0.12.0, in-binary cases PASS
+539/539 (323 Step 1+2 regression + 216 new),
+run_tests.sh 9/9. Fix rounds were our own bugs, not
+compiler problems: const-arg Expr overwriting the const
+param's type node (now the spare node word), the variant
+splitter counting discriminant `<<` as generic angles,
+range parses consuming operators past the range end
+(parser end limit added), and one test expectation updated
+for canonical array-length printing (`{ 1 + 2 }`).

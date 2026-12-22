@@ -116,6 +116,7 @@ pattern).
 - `arg_count(i)`, `arg_kind(i, j)` (`SYN_GARG_*`),
   `arg_name(i, j, out)`, `arg_text(i, j, out)`,
   `arg_type(i, j)` (type/assoc value/Fn input),
+  `arg_expr(i, j)` (const generic argument `SynExpr`, Step 3),
   `arg_bound_count/text(i, j, k, out)` (constraints),
   `output(i)` (Fn-sugar return)
 - `get_ident(out) -> bul`, `is_ident(name) -> bul`
