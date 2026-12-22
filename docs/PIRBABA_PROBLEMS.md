@@ -86,6 +86,24 @@ DIFF-RESULTS-PENDING
   trigger may be per-file size rather than total program
   size; not isolated further (no local builds here, CI
   is the judge).
-- Workaround being tried: split tools/dump/main.prr into
-  local modules dump_core.prr / dump_expr.prr / main.prr
-  (code otherwise identical). CI verdict pending.
+- Split outcome: splitting into local modules
+  dump_core.prr (365 lines) / dump_expr.prr (1,227) /
+  main.prr (721), code otherwise identical, reached a
+  clean unknown-name error instead of the segfault:
+  dump_stmt (in dump_expr) calls dump_item (then in
+  main), and the name did not resolve. Adding
+  `byabohar main;` to dump_expr.prr did NOT resolve it
+  (CI run 51028625826) -- a circular import of the
+  entry module does not make its functions visible for
+  mutual recursion, at least on 0.12.0.
+- Workaround now being tried: item/member/fn-input
+  dumpers merged into dump_expr.prr (so dump_stmt and
+  dump_item are in one module; main.prr keeps only the
+  header comment, imports and the `mul` entry), plus
+  lean imports for CL36 method-cap hygiene (dump_core
+  and dump_expr import only alloc/string/syn, dump_expr
+  also dump_core; main imports alloc/io/string/file/
+  env/syn plus both dump modules; vec/unicode/fs/
+  process dropped everywhere, io/file/env dropped from
+  core/expr after grep showed no direct identifier use
+  there). Code otherwise identical. CI verdict pending.

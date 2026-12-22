@@ -1,12 +1,5 @@
 byabohar alloc;
-byabohar io;
-byabohar vec;
 byabohar string;
-byabohar unicode;
-byabohar file;
-byabohar fs;
-byabohar env;
-byabohar process;
 byabohar syn;
 // dump_core.prr -- syn-dump small helpers, token dumpers
 // and literal dumpers (Step 5). Split out of main.prr:
