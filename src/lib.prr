@@ -10782,6 +10782,7 @@ kaj sy6_trailing_comma(st: songkhya, close: songkhya) -> songkhya {
     i = i - 1;
   }
   jodi i < 0 { ferot 0; }
+  jodi sy_b(p, i) == 44 { ferot 1; }
   jodi sy_b(p, i) != close { ferot 0; }
   i = i - 1;
   jotokkhon i >= 0 {
