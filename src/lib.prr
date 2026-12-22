@@ -3092,7 +3092,7 @@ kaj sy_parse_where(p: songkhya, item: songkhya) -> songkhya {
   ferot 0;
 }
 kaj sy_item_link_where(item: songkhya, wnode: songkhya) -> songkhya {
-  dhoro gen: songkhya = sy_w(item, 27);
+  dhoro bodlano gen: songkhya = sy_w(item, 27);
   jodi gen == 0 {
     gen = sy_node_new(70);
     dhoro z27: songkhya = sy_wset(item, 27, gen);
@@ -3423,7 +3423,7 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro grec: songkhya = sy_p_rec(p, 0);
     dhoro child: songkhya = sy_w(grec, 10);
     dhoro rt2: songkhya = sy_range_text(child, 0, sy_w(child, 1), item, 9, 10);
-    dhoro inputs: songkhya = sy_parse_fn_inputs(child, item);
+    dhoro bodlano inputs: songkhya = sy_parse_fn_inputs(child, item);
     jodi inputs < 0 {
       // structured inputs failed: Step 1 comma count
       dhoro z31: songkhya = sy_wset(item, 31, 0);
