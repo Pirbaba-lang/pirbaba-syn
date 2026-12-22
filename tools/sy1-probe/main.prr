@@ -25,7 +25,7 @@ kaj dump_expr_unsplit(e: &SynExpr, depth: songkhya) -> songkhya {
   dhoro bodlano acc: songkhya = kind + flags + depth;
   dhoro bodlano c1: SynExpr = e.child1();
   dhoro bodlano c2: SynExpr = e.child2();
-  dhoro bodlano kname: nijlekha = notun();
+  dhoro bodlano kname: nijlekha = nijlekha_notun();
   dhoro kok: bul = syn_expr_kind_name(kind, &bodlano kname);
   jodi kok { acc = acc + nijlekha_doirgho(&kname); }
   jodi kind == SYN_EXPR_BINARY {
