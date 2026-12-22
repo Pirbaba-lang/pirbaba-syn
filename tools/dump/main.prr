@@ -295,6 +295,204 @@ kaj dump_fn_input(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, i: so
   dhoro t3: songkhya = dump_type(out, depth + 1, &ity, item_code, item_env);
   ferot 0;
 }
+// ---------- derive input (Step 6) ----------
+// DERIVE subtree inside every Struct/Enum/Union item
+// tree, after the existing dump: the syn DeriveInput
+// view (attrs, derive paths, split generics, fields /
+// variants with defaults and discriminants).
+kaj derive_data_name(out: &bodlano nijlekha, dk: songkhya) -> songkhya {
+  jodi dk == SYN_DATA_STRUCT { ferot add(out, "Struct"); }
+  jodi dk == SYN_DATA_ENUM { ferot add(out, "Enum"); }
+  jodi dk == SYN_DATA_UNION { ferot add(out, "Union"); }
+  ferot add(out, "-");
+}
+kaj derive_fields_name(out: &bodlano nijlekha, fk: songkhya) -> songkhya {
+  jodi fk == SYN_FIELDS_NAMED { ferot add(out, "named"); }
+  jodi fk == SYN_FIELDS_UNNAMED { ferot add(out, "tuple"); }
+  jodi fk == SYN_FIELDS_UNIT { ferot add(out, "unit"); }
+  ferot add(out, "-");
+}
+// one split-generics header; token lines one depth
+// deeper, none when the split text is empty
+kaj dump_derive_split(out: &bodlano nijlekha, depth: songkhya, header: &lekha, text: &nijlekha) -> songkhya {
+  dhoro a: songkhya = line1(out, depth, header);
+  jodi nijlekha_doirgho(text) > 0 {
+    dhoro b: songkhya = dump_tokens_text(out, depth + 1, text, 0, nijlekha_doirgho(text));
+  }
+  ferot 0;
+}
+kaj dump_derive_splits(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput) -> songkhya {
+  dhoro bodlano t1: nijlekha = notun();
+  dhoro r1: songkhya = di.impl_generics(&bodlano t1);
+  dhoro s1: songkhya = dump_derive_split(out, depth, "IMPL_GENERICS", &t1);
+  dhoro bodlano t2: nijlekha = notun();
+  dhoro r2: songkhya = di.ty_generics(&bodlano t2);
+  dhoro s2: songkhya = dump_derive_split(out, depth, "TY_GENERICS", &t2);
+  dhoro bodlano t3: nijlekha = notun();
+  dhoro r3: songkhya = di.turbofish(&bodlano t3);
+  dhoro s3: songkhya = dump_derive_split(out, depth, "TURBOFISH", &t3);
+  dhoro bodlano t4: nijlekha = notun();
+  dhoro r4: songkhya = di.where_clause(&bodlano t4);
+  dhoro s4: songkhya = dump_derive_split(out, depth, "WHERE_CLAUSE", &t4);
+  ferot 0;
+}
+// struct/union field of the DeriveInput
+kaj dump_dfield(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, i: songkhya, item_code: songkhya, item_env: songkhya) -> songkhya {
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = di.field_name(i, &bodlano name);
+  dhoro a: songkhya = emitnv(out, depth, "DFIELD name=", &name, " vis=", di.field_vis(i));
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < di.field_attr_count(i) {
+    dhoro bodlano apath: nijlekha = notun();
+    dhoro apok: bul = di.field_attr_path(i, j, &bodlano apath);
+    dhoro bodlano atok: nijlekha = notun();
+    dhoro atok2: bul = di.field_attr_tokens(i, j, &bodlano atok);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.field_attr_meta(i, j), item_code, item_env);
+    j = j + 1;
+  }
+  dhoro bodlano ty: SynType = di.field_type_node(i);
+  dhoro bodlano ttext: nijlekha = notun();
+  dhoro tok: bul = di.field_type_text(i, &bodlano ttext);
+  dhoro t1: songkhya = dump_type_or_text(out, depth + 1, &ty, &ttext, item_code, item_env);
+  jodi di.field_has_default(i) {
+    dhoro d1: songkhya = line1(out, depth + 1, "DEFAULT");
+    dhoro bodlano dex: SynExpr = di.field_default_expr(i);
+    jodi dex.is_empty() == mittha {
+      dhoro d2: songkhya = dump_expr(out, depth + 2, &dex, item_code, item_env);
+    } nahole {
+      dhoro bodlano dtext: nijlekha = notun();
+      dhoro dtok: bul = di.field_default_text(i, &bodlano dtext);
+      dhoro d3: songkhya = dump_tokens_text(out, depth + 2, &dtext, 0, nijlekha_doirgho(&dtext));
+    }
+  }
+  ferot 0;
+}
+// variant field of the DeriveInput (named or tuple)
+kaj dump_dvfield(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, i: songkhya, j: songkhya, item_code: songkhya, item_env: songkhya) -> songkhya {
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = di.variant_field_name(i, j, &bodlano name);
+  dhoro a: songkhya = emitnv(out, depth, "DFIELD name=", &name, " vis=", di.variant_field_vis(i, j));
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < di.variant_field_attr_count(i, j) {
+    dhoro bodlano apath: nijlekha = notun();
+    dhoro apok: bul = di.variant_field_attr_path(i, j, k, &bodlano apath);
+    dhoro bodlano atok: nijlekha = notun();
+    dhoro atok2: bul = di.variant_field_attr_tokens(i, j, k, &bodlano atok);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_field_attr_meta(i, j, k), item_code, item_env);
+    k = k + 1;
+  }
+  dhoro bodlano ty: SynType = di.variant_field_type_node(i, j);
+  dhoro bodlano ttext: nijlekha = notun();
+  dhoro tok: bul = di.variant_field_type_text(i, j, &bodlano ttext);
+  dhoro t1: songkhya = dump_type_or_text(out, depth + 1, &ty, &ttext, item_code, item_env);
+  jodi di.variant_field_has_default(i, j) {
+    dhoro d1: songkhya = line1(out, depth + 1, "DEFAULT");
+    dhoro bodlano dex: SynExpr = di.variant_field_default_expr(i, j);
+    jodi dex.is_empty() == mittha {
+      dhoro d2: songkhya = dump_expr(out, depth + 2, &dex, item_code, item_env);
+    } nahole {
+      dhoro bodlano dtext: nijlekha = notun();
+      dhoro dtok: bul = di.variant_field_default_text(i, j, &bodlano dtext);
+      dhoro d3: songkhya = dump_tokens_text(out, depth + 2, &dtext, 0, nijlekha_doirgho(&dtext));
+    }
+  }
+  ferot 0;
+}
+kaj dump_dvariant(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, i: songkhya, item_code: songkhya, item_env: songkhya) -> songkhya {
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = di.variant_name(i, &bodlano name);
+  dhoro a: songkhya = begin1(out, depth, "DVARIANT name=");
+  dhoro b: songkhya = name_or_dash(out, &name);
+  dhoro c: songkhya = add(out, " fields=");
+  dhoro d: songkhya = derive_fields_name(out, di.variant_fields_kind(i));
+  dhoro z: songkhya = nl(out);
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < di.variant_attr_count(i) {
+    dhoro bodlano apath: nijlekha = notun();
+    dhoro apok: bul = di.variant_attr_path(i, j, &bodlano apath);
+    dhoro bodlano atok: nijlekha = notun();
+    dhoro atok2: bul = di.variant_attr_tokens(i, j, &bodlano atok);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_attr_meta(i, j), item_code, item_env);
+    j = j + 1;
+  }
+  dhoro bodlano j2: songkhya = 0;
+  jotokkhon j2 < di.variant_field_count(i) {
+    dhoro f1: songkhya = dump_dvfield(out, depth + 1, di, i, j2, item_code, item_env);
+    j2 = j2 + 1;
+  }
+  dhoro bodlano dex: SynExpr = di.variant_discriminant_expr(i);
+  dhoro bodlano dtext: nijlekha = notun();
+  dhoro dtok: bul = di.variant_discriminant_text(i, &bodlano dtext);
+  jodi dex.is_empty() == mittha {
+    dhoro d1: songkhya = line1(out, depth + 1, "DISCR");
+    dhoro d2: songkhya = dump_expr(out, depth + 2, &dex, item_code, item_env);
+  } nahole jodi nijlekha_doirgho(&dtext) > 0 {
+    dhoro d3: songkhya = line1(out, depth + 1, "DISCR");
+    dhoro d4: songkhya = dump_tokens_text(out, depth + 2, &dtext, 0, nijlekha_doirgho(&dtext));
+  }
+  ferot 0;
+}
+// depth is the item depth; DERIVE sits one deeper,
+// its children one deeper still. Empty DeriveInput
+// (not struct/enum/union) dumps nothing.
+kaj dump_derive(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, item_code: songkhya, item_env: songkhya) -> songkhya {
+  dhoro bodlano di: SynDeriveInput = item.derive_input();
+  jodi di.is_empty() { ferot 0; }
+  dhoro d: songkhya = depth + 1;
+  dhoro dk: songkhya = di.data_kind();
+  dhoro bodlano name: nijlekha = notun();
+  dhoro nok: bul = di.name(&bodlano name);
+  dhoro a: songkhya = begin1(out, d, "DERIVE data=");
+  dhoro b: songkhya = derive_data_name(out, dk);
+  dhoro c: songkhya = add(out, " name=");
+  dhoro e: songkhya = name_or_dash(out, &name);
+  dhoro f: songkhya = add(out, " vis=");
+  dhoro g: songkhya = vis_name(out, di.vis());
+  dhoro h: songkhya = add(out, " fields=");
+  jodi dk == SYN_DATA_ENUM {
+    dhoro h2: songkhya = add(out, "-");
+  } nahole {
+    dhoro h3: songkhya = derive_fields_name(out, di.fields_kind());
+  }
+  dhoro s: songkhya = add(out, " semi=");
+  jodi di.semi_token() {
+    dhoro s2: songkhya = add(out, "1");
+  } nahole {
+    dhoro s3: songkhya = add(out, "0");
+  }
+  dhoro z: songkhya = nl(out);
+  dhoro bodlano ai: songkhya = 0;
+  jotokkhon ai < di.attr_count() {
+    dhoro bodlano apath: nijlekha = notun();
+    dhoro apok: bul = di.attr_path(ai, &bodlano apath);
+    dhoro bodlano atok: nijlekha = notun();
+    dhoro atok2: bul = di.attr_tokens(ai, &bodlano atok);
+    dhoro a1: songkhya = dump_attr(out, d + 1, &apath, &atok, di.attr_meta(ai), item_code, item_env);
+    ai = ai + 1;
+  }
+  dhoro bodlano pi: songkhya = 0;
+  jotokkhon pi < di.derive_count() {
+    dhoro bodlano ppath: nijlekha = notun();
+    dhoro ppok: bul = di.derive_path(pi, &bodlano ppath);
+    dhoro p1: songkhya = emit2d(out, d + 1, "DERIVE_PATH ", &ppath);
+    pi = pi + 1;
+  }
+  dhoro sp: songkhya = dump_derive_splits(out, d + 1, &di);
+  jodi dk == SYN_DATA_ENUM {
+    dhoro bodlano vi: songkhya = 0;
+    jotokkhon vi < di.variant_count() {
+      dhoro v1: songkhya = dump_dvariant(out, d + 1, &di, vi, item_code, item_env);
+      vi = vi + 1;
+    }
+  } nahole {
+    dhoro bodlano fi: songkhya = 0;
+    jotokkhon fi < di.field_count() {
+      dhoro f1: songkhya = dump_dfield(out, d + 1, &di, fi, item_code, item_env);
+      fi = fi + 1;
+    }
+  }
+  ferot 0;
+}
 kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkhya {
   dhoro item_cb: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya = dump_item;
   dhoro bodlano item_code: songkhya = 0;
@@ -406,13 +604,17 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     jotokkhon i5 < item.member_count() {
       dhoro bodlano vname: nijlekha = notun();
       dhoro vnok: bul = item.member_name(i5, &bodlano vname);
-      dhoro v1: songkhya = emitnv(out, depth + 1, "MEMBER Variant name=", &vname, " vis=", item.member_vis(i5));
-      jodi item.variant_field_count(i5) > 0 {
+      // oracle hardcodes variant vis=inherited (syn
+      // discards variant vis); named fields dump below
+      // with their real vis, tuple payload via the
+      // member type tuple elems in the else branch
+      dhoro v1: songkhya = emit3d(out, depth + 1, "MEMBER Variant name=", &vname, " vis=inherited");
+      jodi item.variant_fields_kind(i5) == SYN_FIELDS_NAMED {
         dhoro bodlano j: songkhya = 0;
         jotokkhon j < item.variant_field_count(i5) {
           dhoro bodlano fname: nijlekha = notun();
           dhoro fnok: bul = item.variant_field_name(i5, j, &bodlano fname);
-          dhoro v7: songkhya = emit3d(out, depth + 2, "MEMBER Field name=", &fname, " vis=inherited");
+          dhoro v7: songkhya = emitnv(out, depth + 2, "MEMBER Field name=", &fname, " vis=", item.variant_field_vis(i5, j));
           dhoro bodlano fty: SynType = item.variant_field_type_node(i5, j);
           dhoro bodlano ftext: nijlekha = notun();
           dhoro ftok: bul = item.variant_field_type(i5, j, &bodlano ftext);
@@ -587,6 +789,10 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     // Verbatim: detail is the whole captured item text
     dhoro m7: songkhya = dump_tokens_text(out, depth + 1, &detail, 0, nijlekha_doirgho(&detail));
   }
+  // Step 6: DERIVE subtree after the existing dump
+  jodi kind == SYN_ITEM_STRUCT { dhoro dv1: songkhya = dump_derive(out, depth, item, item_code, item_env); }
+  jodi kind == SYN_ITEM_ENUM { dhoro dv2: songkhya = dump_derive(out, depth, item, item_code, item_env); }
+  jodi kind == SYN_ITEM_UNION { dhoro dv3: songkhya = dump_derive(out, depth, item, item_code, item_env); }
   ferot 0;
 }
 

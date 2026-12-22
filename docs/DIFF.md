@@ -47,6 +47,26 @@ ITEMS <n>
   positions that would otherwise be ambiguous. The full
   order is documented in comments in both dumpers, which are the
   normative definition alongside this file.
+- DERIVE subtree (Step 6), at item depth + 1 inside every
+  struct/enum/union `ITEM` tree (any depth, incl. inline
+  `mod` items), after the item's existing dump:
+  `DERIVE data=<Struct|Enum|Union> name=<ident> vis=<vis>
+  fields=<named|tuple|unit|-> semi=<0|1>` (`fields=-` for
+  enum; `semi=1` only tuple/unit struct), then the
+  DeriveInput attr lines, one `DERIVE_PATH <path>` per
+  derive-list path (canonical segments, leading `::`
+  kept, segment arguments dropped), then `IMPL_GENERICS` /
+  `TY_GENERICS` / `TURBOFISH` / `WHERE_CLAUSE` headers
+  (always emitted) each followed by token lines of that
+  `split_for_impl` part (none when the part is empty),
+  then `DFIELD name=<ident|-> vis=<vis>` per struct/union
+  field or `DVARIANT name=<ident> fields=<kind>` per
+  variant, each with attr lines, type tree and, when
+  present, `DEFAULT` + expr tree (fields) or `DISCR` +
+  expr tree (variants). The oracle builds a real
+  `syn::DeriveInput` from the item; the Pirbaba side uses
+  `SynItem::derive_input()` and re-tokenizes the canonical
+  split text.
 
 ## Normalizations (deliberate, both sides)
 
@@ -62,12 +82,19 @@ compared exactly.
 2. **Error messages and positions are omitted** (`TOKEN_ERROR` /
    `FILE_ERROR` only). Reason: message wording is not part of the
    parse-tree claim; whether a file parses at all still is.
-3. **Attrs on expr/pat/type/param/predicate/arm/field/member/
-   variant nodes are omitted.** Reason: pirbaba-syn counts these
-   but does not keep records for them (member conversion drops
-   them outright), so there is nothing honest to compare yet.
-   Item and file attrs *are* compared. Token-line encodings
-   below (PREDTEXT, member INPUT) likewise strip attrs.
+3. **Attrs on expr/pat/type/predicate/arm/member nodes are
+   omitted.** Reason: pirbaba-syn counts these but does not
+   keep records for them, so there is nothing honest to
+   compare yet. Item and file attrs *are* compared; since
+   Step 6 field/variant attrs are compared in the DERIVE
+   subtree (the MEMBER section still omits them) and
+   generic-parameter attrs are compared through the
+   IMPL_GENERICS token lines (the GENERICS PARAM section
+   still omits them). Token-line encodings below (PREDTEXT,
+   member INPUT) likewise strip attrs; where-predicate
+   attrs are therefore also absent from WHERE_CLAUSE token
+   lines on the Pirbaba side, so a corpus file with
+   predicate attrs would diverge there honestly.
 4. **Block inner attrs are omitted.** Reason: same
    counted-not-kept limit; syn hoists fn/mod inner attrs onto
    the item and its `Block` has no attrs field, so neither side
@@ -140,7 +167,9 @@ compared exactly.
 
 ## Corpus
 
-- `tools/corpus/snippets/*.rs` — 24 hand-written files, each valid
+- `tools/corpus/snippets/*.rs` — 27 hand-written files (24 at
+  Step 5 + 3 derive snippets at Step 6: structs/unions,
+  enums/variants, generics/split shapes), each valid
   Rust syntax, covering the constructs pirbaba-syn claims: all item
   kinds, generics/where/bounds (incl. GATs, precise capture,
   parenthesized and `?Sized` bounds), all type variants, expression
@@ -176,9 +205,15 @@ encoding (predicate text, GAT generics, expr/pat qself
 position, method turbofish arguments, member
 flags/attrs/inputs, macro `name() {}` form) are compared
 only in that encoded form, not proven equal in full;
-`DeriveInput`, visit/fold, structured meta parsing and
-`LitStr::parse` remain missing (see
-[PARITY.md](PARITY.md)).
+visit/fold, structured meta parsing and `LitStr::parse`
+remain missing (see [PARITY.md](PARITY.md)).
+
+## Measured results (Step 6)
+
+Recorded after the Step 6 CI run (DERIVE subtree + 3
+derive snippets; corpus expected 94 files = 27 snippets +
+the same 67 real files). Until that run is green this
+section claims no numbers.
 
 ## How to run
 

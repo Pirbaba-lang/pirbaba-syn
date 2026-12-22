@@ -27,6 +27,49 @@ kaj print_num(n: songkhya) -> songkhya {
   }
   ferot nijlekha_chhapao(&out);
 }
+// Step 6: DeriveInput demo, one deterministic line:
+// derive: Struct Pair derives=2 Debug,Clone impl=<'a, T: Clone> ty=<'a, T>
+kaj derive_demo(err: &bodlano SynError) -> songkhya {
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input("#[derive(Debug, Clone)] pub struct Pair<'a, T: Clone = ()> { pub first: &'a T, second: T }", err);
+  jodi err.is_ok() == mittha {
+    dhoro e: songkhya = bhul_chhapao_line("derive parse error");
+    ferot 1;
+  }
+  dhoro bodlano kind_name: nijlekha = nijlekha_notun();
+  dhoro a1: songkhya = nijlekha_shuru(&bodlano kind_name);
+  dhoro ok1: bul = syn_data_kind_name(d.data_kind(), &bodlano kind_name);
+  dhoro bodlano name: nijlekha = nijlekha_notun();
+  dhoro a2: songkhya = nijlekha_shuru(&bodlano name);
+  dhoro ok2: bul = d.name(&bodlano name);
+  dhoro bodlano impl_g: nijlekha = nijlekha_notun();
+  dhoro a3: songkhya = nijlekha_shuru(&bodlano impl_g);
+  dhoro p3: songkhya = d.impl_generics(&bodlano impl_g);
+  dhoro bodlano ty_g: nijlekha = nijlekha_notun();
+  dhoro a4: songkhya = nijlekha_shuru(&bodlano ty_g);
+  dhoro p4: songkhya = d.ty_generics(&bodlano ty_g);
+  dhoro q1: songkhya = chhapao("derive: ");
+  dhoro q2: songkhya = nijlekha_chhapao(&kind_name);
+  dhoro q3: songkhya = chhapao(" ");
+  dhoro q4: songkhya = nijlekha_chhapao(&name);
+  dhoro q5: songkhya = chhapao(" derives=");
+  dhoro q6: songkhya = print_num(d.derive_count());
+  dhoro q7: songkhya = chhapao(" ");
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < d.derive_count() {
+    jodi i > 0 { dhoro qc: songkhya = chhapao(","); }
+    dhoro bodlano path: nijlekha = nijlekha_notun();
+    dhoro ai: songkhya = nijlekha_shuru(&bodlano path);
+    dhoro oki: bul = d.derive_path(i, &bodlano path);
+    dhoro qp: songkhya = nijlekha_chhapao(&path);
+    i = i + 1;
+  }
+  dhoro q8: songkhya = chhapao(" impl=");
+  dhoro q9: songkhya = nijlekha_chhapao(&impl_g);
+  dhoro q10: songkhya = chhapao(" ty=");
+  dhoro q11: songkhya = nijlekha_chhapao(&ty_g);
+  dhoro q12: songkhya = chhapao_line("");
+  ferot 0;
+}
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
@@ -107,5 +150,7 @@ kaj mul() -> songkhya {
   dhoro l3: songkhya = chhapao(" suffix=");
   dhoro l4: songkhya = nijlekha_chhapao(&sfx);
   dhoro l5: songkhya = chhapao_line("");
+  dhoro dd: songkhya = derive_demo(&bodlano err);
+  jodi dd != 0 { ferot dd; }
   ferot 0;
 }

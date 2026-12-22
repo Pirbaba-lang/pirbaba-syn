@@ -10,11 +10,12 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 5 done (package 0.5.0, requires Pirbaba >= 0.12) —
+**Status: Step 6 done (package 0.6.0, requires Pirbaba >= 0.12) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
-structured UseTree + differential harness vs real syn.**
+structured UseTree + differential harness vs real syn +
+DeriveInput / split_for_impl.**
 This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
@@ -126,6 +127,29 @@ both layers' cores:
   empty). That is exact-match on this corpus only, not a
   claim of full syn parity. Regression: `run_tests.sh`
   11/11, in-binary cases PASS 757/757.
+- **DeriveInput (Step 6):** the derive-macro consumer
+  surface — `syn_parse_derive_input` (struct/enum/union
+  only, upstream's stricter rules: union named-fields only,
+  tuple-struct where-clause after the parens, unnamed field
+  defaults rejected, field defaults on named fields kept as
+  `Expr` nodes) plus `SynItem::derive_input()` conversion.
+  `Data` kind, `Fields` kind (named/unnamed/unit),
+  `semi_token`, field/variant accessors with attribute
+  records (path/tokens/meta) and restricted visibility,
+  derive-path extraction (`#[derive(Debug, serde::Serialize)]`
+  → `Debug`, `serde::Serialize`), canonical printing, and
+  `split_for_impl`: `impl_generics` (lifetimes first,
+  defaults stripped, parameter attrs kept), `ty_generics`,
+  `turbofish`, `where_clause` (empty params/where print
+  nothing, like upstream). Field/variant/member attribute
+  records are now retained library-wide. The differential
+  harness gained a `DERIVE` subtree inside every
+  struct/enum/union item (attrs, derive paths, split parts
+  as token lines, fields/variants with attrs and defaults)
+  and three derive corpus snippets; field/variant attrs are
+  compared there even though the `MEMBER` section still
+  omits them. Measured results are recorded in
+  [docs/DIFF.md](docs/DIFF.md) / [docs/PARITY.md](docs/PARITY.md).
 
 ## Quickstart (English)
 

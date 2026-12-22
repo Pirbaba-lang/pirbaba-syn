@@ -1,6 +1,6 @@
 [package]
 name = "syn"
-version = "0.5.0"
+version = "0.6.0"
 description = "syn (Rust syntax parser) clone in Pirbaba; trilingual API"
 license = "MIT OR Apache-2.0"
 entry = "src/lib.prr"

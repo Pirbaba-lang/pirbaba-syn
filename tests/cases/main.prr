@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-5. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-6. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -173,6 +173,189 @@ kaj bul_num(b: bul) -> songkhya {
 kaj is_err(err: &SynError) -> songkhya {
   jodi err.kind() != 0 { ferot 1; }
   ferot 0;
+}
+// Step 6: DeriveInput helpers. derive_text modes:
+// 0 print, 1 impl_generics, 2 ty_generics,
+// 3 type_generics, 4 turbofish, 5 where_clause, 6 name.
+kaj derive_text(src: &lekha, mode: songkhya, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  jodi mode == 0 { dhoro pr: songkhya = d.to_string(out); }
+  jodi mode == 1 { dhoro pr: songkhya = d.impl_generics(out); }
+  jodi mode == 2 { dhoro pr: songkhya = d.ty_generics(out); }
+  jodi mode == 3 { dhoro pr: songkhya = d.type_generics(out); }
+  jodi mode == 4 { dhoro pr: songkhya = d.turbofish(out); }
+  jodi mode == 5 { dhoro pr: songkhya = d.where_clause(out); }
+  jodi mode == 6 { dhoro ok: bul = d.name(out); }
+  ferot 1;
+}
+kaj derive_err(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input(src, err);
+  jodi err.kind() == 0 { ferot 0; }
+  dhoro ok: bul = err.message(out);
+  ferot 1;
+}
+kaj derive_eq(name: &lekha, src: &lekha, mode: songkhya, want: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro ok: songkhya = derive_text(src, mode, err, out);
+  jodi ok == 0 { ferot eq_num(name, 0, 1); }
+  ferot eq_text(name, out, want);
+}
+// Step 6 derive cases 1: struct/union/attrs/fields (35)
+kaj derive_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano p: SynDeriveInput = syn_parse_derive_input("/// A point.\n#[derive(Debug, Clone, serde::Serialize)]\npub struct Point<T: Clone> { pub x: T, pub(crate) y: T = T::default(), #[serde(skip)] z: i32 }", err);
+  pass = pass + eq_num("derive struct ok", err.kind(), 0);
+  pass = pass + eq_num("derive struct data", p.data_kind(), SYN_DATA_STRUCT);
+  pass = pass + eq_num("derive struct fields", p.fields_kind(), SYN_FIELDS_NAMED);
+  pass = pass + eq_num("derive struct vis", p.vis(), SYN_VIS_PUBLIC);
+  pass = pass + eq_num("derive struct attrs", p.attr_count(), 2);
+  z = nijlekha_khali(out); ok = p.attr_path(0, out);
+  pass = pass + eq_text("derive doc attr path", out, "doc");
+  z = nijlekha_khali(out); ok = p.attr_tokens(0, out);
+  pass = pass + has_text("derive doc attr body", out, "A point.");
+  pass = pass + eq_num("derive attr meta", p.attr_meta(1), SYN_META_LIST);
+  pass = pass + eq_num("derive count", p.derive_count(), 3);
+  z = nijlekha_khali(out); ok = p.derive_path(0, out);
+  pass = pass + eq_text("derive path 0", out, "Debug");
+  z = nijlekha_khali(out); ok = p.derive_path(2, out);
+  pass = pass + eq_text("derive path qualified", out, "serde::Serialize");
+  pass = pass + eq_num("derive field count", p.field_count(), 3);
+  z = nijlekha_khali(out); ok = p.field_name(0, out);
+  pass = pass + eq_text("derive field name", out, "x");
+  z = nijlekha_khali(out); ok = p.field_type_text(0, out);
+  pass = pass + eq_text("derive field type", out, "T");
+  pass = pass + eq_num("derive field vis", p.field_vis(1), SYN_VIS_RESTRICTED);
+  z = nijlekha_khali(out); ok = p.field_vis_text(1, out);
+  pass = pass + has_text("derive field vis text", out, "crate");
+  pass = pass + eq_num("derive field default", bul_num(p.field_has_default(1)), 1);
+  pass = pass + eq_num("derive field no default", bul_num(p.field_has_default(0)), 0);
+  pass = pass + eq_num("derive field attrs", p.field_attr_count(2), 1);
+  z = nijlekha_khali(out); ok = p.field_attr_path(2, 0, out);
+  pass = pass + eq_text("derive field attr path", out, "serde");
+  dhoro bodlano tup: SynDeriveInput = syn_parse_derive_input("pub struct Pair(pub i32, String);", err);
+  pass = pass + eq_num("derive tuple fields", tup.fields_kind(), SYN_FIELDS_UNNAMED);
+  pass = pass + eq_num("derive tuple count", tup.field_count(), 2);
+  z = nijlekha_khali(out); ok = tup.field_type_text(1, out);
+  pass = pass + eq_text("derive tuple type", out, "String");
+  pass = pass + eq_num("derive tuple semi", bul_num(tup.semi_token()), 1);
+  pass = pass + derive_eq("derive tuple print", "pub struct Pair(pub i32, String);", 0, "pub struct Pair(pub i32, String);", err, out);
+  dhoro bodlano unit: SynDeriveInput = syn_parse_derive_input("pub(crate) struct Marker;", err);
+  pass = pass + eq_num("derive unit fields", unit.fields_kind(), SYN_FIELDS_UNIT);
+  pass = pass + eq_num("derive unit vis", unit.vis(), SYN_VIS_RESTRICTED);
+  pass = pass + derive_eq("derive unit print", "pub(crate) struct Marker;", 0, "pub(crate) struct Marker;", err, out);
+  dhoro bodlano un: SynDeriveInput = syn_parse_derive_input("pub union Bits { pub int: u32, float: f32 }", err);
+  pass = pass + eq_num("derive union data", un.data_kind(), SYN_DATA_UNION);
+  pass = pass + eq_num("derive union fields", un.field_count(), 2);
+  pass = pass + derive_eq("derive union print", "pub union Bits { pub int: u32, float: f32 }", 0, "pub union Bits { pub int: u32, float: f32 }", err, out);
+  dhoro bodlano nd: SynDeriveInput = syn_parse_derive_input("struct S { x: i32 = 3 }", err);
+  dhoro bodlano ft: SynType = nd.field_type_node(0);
+  pass = pass + eq_num("derive field type node", ft.kind(), SYN_TYPE_PATH);
+  dhoro bodlano fd: SynExpr = nd.field_default_expr(0);
+  pass = pass + eq_num("derive field default node", fd.kind(), SYN_EXPR_LIT);
+  z = nijlekha_khali(out); ok = nd.field_default_text(0, out);
+  pass = pass + eq_text("derive field default text", out, "3");
+  pass = pass + derive_eq("derive default print", "struct S { x: i32 = 3 }", 0, "struct S { x: i32 = 3 }", err, out);
+  ferot pass;
+}
+// Step 6 derive cases 2: enum/variants (20)
+kaj derive_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano e: SynDeriveInput = syn_parse_derive_input("#[derive(Debug)] pub enum Shape<T> { /// round\n Circle(f64), Rect { pub w: f64, h: T = T::default() }, #[serde(other)] None = 3, Other = 1 + 2 }", err);
+  pass = pass + eq_num("derive enum ok", err.kind(), 0);
+  pass = pass + eq_num("derive enum data", e.data_kind(), SYN_DATA_ENUM);
+  pass = pass + eq_num("derive variant count", e.variant_count(), 4);
+  z = nijlekha_khali(out); ok = e.variant_name(0, out);
+  pass = pass + eq_text("derive variant name", out, "Circle");
+  pass = pass + eq_num("derive variant tuple", e.variant_fields_kind(0), SYN_FIELDS_UNNAMED);
+  pass = pass + eq_num("derive variant field count", e.variant_field_count(0), 1);
+  z = nijlekha_khali(out); ok = e.variant_field_type_text(0, 0, out);
+  pass = pass + eq_text("derive variant field type", out, "f64");
+  pass = pass + eq_num("derive variant attrs", e.variant_attr_count(0), 1);
+  pass = pass + eq_num("derive variant named", e.variant_fields_kind(1), SYN_FIELDS_NAMED);
+  z = nijlekha_khali(out); ok = e.variant_field_name(1, 0, out);
+  pass = pass + eq_text("derive variant field name", out, "w");
+  pass = pass + eq_num("derive variant field vis", e.variant_field_vis(1, 0), SYN_VIS_PUBLIC);
+  pass = pass + eq_num("derive variant field default", bul_num(e.variant_field_has_default(1, 1)), 1);
+  dhoro bodlano vd: SynExpr = e.variant_field_default_expr(1, 1);
+  pass = pass + eq_num("derive variant default node", vd.kind(), SYN_EXPR_CALL);
+  z = nijlekha_khali(out); ok = e.variant_attr_path(2, 0, out);
+  pass = pass + eq_text("derive variant attr path", out, "serde");
+  z = nijlekha_khali(out); ok = e.variant_discriminant_text(2, out);
+  pass = pass + eq_text("derive discriminant", out, "3");
+  z = nijlekha_khali(out); ok = e.variant_discriminant_text(3, out);
+  pass = pass + eq_text("derive discriminant expr", out, "1 + 2");
+  pass = pass + eq_num("derive variant unit", e.variant_fields_kind(2), SYN_FIELDS_UNIT);
+  pass = pass + derive_eq("derive enum print", "pub enum Shape { Circle(f64), Rect { w: f64, h: f64 }, None = 3 }", 0, "pub enum Shape { Circle(f64), Rect { w: f64, h: f64 }, None = 3 }", err, out);
+  dhoro bodlano never: SynDeriveInput = syn_parse_derive_input("enum Never {}", err);
+  pass = pass + eq_num("derive empty enum", never.variant_count(), 0);
+  dhoro bodlano vf: SynDeriveInput = syn_parse_derive_input("enum E { V { #[serde(skip)] x: i32 } }", err);
+  pass = pass + eq_num("derive variant field attrs", vf.variant_field_attr_count(0, 0), 1);
+  ferot pass;
+}
+// Step 6 derive cases 3: generics/split/errors (34)
+kaj derive_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro src_a: &lekha = "struct S<'a, T: Clone = (), const N: usize = 3> { x: &'a [T; N] }";
+  pass = pass + derive_eq("split impl", src_a, 1, "<'a, T: Clone, const N: usize>", err, out);
+  pass = pass + derive_eq("split ty", src_a, 2, "<'a, T, N>", err, out);
+  pass = pass + derive_eq("split type generics", src_a, 3, "<'a, T, N>", err, out);
+  pass = pass + derive_eq("split turbofish", src_a, 4, "::<'a, T, N>", err, out);
+  pass = pass + derive_eq("split where empty", src_a, 5, "", err, out);
+  pass = pass + derive_eq("split lifetime bounds", "struct S<'a: 'static, T: 'a> { x: &'a T }", 1, "<'a: 'static, T: 'a>", err, out);
+  pass = pass + derive_eq("split reorder impl", "struct S<T, 'a> { x: &'a T }", 1, "<'a, T,>", err, out);
+  pass = pass + derive_eq("split reorder ty", "struct S<T, 'a> { x: &'a T }", 2, "<'a, T,>", err, out);
+  pass = pass + derive_eq("split empty impl", "struct S;", 1, "", err, out);
+  pass = pass + derive_eq("split empty ty", "struct S;", 2, "", err, out);
+  pass = pass + derive_eq("split empty turbofish", "struct S;", 4, "", err, out);
+  pass = pass + derive_eq("derive where named print", "struct S<T> where T: Clone { x: T }", 0, "struct S<T> where T: Clone { x: T }", err, out);
+  pass = pass + derive_eq("derive where tuple print", "struct S<T>(T) where T: Clone;", 0, "struct S<T>(T) where T: Clone;", err, out);
+  pass = pass + derive_eq("derive where unit print", "struct S<T> where T: Clone;", 0, "struct S<T> where T: Clone;", err, out);
+  pass = pass + derive_eq("derive where enum print", "enum E<T> where T: Clone { V(T) }", 0, "enum E<T> where T: Clone { V(T) }", err, out);
+  pass = pass + derive_eq("derive where clause", "struct S<T> where T: Clone { x: T }", 5, "where T: Clone", err, out);
+  pass = pass + derive_eq("derive empty where clause", "struct S<T> where { x: T }", 5, "", err, out);
+  dhoro bodlano wd: SynDeriveInput = syn_parse_derive_input("struct S<T> where T: Clone, T: Send { x: T }", err);
+  dhoro bodlano wn: SynGenerics = wd.where_node();
+  pass = pass + eq_num("derive where node count", wn.where_count(), 2);
+  dhoro bodlano eg: SynDeriveInput = syn_parse_derive_input("struct S<> { x: i32 }", err);
+  dhoro bodlano gn: SynGenerics = eg.generics_node();
+  pass = pass + eq_num("derive empty generics", gn.param_count(), 0);
+  pass = pass + derive_eq("derive generics default print", "struct S<T: Clone = ()> { x: T }", 0, "struct S<T: Clone = ()> { x: T }", err, out);
+  dhoro bodlano file: SynFile = syn_parse_file("pub struct Point { pub x: i32 }\nenum E { A }\nfn f() {}\n", err);
+  dhoro bodlano it0: SynItem = file.item(0);
+  dhoro bodlano d0: SynDeriveInput = it0.derive_input();
+  z = nijlekha_khali(out); ok = d0.name(out);
+  pass = pass + eq_text("item derive name", out, "Point");
+  pass = pass + eq_num("item derive data", d0.data_kind(), SYN_DATA_STRUCT);
+  dhoro bodlano it2: SynItem = file.item(2);
+  dhoro bodlano d2: SynDeriveInput = it2.derive_input();
+  pass = pass + eq_num("item derive empty fn", bul_num(d2.is_empty()), 1);
+  dhoro bodlano bl: SynDeriveInput = syn_derive_input_parse_koro("struct S;", err);
+  pass = pass + eq_num("banglish derive parse", bl.fields_kind(), SYN_FIELDS_UNIT);
+  dhoro bodlano bn: SynDeriveInput = সিন_ডেরাইভ_ইনপুট_পার্স_করো("enum E { A }", err);
+  z = nijlekha_khali(out); ok = bn.name(out);
+  pass = pass + eq_text("bangla derive parse", out, "E");
+  z = nijlekha_khali(out); ok = syn_data_kind_name(SYN_DATA_STRUCT, out);
+  pass = pass + eq_text("data kind name struct", out, "Struct");
+  z = nijlekha_khali(out); ok = syn_data_kind_name(SYN_DATA_UNION, out);
+  pass = pass + eq_text("data kind name union", out, "Union");
+  z = nijlekha_khali(out); ok = syn_fields_kind_name(SYN_FIELDS_NAMED, out);
+  pass = pass + eq_text("fields kind name named", out, "Named");
+  z = nijlekha_khali(out); ok = syn_fields_kind_name(SYN_FIELDS_UNIT, out);
+  pass = pass + eq_text("fields kind name unit", out, "Unit");
+  pass = pass + eq_num("derive err non-derive kinds", derive_err("fn f() {}", err, out) + derive_err("impl S {}", err, out) + derive_err("trait T {}", err, out) + derive_err("type A = i32;", err, out) + derive_err("unsafe union U { a: u32 }", err, out), 5);
+  pass = pass + eq_num("derive err trailing union shape", derive_err("struct S; struct T;", err, out) + derive_err("union U(u32);", err, out) + derive_err("union U;", err, out), 3);
+  pass = pass + eq_num("derive err where default inner", derive_err("struct S<T> where T: Clone(T);", err, out) + derive_err("struct S(i32 = 3);", err, out) + derive_err("#![allow(dead_code)] struct S;", err, out), 3);
+  pass = pass + eq_num("derive err message ok", derive_err("fn f() {}", err, out), 1);
+  pass = pass + has_text("derive err message", out, "expected one of: `struct`, `enum`, `union`");
+  ferot pass;
 }
 // Step 5 fix batch 1 regressions (31 cases; mul adds 31)
 kaj fix_batch1_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
@@ -1545,6 +1728,9 @@ kaj mul() -> songkhya {
 
   total = total + 31; pass = pass + fix_batch1_cases(&bodlano err, &bodlano out);
   total = total + 30; pass = pass + fix_batch2_cases(&bodlano err, &bodlano out);
+  total = total + 35; pass = pass + derive_cases1(&bodlano err, &bodlano out);
+  total = total + 20; pass = pass + derive_cases2(&bodlano err, &bodlano out);
+  total = total + 34; pass = pass + derive_cases3(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

@@ -1563,6 +1563,149 @@ fn flatten_use(
     }
 }
 
+// ---------- derive input (Step 6) ----------
+// Every Struct/Enum/Union ITEM tree ends with a DERIVE subtree
+// built from the item converted to syn::DeriveInput, so the
+// differential also proves DeriveInput itself (attrs/vis/ident/
+// generics/data as one value) and Generics::split_for_impl,
+// not just the item shapes above. Item attrs therefore repeat
+// here as DeriveInput.attrs, and field/variant attrs are
+// compared here (DFIELD/DVARIANT) even though the MEMBER
+// section above omits them. The split parts are dumped as
+// token lines of their quote token streams, like BOUND/FOR.
+
+/// Paths named by `#[derive(...)]` attrs, in attr order. Only
+/// an attr whose path is exactly `derive` (one segment, no
+/// leading colon, no segment arguments) counts. A derive attr
+/// whose arguments do not parse as a comma-separated path list
+/// contributes no paths (the corpus is valid; there is no
+/// error line in the spec for this). Each path is canonicalized
+/// to its segments joined by `::` with no spaces (a leading
+/// colon is kept, segment arguments are dropped), matching
+/// pirbaba-syn's derive-path extraction.
+fn derive_paths(attrs: &[Attribute]) -> Vec<String> {
+    let mut paths = Vec::new();
+    for attr in attrs {
+        let path = attr.path();
+        let is_derive = path.leading_colon.is_none()
+            && path.segments.len() == 1
+            && path.segments[0].ident == "derive"
+            && matches!(path.segments[0].arguments, PathArguments::None);
+        if !is_derive {
+            continue;
+        }
+        if let Ok(parsed) = attr.parse_args_with(
+            punctuated::Punctuated::<Path, Token![,]>::parse_terminated,
+        ) {
+            for derive_path in &parsed {
+                paths.push(path_canonical(derive_path));
+            }
+        }
+    }
+    paths
+}
+
+fn dump_dfield(out: &mut Out, depth: usize, field: &Field) {
+    let name = match &field.ident {
+        Some(ident) => ident.to_string(),
+        None => "-".to_string(),
+    };
+    out.line(
+        depth,
+        &format!("DFIELD name={} vis={}", name, vis_name(&field.vis)),
+    );
+    dump_attrs(out, depth + 1, &field.attrs);
+    dump_type(out, depth + 1, &field.ty);
+    if let Some((_, default)) = &field.default {
+        out.line(depth + 1, "DEFAULT");
+        dump_expr(out, depth + 2, default);
+    }
+}
+
+fn dump_dvariant(out: &mut Out, depth: usize, variant: &Variant) {
+    out.line(
+        depth,
+        &format!(
+            "DVARIANT name={} fields={}",
+            variant.ident,
+            fields_flag(&variant.fields)
+        ),
+    );
+    dump_attrs(out, depth + 1, &variant.attrs);
+    for field in variant.fields.iter() {
+        dump_dfield(out, depth + 1, field);
+    }
+    if let Some((_, discriminant)) = &variant.discriminant {
+        out.line(depth + 1, "DISCR");
+        dump_expr(out, depth + 2, discriminant);
+    }
+}
+
+/// `depth` is the DERIVE line's depth (item depth + 1); its
+/// children sit at depth + 1, theirs at depth + 2, and so on.
+fn dump_derive(out: &mut Out, depth: usize, input: &DeriveInput) {
+    let (data_name, fields_name, semi) = match &input.data {
+        Data::Struct(data) => (
+            "Struct",
+            fields_flag(&data.fields),
+            data.semi_token.is_some(),
+        ),
+        Data::Enum(_) => ("Enum", "-", false),
+        Data::Union(_) => ("Union", "named", false),
+    };
+    out.line(
+        depth,
+        &format!(
+            "DERIVE data={} name={} vis={} fields={} semi={}",
+            data_name,
+            input.ident,
+            vis_name(&input.vis),
+            fields_name,
+            b01(semi)
+        ),
+    );
+    dump_attrs(out, depth + 1, &input.attrs);
+    for path in derive_paths(&input.attrs) {
+        out.line(depth + 1, &format!("DERIVE_PATH {}", path));
+    }
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    out.line(depth + 1, "IMPL_GENERICS");
+    dump_tokens(out, depth + 2, &impl_generics.to_token_stream());
+    out.line(depth + 1, "TY_GENERICS");
+    dump_tokens(out, depth + 2, &ty_generics.to_token_stream());
+    out.line(depth + 1, "TURBOFISH");
+    dump_tokens(
+        out,
+        depth + 2,
+        &ty_generics.as_turbofish().to_token_stream(),
+    );
+    out.line(depth + 1, "WHERE_CLAUSE");
+    // An absent or empty where clause prints no token lines
+    // (an empty one would otherwise emit a lone `where`).
+    if let Some(where_clause) = where_clause {
+        if !where_clause.predicates.is_empty() {
+            dump_tokens(out, depth + 2, &where_clause.to_token_stream());
+        }
+    }
+    match &input.data {
+        Data::Struct(data) => {
+            for field in data.fields.iter() {
+                dump_dfield(out, depth + 1, field);
+            }
+        }
+        Data::Enum(data) => {
+            for variant in &data.variants {
+                dump_dvariant(out, depth + 1, variant);
+            }
+        }
+        Data::Union(data) => {
+            for field in &data.fields.named {
+                dump_dfield(out, depth + 1, field);
+            }
+        }
+    }
+}
+
 // ---------- items ----------
 
 fn item_header(
@@ -1625,6 +1768,7 @@ fn dump_item(out: &mut Out, depth: usize, item: &Item) {
                     dump_expr(out, depth + 3, discriminant);
                 }
             }
+            dump_derive(out, depth + 1, &DeriveInput::from(e.clone()));
         }
         Item::ExternCrate(e) => {
             // No extern flag: pirbaba-syn's modifier loop does
@@ -1749,6 +1893,7 @@ fn dump_item(out: &mut Out, depth: usize, item: &Item) {
             dump_attrs(out, depth + 1, &s.attrs);
             dump_generics(out, depth + 1, &s.generics);
             dump_fields(out, depth + 1, &s.fields);
+            dump_derive(out, depth + 1, &DeriveInput::from(s.clone()));
         }
         Item::Trait(t) => {
             let mut flags = Vec::new();
@@ -1796,6 +1941,7 @@ fn dump_item(out: &mut Out, depth: usize, item: &Item) {
             for field in &u.fields.named {
                 dump_field_member(out, depth + 1, field);
             }
+            dump_derive(out, depth + 1, &DeriveInput::from(u.clone()));
         }
         Item::Use(u) => {
             item_header(out, depth, "Use", "-", &u.vis, &[]);

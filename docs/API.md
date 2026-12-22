@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 5 (0.5.0)
+# API — pirbaba-syn Step 6 (0.6.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -25,6 +25,7 @@ pattern).
 | `syn_parse_block(src, err) -> SynBlock` | `syn_block_parse_koro` | `সিন_ব্লক_পার্স_করো` | `parse_str::<Block>` (braces required) |
 | `syn_parse_lit(src, err) -> SynLit` | `syn_lit_parse_koro` | `সিন_আক্ষরিক_পার্স_করো` | `parse_str::<Lit>` |
 | `syn_parse_use_tree(src, err) -> SynUseTree` | `syn_use_tree_parse_koro` | `সিন_ব্যবহার_গাছ_পার্স_করো` | `parse_str::<UseTree>` |
+| `syn_parse_derive_input(src, err) -> SynDeriveInput` | `syn_derive_input_parse_koro` | `সিন_ডেরাইভ_ইনপুট_পার্স_করো` | `parse_str::<DeriveInput>` |
 | `syn_error_notun() -> SynError` | `syn_bhul_notun` | — | — |
 | `syn_item_kind_name(kind, out) -> bul` | — | — | `Item` variant name |
 | `syn_type_kind_name(kind, out) -> bul` | — | — | `Type` variant name |
@@ -32,6 +33,8 @@ pattern).
 | `syn_pat_kind_name(kind, out) -> bul` | — | — | `Pat` variant name |
 | `syn_lit_kind_name(kind, out) -> bul` | — | — | `Lit` variant name |
 | `syn_use_kind_name(kind, out) -> bul` | — | — | `UseTree` variant name |
+| `syn_data_kind_name(kind, out) -> bul` | — | — | `Data` variant name |
+| `syn_fields_kind_name(kind, out) -> bul` | — | — | `Fields` variant name |
 
 ## TokenStream
 
@@ -80,6 +83,14 @@ pattern).
   `member_type(i, out)`, `member_vis(i)`,
   `member_extra(i, out)` — fields, variants (extra =
   discriminant), impl/trait/foreign/mod members
+- Step 6 structured: `derive_input() -> SynDeriveInput`
+  (empty unless struct/enum/union), `member_vis_text(i, out)`,
+  `member_attr_count(i)`, `member_attr_path/tokens/meta(i, j)`
+  (field/variant/member attribute records, retained since
+  Step 6), `variant_fields_kind(i)` (`SYN_FIELDS_*`),
+  `variant_field_vis/vis_text(i, j)`; tuple-variant
+  `variant_field_count(i)` now counts the tuple fields
+  (Step 5 returned 0 there)
 - Step 5 structured: `inner_count()`,
   `inner_item(i) -> SynItem` — inline body sub-items as
   full item trees (mod inner items; impl/trait/foreign
@@ -265,12 +276,64 @@ return the error instead — see docs/PARITY.md.
   `flatten_rename(i, out) -> bul` — leaves as full paths
   (`a::{self}` → `a`, glob → `a::*`, leading `::` kept)
 
+## SynDeriveInput (Step 6)
+
+Upstream `DeriveInput` / `Data` / `Fields` / `Variant`
+(syn `src/derive.rs` + `src/data.rs`). Parse accepts
+exactly struct/enum/union with upstream's rules (union
+named-fields only; tuple-struct where-clause after the
+parens; unnamed field defaults rejected with upstream's
+message; named field defaults kept as `Expr` nodes;
+`FieldModifiers` is empty upstream, so no mutability).
+Trailing tokens are an error. `SynItem::derive_input()`
+converts a parsed struct/enum/union item (same record).
+
+- `is_empty()`, `data_kind()` / `data_dhoron()`
+  (`SYN_DATA_STRUCT/ENUM/UNION`), `name(out)` / `nam(out)`,
+  `vis()`, `vis_text(out)`
+- `attr_count()`, `attr_path/tokens/meta(i)` — outer attrs
+  (doc comments as path `doc`, meta name-value)
+- `derive_count()`, `derive_path(i, out) -> bul` — derive
+  list paths in order, canonical (`Debug`,
+  `serde::Serialize`); multiple `#[derive(...)]` accumulate
+- `generics_node()`, `where_node()` -> `SynGenerics`
+- `fields_kind()` — `SYN_FIELDS_NAMED/UNNAMED/UNIT`
+  (struct/union; 0 for enum); `semi_token() -> bul`
+  (tuple/unit struct)
+- Struct/union fields: `field_count()`,
+  `field_name(i, out)` (empty for tuple fields),
+  `field_vis(i)`, `field_vis_text(i, out)`,
+  `field_type_node(i)`, `field_type_text(i, out)`,
+  `field_attr_count(i)`, `field_attr_path/tokens/meta(i, j)`,
+  `field_has_default(i)`, `field_default_expr(i)`,
+  `field_default_text(i, out)`
+- Enum variants: `variant_count()`, `variant_name(i, out)`,
+  `variant_fields_kind(i)`, `variant_attr_count(i)`,
+  `variant_attr_path/tokens/meta(i, j)`,
+  `variant_discriminant_expr(i)`,
+  `variant_discriminant_text(i, out)`, and per variant
+  field the `variant_field_*` mirrors of the field
+  accessors above (`variant_field_count/name/vis/vis_text/
+  type_node/type_text/attr_count/attr_path/attr_tokens/
+  attr_meta/has_default/default_expr/default_text`)
+- `split_for_impl` parts (append canonical text):
+  `impl_generics(out)` — lifetimes first, bounds and
+  parameter attrs kept, defaults stripped;
+  `ty_generics(out)` / `type_generics(out)` — bare
+  arguments; `turbofish(out)` — `::<...>`; empty params
+  print nothing in all three; `where_clause(out)` —
+  `where ...`, nothing when no predicates
+- `to_string(out)` / `lekha_koro(out)` — canonical print
+  (attrs, vis, keyword, generics, data with the
+  where-clause in syntactic position); re-parsing it
+  yields the same structure
+
 ## Constants
 
 Token/literal/item/visibility/meta/member/error/flag,
 Step 2 type/args/generic-arg/param/bound/predicate/arg/node-
 flag, Step 3 expr/pat/stmt/binop/unop/eflag and Step 4
-use-tree constants
+use-tree and Step 6 data/fields constants
 are `SYN_*` in English, with Banglish
 (`token_porichoy`, ...) and Bangla (`টোকেন_পরিচয়`, ...)
 aliases for the token kinds. Type names stay English —

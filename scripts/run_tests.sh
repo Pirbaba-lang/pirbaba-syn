@@ -1,5 +1,5 @@
 #!/bin/sh
-# pirbaba-syn Steps 1-4 tests: build demo + in-binary cases,
+# pirbaba-syn Steps 1-6 tests: build demo + in-binary cases,
 # then assert stdout / exit codes.
 # Usage: PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
 #        sh scripts/run_tests.sh
@@ -45,6 +45,7 @@ check "demo expr"       0 "expr: match point { Point { x, y: 0 } => x + 1, _ => 
 check "demo block"      0 "block: { let total = values.iter().sum::<i32>(); total * 2 }" - examples/demo/demo
 check "demo usetree"    0 "usetree: std::collections::{HashMap, BTreeMap as Map} flatten=2" - examples/demo/demo
 check "demo lit"        0 "lit: 255 suffix=u8" - examples/demo/demo
+check "demo derive"     0 "derive: Struct Pair derives=2 Debug,Clone impl=<'a, T: Clone> ty=<'a, T>" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

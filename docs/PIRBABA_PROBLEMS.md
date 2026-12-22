@@ -251,3 +251,14 @@ found by the harness (listed in `CHANGELOG.md` 0.5.0 and
   ideally Rust-like `kaj` semantics (Copy function
   pointers, `&kaj` accepted) so the raw code/env
   callback is unnecessary.
+
+## Step 6
+
+DeriveInput / split_for_impl on released Pirbaba 0.12.0.
+New Pirbaba functions were kept small (SY1 workaround:
+split functions, no large consumer function; the dump
+tool gained 8 small derive functions and 3 call lines in
+`dump_item`). No new compiler/stdlib problem is claimed
+until the Step 6 CI run verdict is recorded here; SY1
+remains open upstream and is not re-filed. Inherited
+CL1/CL36/CL45 unchanged.

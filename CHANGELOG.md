@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.6.0 — Step 6 (2026-12-22)
+
+- DeriveInput layer (`SynDeriveInput`, syn `src/derive.rs`
+  + `src/data.rs`): `syn_parse_derive_input` with
+  Banglish/Bangla aliases (struct/enum/union only,
+  upstream data rules: union named-fields only,
+  tuple-struct where-clause after the parens, unnamed
+  field defaults rejected with upstream's message, named
+  field defaults kept as `Expr` nodes, trailing tokens an
+  error) plus `SynItem::derive_input()` conversion.
+  `Data`/`Fields` kinds, `semi_token`, field/variant
+  accessors (attrs, vis + restricted-vis text, type
+  node/text, defaults, discriminants), derive-path
+  extraction (`#[derive(Debug, serde::Serialize)]` ->
+  `Debug`, `serde::Serialize`), canonical printing, and
+  `split_for_impl` text parts: `impl_generics`
+  (lifetimes first, bounds + parameter attrs kept,
+  defaults stripped, trailing-comma punct reuse),
+  `ty_generics`/`type_generics`, `turbofish`,
+  `where_clause` (empty params/where print nothing).
+  `syn_data_kind_name` / `syn_fields_kind_name`.
+- Field/variant/member attribute records and
+  restricted-vis text are now retained library-wide
+  (member records 16 -> 24 words; tuple-variant
+  `variant_field_count` now counts tuple fields);
+  generic-parameter attrs are retained and printed.
+  New `SynItem` accessors: `member_vis_text`,
+  `member_attr_count/path/tokens/meta`,
+  `variant_fields_kind`, `variant_field_vis/vis_text`.
+- Differential harness: `DERIVE` subtree inside every
+  struct/enum/union item tree (attrs, derive paths,
+  split parts as token lines, fields/variants with attrs
+  and defaults/discriminants) on both dumpers, plus
+  corpus snippets 25/26/27 (derive structs/unions,
+  enums, generics). Field/variant attrs are compared
+  there even though the MEMBER section still omits them;
+  enum MEMBER variant vis is hardcoded `inherited`
+  (upstream discards variant vis) and named variant
+  fields dump their real vis. Allowlist stays empty;
+  measured CI results are recorded in `docs/DIFF.md`.
+- +89 in-binary cases (757 -> 846 expected: derive
+  struct/union/attrs/fields 35, enum/variants 20,
+  generics/split/errors 34) and one demo line
+  (`derive: Struct Pair derives=2 Debug,Clone
+  impl=<'a, T: Clone> ty=<'a, T>`), `run_tests.sh`
+  11 -> 12 checks. Counts are CI-proven only once the
+  Step 6 run is green; see `docs/DIFF.md`.
+- Stayed on released Pirbaba 0.12.0 (0.13 re-pin is a
+  later gate; pirbaba-syn was not in that re-pin list).
+  No registry publish/signing in this step.
+
 ## 0.5.0 — Step 5 (2026-12-22)
 
 - Differential harness vs real syn 3.0.10: `tools/oracle/`
