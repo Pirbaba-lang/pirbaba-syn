@@ -1464,11 +1464,11 @@ kaj step14_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano f4: SynFile = syn_parse_file("#![allow(unused)]\n/// A point.\npub struct S;", err);
   dhoro z4: songkhya = nijlekha_khali(out);
   dhoro p4: songkhya = syn_file_print(&f4, out);
-  pass = pass + eq_text("s14 print file doc", out, "#![allow(unused)] /// A point. pub struct S;");
+  pass = pass + eq_text("s14 print file doc", out, "#![allow(unused)] /// A point.\n pub struct S;");
   dhoro bodlano it4: SynItem = f4.item(0);
   dhoro z5: songkhya = nijlekha_khali(out);
   dhoro p5: songkhya = syn_item_print(&it4, out);
-  pass = pass + eq_text("s14 print item", out, "/// A point. pub struct S;");
+  pass = pass + eq_text("s14 print item", out, "/// A point.\n pub struct S;");
   dhoro bodlano f5: SynFile = syn_parse_file("trait T { type Out<'a> where Self: 'a; }", err);
   dhoro z6: songkhya = nijlekha_khali(out);
   dhoro p6: songkhya = syn_file_print(&f5, out);

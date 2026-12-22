@@ -801,6 +801,16 @@ kaj sy_is_xid_start_cp(cp: songkhya) -> bul {
   ferot sy_xid_in_table(0, cp);
 }
 kaj sy_is_xid_cont_cp(cp: songkhya) -> bul {
+  // unicode-ident XID_Continue exceptions beyond the
+  // DerivedCoreProperties ranges: middle dots, ZWNJ/ZWJ
+  jodi cp == 183 { ferot sotto; }
+  jodi cp == 903 { ferot sotto; }
+  jodi cp >= 4969 { jodi cp <= 4971 { ferot sotto; } }
+  jodi cp == 6618 { ferot sotto; }
+  jodi cp == 8204 { ferot sotto; }
+  jodi cp == 8205 { ferot sotto; }
+  jodi cp == 12539 { ferot sotto; }
+  jodi cp == 65381 { ferot sotto; }
   jodi cp < 128 {
     jodi cp == 95 { ferot sotto; }
     jodi sy_is_xid_start_cp(cp) { ferot sotto; }
@@ -2035,6 +2045,7 @@ kaj sy14_print_attr_rec(rec: songkhya, out: &bodlano nijlekha) -> songkhya {
             dhoro sp: songkhya = sy_jog(out, " ");
             dhoro b: songkhya = sy_jog_ptr(out, sy_w(rec, 3), sy_w(rec, 4));
           }
+          dhoro nl: songkhya = sy_jog(out, "\n");
           ferot 1;
         }
       }
@@ -10542,6 +10553,7 @@ kaj sy6_print_attr_rec(rec: songkhya, out: &bodlano nijlekha) -> songkhya {
           dhoro sp: songkhya = sy_jog(out, " ");
           dhoro b: songkhya = sy_jog_ptr(out, sy_w(rec, 3), sy_w(rec, 4));
         }
+        dhoro nl: songkhya = sy_jog(out, "\n");
         ferot 1;
       }
     }
@@ -19169,7 +19181,9 @@ kaj sy14_dbg_member(out: &bodlano nijlekha, rec: songkhya, spans: songkhya, dept
   dhoro o: songkhya = sy_jog(out, "Member { kind: ");
   dhoro n0: songkhya = sy14_dbg_num(out, sy_w(rec, 0));
   dhoro f1: songkhya = sy14_dbg_field_text(out, "name", sy_w(rec, 1), sy_w(rec, 2));
-  dhoro f2: songkhya = sy14_dbg_field_text(out, "type_text", sy_w(rec, 3), sy_w(rec, 4));
+  jodi sy_w(rec, 8) == 0 {
+    dhoro f2: songkhya = sy14_dbg_field_text(out, "type_text", sy_w(rec, 3), sy_w(rec, 4));
+  }
   dhoro f3: songkhya = sy14_dbg_field_num(out, "vis", sy_w(rec, 5));
   dhoro f4: songkhya = sy14_dbg_field_text(out, "vis_text", sy_w(rec, 22), sy_w(rec, 23));
   dhoro f5: songkhya = sy14_dbg_field_text(out, "extra", sy_w(rec, 6), sy_w(rec, 7));
@@ -19213,13 +19227,25 @@ kaj sy14_dbg_item(out: &bodlano nijlekha, item: songkhya, spans: songkhya, depth
   dhoro f3: songkhya = sy14_dbg_field_text(out, "vis_text", sy_w(item, 4), sy_w(item, 5));
   dhoro aa: songkhya = sy_jog(out, ", attrs: ");
   dhoro da: songkhya = sy14_dbg_attrs(out, item, 6);
-  dhoro f4: songkhya = sy14_dbg_field_text(out, "detail", sy_w(item, 9), sy_w(item, 10));
+  // detail/generics/where text is redundant (and
+  // punctuation-sensitive, e.g. trailing commas) when the
+  // structured members/inputs/nodes are present: eq/clone
+  // must not see it then, like upstream derived Eq.
+  jodi sy_w(item, 25) == 0 {
+    jodi sy_w(item, 32) == 0 {
+      dhoro f4: songkhya = sy14_dbg_field_text(out, "detail", sy_w(item, 9), sy_w(item, 10));
+    }
+  }
   dhoro f5: songkhya = sy14_dbg_field_text(out, "extra", sy_w(item, 11), sy_w(item, 12));
   dhoro f6: songkhya = sy14_dbg_field_num(out, "count1", sy_w(item, 13));
   dhoro f7: songkhya = sy14_dbg_field_num(out, "count2", sy_w(item, 14));
   dhoro f8: songkhya = sy14_dbg_field_num(out, "flags", sy_w(item, 19));
-  dhoro f9: songkhya = sy14_dbg_field_text(out, "generics_text", sy_w(item, 20), sy_w(item, 21));
-  dhoro f10: songkhya = sy14_dbg_field_text(out, "where_text", sy_w(item, 22), sy_w(item, 23));
+  jodi sy_w(item, 27) == 0 {
+    dhoro f9: songkhya = sy14_dbg_field_text(out, "generics_text", sy_w(item, 20), sy_w(item, 21));
+  }
+  jodi sy_w(item, 28) == 0 {
+    dhoro f10: songkhya = sy14_dbg_field_text(out, "where_text", sy_w(item, 22), sy_w(item, 23));
+  }
   jodi spans == 1 {
     dhoro s1: songkhya = sy14_dbg_field_num(out, "start", sy_w(item, 15));
     dhoro s2: songkhya = sy14_dbg_field_num(out, "end", sy_w(item, 16));
