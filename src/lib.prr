@@ -17410,8 +17410,9 @@ kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songk
       dhoro bodlano depth2: songkhya = 0;
       dhoro bodlano in_str: songkhya = 0;
       dhoro bodlano closed: songkhya = 0;
-      jotokkhon m < src_l {
-        jodi closed == 0 {
+      jotokkhon closed == 0 {
+        jodi m >= src_l { closed = 2; }
+        nahole {
           dhoro c: songkhya = sy_b(src_p, m);
           jodi in_str == 1 {
             jodi c == 92 { m = m + 1; }
@@ -17425,10 +17426,9 @@ kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songk
             }
           }
           m = m + 1;
-        } nahole {
-          m = src_l;
         }
       }
+      jodi closed == 2 { ferot 0 - 1; }
       jodi closed == 0 { ferot 0 - 1; }
       done_n = done_n + 1;
       // skip spaces to the next attribute bracket (only
