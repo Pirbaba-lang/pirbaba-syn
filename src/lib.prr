@@ -385,7 +385,8 @@ kathamo SynBlock { gopon st: songkhya }
 // parser (10): 0 stream buf 1 idx 2 err_kind 3 err_p
 //   4 err_l 5 err_token_idx 6 pending '>' (split '>>')
 //   7 pending '<' (split '<<') 8 pending '&' (split '&&')
-//   9 spare
+//   9 end limit (0 = stream end; range parses set it so
+//   operators past the range are not consumed)
 // node (24, Step 2 structured Type/Path/Generics): 0 kind
 //   1 name_p 2 name_l 3 text_p 4 text_l 5 flags 6 child1
 //   7 child2 8 arr_p 9 arr_n 10 arr_cap 11 start_byte
@@ -1299,6 +1300,9 @@ kaj syn_bhul_notun() -> SynError { ferot SynError { st: 0 }; }
 
 // ================= AST layer (syn item subset) =================
 kaj sy_p_rec(p: songkhya, ahead: songkhya) -> songkhya {
+  jodi sy_w(p, 9) > 0 {
+    jodi sy_w(p, 1) + ahead >= sy_w(p, 9) { ferot 0; }
+  }
   ferot sy_tok_rec(sy_w(p, 0), sy_w(p, 1) + ahead);
 }
 kaj sy_p_kind(p: songkhya, ahead: songkhya) -> songkhya {
@@ -3343,6 +3347,7 @@ kaj sy_member_push(item: songkhya, kind: songkhya, name_p: songkhya, name_l: son
 // is not exactly one type (caller keeps the raw text)
 kaj sy_type_from_range(child: songkhya, a: songkhya, b: songkhya) -> songkhya {
   dhoro p: songkhya = sy_sub_parser(child, a);
+  dhoro z9: songkhya = sy_wset(p, 9, b);
   dhoro ty: songkhya = sy_parse_type_node(p);
   jodi ty == 0 { ferot 0; }
   jodi sy_w(p, 1) != b { ferot 0; }
@@ -5062,6 +5067,7 @@ kaj sy3_can_start_expr(p: songkhya) -> songkhya {
 kaj sy3_expr_from_range(stream: songkhya, a: songkhya, b: songkhya) -> songkhya {
   jodi a >= b { ferot 0; }
   dhoro p: songkhya = sy_sub_parser(stream, a);
+  dhoro z9: songkhya = sy_wset(p, 9, b);
   dhoro e: songkhya = sy3_parse_expr(p, 0);
   jodi e == 0 { ferot 0; }
   jodi sy_w(p, 1) != b { ferot 0; }
