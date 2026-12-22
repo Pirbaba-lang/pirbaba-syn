@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 4 (0.4.0)
+# API — pirbaba-syn Step 5 (0.5.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -80,6 +80,12 @@ pattern).
   `member_type(i, out)`, `member_vis(i)`,
   `member_extra(i, out)` — fields, variants (extra =
   discriminant), impl/trait/foreign/mod members
+- Step 5 structured: `inner_count()`,
+  `inner_item(i) -> SynItem` — inline body sub-items as
+  full item trees (mod inner items; impl/trait/foreign
+  bodies share the parse). 0 / empty handle when the item
+  has no inline body (e.g. `mod m;`). The member accessors
+  above remain the lossy converted view.
 - Step 4 structured: `use_tree() -> SynUseTree`,
   `use_leading_colon() -> bul` (use items; `detail` is
   the canonical printed tree)

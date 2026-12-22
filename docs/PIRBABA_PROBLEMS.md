@@ -58,3 +58,7 @@ compiler problems: `lekha` vs `&lekha` local annotations
 catching `e`/`f` letters, an exponent-check error being
 overwritten by the suffix default, and one wrong test
 expectation (`\u{41_42}` is one codepoint, U+4142).
+
+## Step 5
+
+DIFF-RESULTS-PENDING

@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-4. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-5. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -1377,6 +1377,17 @@ kaj mul() -> songkhya {
   dhoro z4s: songkhya = nijlekha_khali(&bodlano out);
   dhoro ukn: bul = syn_use_kind_name(SYN_USE_RENAME, &bodlano out);
   total = total + 1; pass = pass + eq_text("use kind name", &out, "Rename");
+
+  // Step 5: mod inner items as SynItem trees
+  dhoro bodlano mod_file: SynFile = syn_parse_file("mod m { pub fn f() {} struct S; }", &bodlano err);
+  dhoro bodlano mod_it: SynItem = mod_file.item(0);
+  total = total + 1; pass = pass + eq_num("mod inner count", mod_it.inner_count(), 2);
+  dhoro bodlano mod_in0: SynItem = mod_it.inner_item(0);
+  total = total + 1; pass = pass + eq_num("mod inner 0 kind", mod_in0.kind(), SYN_ITEM_FN);
+  dhoro bodlano mod_in1: SynItem = mod_it.inner_item(1);
+  dhoro z5a: songkhya = nijlekha_khali(&bodlano out);
+  dhoro min1: bul = mod_in1.name(&bodlano out);
+  total = total + 1; pass = pass + eq_text("mod inner 1 name", &out, "S");
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

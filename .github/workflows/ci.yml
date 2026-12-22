@@ -39,3 +39,78 @@ jobs:
         run: |
           PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
           PIRBABA="$PIRBABA_BIN" PIRBABA_HOME="$PIRBABA_DEST" sh scripts/run_tests.sh
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install latest released Pirbaba
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Pirbaba version (state which release CI got)
+        run: |
+          PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
+          echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
+          "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
+      # Same floor check as the pirbaba-syn job: latest released
+      # Pirbaba, failing loudly below 0.12, no upper pin.
+      - name: Pirbaba floor check (>= 0.12, no upper pin)
+        run: |
+          ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
+          if [ -z "$ver" ]; then
+            echo "::error::cannot parse Pirbaba version from: $("$PIRBABA_BIN" version)"
+            exit 1
+          fi
+          set -- $ver
+          echo "Pirbaba $1.$2 (floor 0.12, latest unpinned)"
+          if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
+            echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-syn requires"
+            exit 1
+          fi
+      - name: Build Pirbaba dump tool (tools/dump)
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          export PIRBABA_HOME="$PIRBABA_DEST"
+          cd tools/dump
+          rm -rf vendor pirbaba.lock
+          "$PIRBABA_BIN" fetch
+          "$PIRBABA_BIN" build
+          ls -l syn-dump
+      - name: Cache cargo registry + oracle target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/oracle/target
+          key: syn-oracle-${{ runner.os }}-${{ hashFiles('tools/oracle/Cargo.lock') }}
+      - name: Build syn oracle (real syn 3.0.10)
+        run: cargo build --release --locked --manifest-path tools/oracle/Cargo.toml
+      - name: Fetch real corpus (syn / quote / proc-macro2 sources)
+        run: |
+          mkdir -p /tmp/corpus-real
+          cd /tmp/corpus-real
+          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107; do
+            curl -fsSL "https://static.crates.io/crates/${crate%-*}/$crate.crate" -o "$crate.crate"
+            tar -xzf "$crate.crate"
+          done
+          # Top-level src/*.rs of each crate only (no gen/, no tests).
+          mkdir -p /tmp/corpus-real/files
+          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107; do
+            for f in "$crate"/src/*.rs; do
+              cp "$f" "/tmp/corpus-real/files/${crate}--$(basename "$f")"
+            done
+          done
+          ls /tmp/corpus-real/files | wc -l
+      - name: Differential compare (snippets + real corpus)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          DIFF_OUT: /tmp/diff-out
+        run: sh scripts/diff_compare.sh tools/corpus/snippets /tmp/corpus-real/files
+      - name: Upload diff dumps on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diff-out
+          path: /tmp/diff-out
+          if-no-files-found: ignore

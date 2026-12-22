@@ -391,7 +391,8 @@ kathamo SynUseTree { gopon st: songkhya }
 //   (fn arg nodes) 34 type2 node (impl trait type)
 //   35 body block node (fn, Step 3) 36 expr node (const /
 //   static initializer, Step 3) 37 use tree node (use items,
-//   Step 4) 38..39 spare
+//   Step 4) 38 inner items file buf (mod/impl/trait/foreign
+//   body sub-items, Step 5; 0 when no inline body) 39 spare
 // attr (6): 0 inner flag 1 path_p 2 path_l 3 tokens_p
 //   4 tokens_l 5 meta kind
 // member (16): 0 kind 1 name_p 2 name_l 3 type_p 4 type_l
@@ -4223,6 +4224,11 @@ kaj sy_parse_body_members(p: songkhya, item: songkhya) -> songkhya {
     ferot 1;
   }
   dhoro n: songkhya = sy_items_to_members(item, sub);
+  // Step 5: keep the sub-items themselves (file buf) so
+  // inner_count/inner_item can hand back full SynItem trees;
+  // the member conversion above is lossy (flags/attrs/inputs
+  // structure dropped).
+  dhoro z38: songkhya = sy_wset(item, 38, sub);
   dhoro b: songkhya = sy_p_bump(p);
   ferot 0;
 }
@@ -4608,6 +4614,23 @@ bastobayon SynItem {
     jodi node2 == 0 { ferot SynBlock { st: 0 }; }
     jodi sy_w(node2, 0) != 310 { ferot SynBlock { st: 0 }; }
     ferot SynBlock { st: node2 };
+  }
+  // ---- Step 5 structured accessors ----
+  // Inline body sub-items as full SynItem trees (mod inner
+  // items; also impl/trait/foreign bodies, which share the
+  // body-members parse). 0 / empty when the item has no
+  // inline body (e.g. `mod m;`).
+  kaj inner_count(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    jodi sy_w(ami.st, 38) == 0 { ferot 0; }
+    ferot sy_w(sy_w(ami.st, 38), 1);
+  }
+  kaj inner_item(&ami, i: songkhya) -> SynItem {
+    jodi ami.st == 0 { ferot SynItem { st: 0 }; }
+    jodi sy_w(ami.st, 38) == 0 { ferot SynItem { st: 0 }; }
+    jodi i < 0 { ferot SynItem { st: 0 }; }
+    jodi i >= sy_w(sy_w(ami.st, 38), 1) { ferot SynItem { st: 0 }; }
+    ferot SynItem { st: sy_w(sy_w(ami.st, 38), 0) + i * 40 * 8 };
   }
 }
 // kind name for display (syn Item variant names)

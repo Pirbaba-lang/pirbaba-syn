@@ -1,0 +1,29 @@
+fn lits() {
+    let a = 42;
+    let b = 42u8;
+    let c = 0xFF_FFusize;
+    let d = 0o777;
+    let e = 0b1010_1010;
+    let f = 1_000_000i64;
+    let g = 3.14;
+    let h = 3.14f32;
+    let i = 1e10;
+    let j = 1.5e-3f64;
+    let k = 2.;
+    let s = "hello\tworld\n";
+    let s2 = "unicode: \u{1F600} \x41";
+    let raw = r#"raw "quoted" text"#;
+    let raw2 = r"plain raw";
+    let bytes = b"byte string";
+    let raw_bytes = br#"raw bytes"#;
+    let cstr = c"hello";
+    let raw_cstr = cr#"raw c"#;
+    let ch = 'x';
+    let ch2 = '\n';
+    let ch3 = '\u{2764}';
+    let byte = b'x';
+    let byte2 = b'\xFF';
+    let t = true;
+    let f2 = false;
+    let _ = (a, b, c, d, e, f, g, h, i, j, k, s, s2, raw, raw2, bytes, raw_bytes, cstr, raw_cstr, ch, ch2, ch3, byte, byte2, t, f2);
+}

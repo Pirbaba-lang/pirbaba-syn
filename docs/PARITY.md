@@ -1,9 +1,11 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 4 is **lexer/TokenStream (the proc-macro2 layer syn
+Step 5 is **lexer/TokenStream (the proc-macro2 layer syn
 stands on) + AST item subset + structured Type / Path /
 Generics + structured Expr / Stmt / Pat + literal value
-layer + structured UseTree**. Package 0.4.0,
+layer + structured UseTree + differential harness vs real
+syn (canonical dump spec v1, byte-identical or divergent;
+see [DIFF.md](DIFF.md))**. Package 0.5.0,
 requires Pirbaba >= 0.12 (compiler 0.13 unreleased at ship
 time; built only on released Pirbaba). This is not full syn
 parity. DONE = implemented and covered by a passing test in
@@ -41,7 +43,7 @@ library covers the slice below in one file, `src/lib.prr`
 | Item: Trait | `ItemTrait` | PARTIAL | Structured supertrait bounds + where, members with structured nodes (assoc-type bounds/defaults, fn receiver/return) |
 | Item: Const/Static | `ItemConst`, `ItemStatic` | DONE | Name (incl. `const _`), structured type node + type text, expr text + structured initializer `Expr` (Step 3), `static mut` flag |
 | Item: Type | `ItemType` | DONE | Name, structured generics/where, assoc-type bounds, structured aliased type node |
-| Item: Mod | `ItemMod` | DONE | Declaration and inline (inner items as members) |
+| Item: Mod | `ItemMod` | DONE | Declaration and inline; inner items as full `SynItem` trees via `inner_count()` / `inner_item(i)` (Step 5; members remain the lossy converted view) |
 | Item: Union | `ItemUnion` | DONE | Named fields like struct, structured field types |
 | Item: Macro | `ItemMacro`, `macro_rules` | PARTIAL | Name + body token text + delimiter; rules structure MISSING |
 | Item: ExternCrate / ForeignMod | `ItemExternCrate`, `ItemForeignMod` | DONE | Rename text; abi text + foreign members |
@@ -136,14 +138,72 @@ library covers the slice below in one file, `src/lib.prr`
 - Use-item `count1` now counts idents inside groups too
   (Step 1 counted top-level tokens only).
 
-## Step 5 candidates (user gate)
+## Step 5 differential harness
 
-1. Differential harness vs real syn+proc-macro2 token
-   streams on a corpus (needs a Rust tool in CI; the repo
-   itself stays Pirbaba/shell only).
-2. `DeriveInput` (derive-consumer entry point on top of
+Canonical dump spec v1 (`tools/oracle` real syn 3.0.10 vs
+`tools/dump` Pirbaba, byte-identical required) over 24
+corpus snippets + the real syn/quote/proc-macro2 crate
+sources in CI. Spec, normalizations, allowlist policy:
+[DIFF.md](DIFF.md). Measured results:
+DIFF-RESULTS-PENDING
+
+## Step 5 deviations / gaps (dump-spec lossy encodings)
+
+The harness compares exactly what both sides can emit.
+Where this library has no accessor, the spec encodes the
+lossy form and the gap is named here instead of faked:
+
+- Where predicates: no predicate bound-text accessor (and
+  the `for<>` binder only rides in the printed predicate),
+  so `PREDTEXT` carries the whole predicate as tokens.
+- GATs (assoc type/const/constraint with generics): no
+  generics accessor, so `GAT` carries the whole generic
+  argument as tokens, then the structured value/bounds.
+- Qself on expr/pat path/struct/tuple-struct: only a
+  HAS_QSELF flag (no position/type accessor), encoded
+  `QSELF pos=-1` (Expr::Path also dumps the qself type
+  tokens). Type::Path qself is exact.
+- Method-call turbofish arguments: no accessor; only the
+  `turbofish=` flag is dumped.
+- Fn-pointer `for<>` lifetimes and closure `for<>`: no
+  lifetimes accessor; `FOR` + binder tokens recovered from
+  the printed form. Variadic fn-pointer argument name is
+  likewise inaccessible (flag only). A variadic fn
+  item/member loses its structured inputs entirely in the
+  input parser (no `...` handling; count-only fallback), so
+  the spec dumps no INPUT lines for such fns.
+- Members (impl/trait/foreign): conversion drops flags
+  (const/async/unsafe/default/extern, static mut), attrs,
+  restricted-vis path and structured fn inputs, so member
+  headers dump `flags=-`, no attr lines, and fn INPUT lines
+  wrap canonical input tokens (a `mut`/ref/subpattern in a
+  member argument pattern is lost in that text). Foreign
+  static converts to a Const member; foreign type has no
+  bounds/target node. Macro members lose name/delimiter
+  (`MACRO none` + whole-invocation tokens); non-member
+  sub-items (e.g. a struct inside an impl) dump as
+  `MEMBER Item` + `DETAIL` tokens.
+- Field/variant members carry no flags/attrs in the spec
+  (name/vis/type, variant payload/discriminant only).
+- Block inner attributes are omitted (counted, not kept;
+  syn hoists fn/mod inner attrs onto the item).
+- Macro item invocation shape: `macro name() {}` and macro
+  invocation items keep only the last group / whole text
+  and no delimiter, unlike `macro_rules!` (name + body +
+  delimiter).
+- Doc values are compared trimmed (spaces/tabs) for both
+  `///` and `#[doc = "..."]` forms; upstream cannot tell
+  the forms apart after parsing, and this library's
+  attr-form value is trimmed to match.
+
+## Step 6 candidates (user gate)
+
+1. `DeriveInput` (derive-consumer entry point on top of
    the Step 2 generics/type layer).
-3. visit / visit-mut / fold traversal over the AST.
-4. Meta structured parsing (`Meta` helpers, `parse_args`,
+2. visit / visit-mut / fold traversal over the AST.
+3. Meta structured parsing (`Meta` helpers, `parse_args`,
    `LitStr::parse`).
-5. Freeze at 0.4.0 / registry publish + signing.
+4. Corpus widening / differential fuzzing (more snippets,
+   generated cases, closing the Step 5 dump gaps above
+   with real accessors).
+5. Freeze at 0.5.0 / registry publish + signing.

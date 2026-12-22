@@ -1,0 +1,10 @@
+# Differential allowlist: one entry per line.
+# Format: <path-substring> <reason...>
+# A corpus file whose path contains <path-substring> is reported as
+# "allowlisted" instead of "divergent" when the two dumps differ, and
+# does not fail the run. Every entry must name a pre-documented,
+# understood deviation (see docs/DIFF.md, "Allowlist policy"); entries
+# are counted in the summary, never silent. Blank lines and lines
+# starting with # are ignored.
+#
+# Intentionally empty: no known deviations are excused yet.

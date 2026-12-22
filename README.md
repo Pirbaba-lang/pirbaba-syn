@@ -10,11 +10,12 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 4 (package 0.4.0, requires Pirbaba >= 0.12) —
+**Status: Step 5 (package 0.5.0, requires Pirbaba >= 0.12) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
-structured UseTree.** This is
+structured UseTree + differential harness vs real syn.**
+This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
 [docs/API.md](docs/API.md) for the API reference.
@@ -100,6 +101,22 @@ both layers' cores:
   integrated into use items. Standalone `syn_parse_lit` /
   `syn_parse_use_tree`; literals also reachable from
   `SynExpr::lit()`, `SynPat::lit()`, `TokenStream::token_lit()`.
+- **Differential harness (Step 5):** both parsers dump the
+  same canonical tree (dump spec v1) for the same file and
+  the dumps must be byte-identical — `tools/oracle/`
+  (`syn-oracle`, real syn 3.0.10, CI-only Rust tool) vs
+  `tools/dump/` (`syn-dump`, Pirbaba, against this library),
+  run by `scripts/diff_compare.sh` over 24 hand-written
+  corpus snippets plus the real `src/*.rs` of the published
+  syn / quote / proc-macro2 crates (fetched in CI, never
+  committed). Every deliberate normalization (what is erased
+  because this library has no accessor for it yet) and the
+  allowlist policy are documented in
+  [docs/DIFF.md](docs/DIFF.md). The harness also surfaced a
+  real API gap, now fixed: inline `mod` inner items were
+  only reachable as lossy members; `SynItem::inner_count()`
+  / `inner_item(i)` return them as full `SynItem` trees.
+  DIFF-RESULTS-PENDING
 
 ## Quickstart (English)
 
@@ -151,8 +168,10 @@ names stay English because Pirbaba has no type alias
 
 Verification is GitHub Actions CI only (workspace law): CI
 installs the latest released Pirbaba (floor 0.12), builds
-`examples/demo` and `tests/cases`, and runs
-`scripts/run_tests.sh`. No Python anywhere in this repo.
+`examples/demo`, `tests/cases` and `tools/dump`, runs
+`scripts/run_tests.sh`, and runs the differential harness
+(`differential` job, see [docs/DIFF.md](docs/DIFF.md)).
+No Python anywhere in this repo.
 
 ## License
 

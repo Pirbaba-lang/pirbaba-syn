@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0 — Step 5 (2026-12-22)
+
+- Differential harness vs real syn 3.0.10: `tools/oracle/`
+  (`syn-oracle`, Rust, syn pinned exactly + `Cargo.lock`,
+  built `--locked` in CI only) and `tools/dump/`
+  (`syn-dump`, Pirbaba) both emit canonical dump spec v1;
+  `scripts/diff_compare.sh` requires byte-identical dumps
+  over `tools/corpus/snippets/` (24 hand-written files) and,
+  in CI, the real top-level `src/*.rs` of the published
+  syn 3.0.10 / quote 1.0.47 / proc-macro2 1.0.107 crates
+  (fetched at run time, never committed). Spec,
+  normalizations and allowlist policy: `docs/DIFF.md`;
+  CI `differential` job. Where this library has no accessor
+  yet (predicate bound text, GAT generics, member
+  flags/attrs/structured inputs, expr/pat qself position,
+  method turbofish args, ...), the spec encodes the lossy
+  form both sides can emit and the gap is listed in
+  `docs/PARITY.md` — nothing is silently faked.
+  DIFF-RESULTS-PENDING
+- `SynItem::inner_count()` / `inner_item(i)`: inline body
+  sub-items (mod inner items; impl/trait/foreign share the
+  parse) as full `SynItem` trees, instead of only the lossy
+  member conversion. Found by the harness (mod trees could
+  not be dumped recursively); +3 in-binary cases
+  (693 -> 696).
+
 ## 0.4.0 — Step 4 (2026-12-22)
 
 - Literal value layer (`SynLit`, syn `src/lit.rs`):

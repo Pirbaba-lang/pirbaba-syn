@@ -1,0 +1,194 @@
+# Differential harness vs real syn
+
+pirbaba-syn claims to clone syn's parser. This harness measures that
+claim directly: both parsers dump the same canonical tree (dump spec
+v1) for the same file, and the dumps must be **byte-identical**.
+
+- Oracle side: `tools/oracle/` — a small Rust binary (`syn-oracle`)
+  using real **syn 3.0.10** (pinned exactly, `Cargo.lock` committed,
+  built `--locked` in CI).
+- Pirbaba side: `tools/dump/` — `syn-dump`, written in Pirbaba
+  against this package's own library.
+- Runner: `scripts/diff_compare.sh` over a corpus (below).
+- CI: the `differential` job in `.github/workflows/ci.yml`.
+
+## Dump spec v1 (summary)
+
+Indent is 2 spaces per depth. A dump is:
+
+```
+DUMP1
+TOKENS
+  <token lines>
+FILE shebang=<hex|-> attrs=<n>
+  <attr lines>
+ITEMS <n>
+  <item trees>
+```
+
+- Tokenize error: `DUMP1` + `TOKEN_ERROR` only.
+- File parse error (tokens fine): TOKENS section, then `FILE_ERROR`.
+- Token lines: `I <ident>` (raw idents keep `r#`), `L '<name>`,
+  `P <char>` (one per char), `T <literal repr>`,
+  `D <inner 0|1> <hex of trimmed doc body>`,
+  `G <paren|bracket|brace|none>` … children … `/G`.
+- Attr lines: `ATTR <canonical path> <Path|List|NameValue>` with
+  children: `DOCVAL <hex>` for doc name-values, token lines for
+  lists, an expr tree for other name-values.
+- Trees: `ITEM`/`MEMBER` (kind, name, vis, flags; field and
+  variant members have no flags field), `GENERICS`/
+  `PARAM`/`WHERE`/`PRED`, `BOUND` + canonical bound token lines,
+  `TYPE`, `PATH`/`SEG`/`ARG`, `EXPR`, `PAT`, `STMT`, `BLOCK`,
+  `LIT <kind> suffix=<s|-> value=<...>`, `USE` + flattened
+  `FLAT <path> rename=<name|->` lines. Child order follows syn
+  struct field order; wrappers (`TYPE`, `INIT`, `TARGET`, `SELF`,
+  `TRAIT`, `START`, `END`, `ELSE`, `GUARD`, `LEN`, `OUTPUT`,
+  `REST`, `DISCR`, `GAT`, `PREDTEXT`, `FOR`, `DETAIL`) mark
+  positions that would otherwise be ambiguous. The full
+  order is documented in comments in both dumpers, which are the
+  normative definition alongside this file.
+
+## Normalizations (deliberate, both sides)
+
+Each entry says what is erased and why. Anything not listed here is
+compared exactly.
+
+1. **Token shapes**: lifetimes merge `'`+ident into one `L` line;
+   multi-char operators split into one `P` line per char; doc
+   comments become `D` lines (oracle detects the
+   `# [doc = "..."]` / `# ! [doc = "..."]` token pattern; Pirbaba
+   has DOC tokens). Reason: the two tokenizers represent these
+   differently; the normalized form is what both can emit exactly.
+2. **Error messages and positions are omitted** (`TOKEN_ERROR` /
+   `FILE_ERROR` only). Reason: message wording is not part of the
+   parse-tree claim; whether a file parses at all still is.
+3. **Attrs on expr/pat/type/param/predicate/arm/field/member/
+   variant nodes are omitted.** Reason: pirbaba-syn counts these
+   but does not keep records for them (member conversion drops
+   them outright), so there is nothing honest to compare yet.
+   Item and file attrs *are* compared. Token-line encodings
+   below (PREDTEXT, member INPUT) likewise strip attrs.
+4. **Block inner attrs are omitted.** Reason: same
+   counted-not-kept limit; syn hoists fn/mod inner attrs onto
+   the item and its `Block` has no attrs field, so neither side
+   has an honest per-block form to compare.
+5. **Float literal value is base-10 digits, not bits.** Reason:
+   pirbaba-syn's float parsing is documented as not correctly
+   rounded for long digit strings; comparing digits compares the
+   parse, not the rounding.
+6. **Shebang is excluded from TOKENS** and reported as hex in the
+   `FILE` line; a UTF-8 BOM is stripped. Reason: syn's `parse_file`
+   treats the shebang line the same way.
+7. **Macro bodies are token-normalized**, not parsed. Reason: syn
+   does not parse macro token streams either.
+8. **Bounds dump as canonical token lines** (`BOUND` + tokens)
+   everywhere, instead of a structured bound tree. Reason:
+   pirbaba-syn exposes canonical bound text at item/member level;
+   one uniform form beats three partial ones. The tokens still pin
+   maybe/paren/for-lifetimes/capture/path exactly.
+9. **Literal raw-ness is erased** (raw string = `Str` with the same
+   value hex; the TOKENS section still shows the raw repr).
+   Reason: value equality is the semantic claim.
+10. **Attr style (inner/outer) and meta-list delimiter are not
+    dumped.** Position implies style in valid files; TOKENS still
+    shows both.
+11. **Member flags are always `-`** (impl/trait/foreign members;
+    field/variant members have no flags field at all). Reason:
+    pirbaba-syn member conversion drops const/async/unsafe/
+    default/extern and static-mut. Item flags *are* compared
+    (except `extern` on extern-crate/foreign-mod items, which
+    the Pirbaba modifier loop never sets; `unsafe` still is).
+12. **Member fn inputs are token lines** (`INPUT` + canonical
+    input tokens, receiver and typed uniform), and a variadic
+    fn (item or member) dumps no INPUT lines at all. Reason:
+    conversion keeps only input text; and the fn-input parser
+    has no `...` handling, so a variadic fn's structured
+    inputs fall back to a count. Fn-pointer variadic is a flag
+    only (argument name inaccessible); fn-pointer/closure
+    `for<>` binders dump as `FOR` + binder tokens recovered
+    from the printed form (no lifetimes accessor).
+13. **Where predicates dump as `PREDTEXT` + whole-predicate
+    tokens** (after the bounded type tree for type predicates).
+    Reason: no predicate bound-text accessor, and the `for<>`
+    binder only rides in the printed predicate.
+14. **GAT generics dump as `GAT` + whole-argument tokens**,
+    then the structured value type/expr or bounds. Reason: no
+    accessor for the assoc item's own generic parameters.
+15. **Expr/pat qself is `QSELF pos=-1`** (Expr::Path also dumps
+    the qself type as tokens; struct/tuple-struct/path pats and
+    struct exprs dump the flag line alone, after the
+    `FLAGS rest=` line where present). Reason: only a
+    HAS_QSELF flag is kept, no position/type accessor.
+    Type::Path qself is dumped exactly (position + type tree).
+16. **Method turbofish arguments are omitted** (only the
+    `turbofish=` flag). Reason: no accessor for the arguments.
+17. **Macro/verbatim members use the conversion shape**:
+    `MEMBER Macro name=- vis=inherited flags=-` + `MACRO none`
+    + whole-invocation tokens (path, `!`, delimited tokens);
+    other sub-items as `MEMBER Item name=- vis=inherited
+    flags=-` + `DETAIL` + tokens. Foreign static is a `Const`
+    member with TYPE only; foreign type has no bounds/TARGET.
+    Reason: that is what member conversion preserves.
+18. **Doc values are trimmed** (spaces/tabs) in `DOCVAL` for
+    both `///` and `#[doc = "..."]` forms. Reason: after
+    parsing, syn cannot tell the two forms apart (both are a
+    `doc` name-value with a leading-space value), so the
+    Pirbaba side trims its attr-form value to match.
+19. **Parenthesized path-argument input names are omitted**
+    (`INPUT` + type tree). Reason: no name accessor there.
+    Fn-pointer input names *are* dumped (`INPUT <name|->`).
+
+## Corpus
+
+- `tools/corpus/snippets/*.rs` — 24 hand-written files, each valid
+  Rust syntax, covering the constructs pirbaba-syn claims: all item
+  kinds, generics/where/bounds (incl. GATs, precise capture,
+  parenthesized and `?Sized` bounds), all type variants, expression
+  precedence/closures/match/struct literals/let-chains, patterns,
+  every literal form (raw/byte/C-string/escapes/suffixes), nested
+  use trees with rename/glob/self, doc comments and attrs,
+  `macro_rules!` plus macro calls, impl/trait/associated items,
+  foreign mods, unions, raw identifiers, a shebang script.
+- Real corpus (CI only, fetched at run time, never committed):
+  top-level `src/*.rs` of the published **syn 3.0.10**,
+  **quote 1.0.47**, and **proc-macro2 1.0.107** crates from
+  static.crates.io. This is the hard test: real code, not snippets
+  written to pass.
+
+## How to run
+
+CI runs everything. Locally (with both binaries built):
+
+```sh
+ORACLE=tools/oracle/target/release/syn-oracle \
+PIRBABA_DUMP=tools/dump/syn-dump \
+  sh scripts/diff_compare.sh tools/corpus/snippets
+```
+
+The runner prints one status line per file (`exact` /
+`allowlisted` / `DIVERGENT` plus the first 40 diff lines), a summary
+with corpus file/line/byte counts, and writes per-file dumps to
+`${DIFF_OUT:-/tmp/diff-out}` (`<n>.oracle`, `<n>.pirbaba`,
+`<n>.path`). Exit status is nonzero iff any non-allowlisted file
+diverges. A dumper crashing on a corpus file counts as a divergence
+for that file, with its exit code and stderr folded into its dump.
+
+## Allowlist policy
+
+`tools/allowlist.txt` lines are `<path-substring> <reason...>`. A
+diverging file whose path contains an entry's substring is reported
+as `allowlisted` and does not fail the run — but it is **counted**
+in the summary, never silent.
+
+Rules:
+
+- Only **pre-documented, understood** deviations may be listed: the
+  reason must say what differs and why it is accepted (link the
+  parity doc entry). "Parser bug, will fix" is not a reason; that
+  stays divergent and red.
+- One entry per deviation, as narrow a substring as possible.
+- Entries are removed when the deviation is fixed; a stale entry
+  that no longer matches any divergence should be deleted in the
+  same change that fixes it.
+- The list starts empty. The first entry needs the same scrutiny as
+  a parity-doc downgrade, because that is what it is.
