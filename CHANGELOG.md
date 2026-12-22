@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.1 — Pirbaba 0.13.1 re-pin slice (2026-12-22)
+
+- CI floor/pin moved Pirbaba 0.13.0 -> **0.13.1**
+  (package requires Pirbaba >= 0.13.1; floor check now
+  parses the patch version). 0.13.1 ships the SY1
+  else-if-chain-depth fix (pirbaba-lang main `24eac849`:
+  snapshot varcount array overwrote the assembler table
+  pointer at depth 48). No library code change.
+- SY1 probe rebuilt as the **original unsplit shape**:
+  `tools/sy1-probe/main.prr` is now one function with a
+  40-branch `nahole jodi` chain over every Expr kind
+  (683 lines, dump_expr_a..d branch order, real accessor
+  work + recursion) — the shape that segfaulted
+  0.12.0/0.13.0. The earlier synthetic probe used
+  sequential `jodi` statements and never triggered the
+  bug. Probe is still not a required gate; it reports
+  `SY1_PROBE_RESULT` explicitly.
+- Shipped split workaround in `tools/dump/dump_expr.prr`
+  **kept** (safe-but-deferred): consolidating it back is
+  a refactor with regression risk and no user-visible
+  benefit; the probe proves the unsplit shape is now
+  safe on 0.13.1. SY2 workaround (define-callee-first)
+  also kept — its fix is in flight on pirbaba-lang main,
+  not in 0.13.1.
+- Verdict: pending CI (filled in by the docs commit).
+
 ## 0.7.0 — Step 7 (2026-12-22)
 
 - Visit traversal (`SynVisit`, syn `src/visit.rs`):

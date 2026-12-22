@@ -1,6 +1,6 @@
 [package]
 name = "sy1-probe"
-version = "0.6.0"
+version = "0.7.1"
 entry = "main.prr"
 output = "sy1-probe"
 

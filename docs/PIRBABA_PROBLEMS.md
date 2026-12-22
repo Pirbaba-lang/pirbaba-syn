@@ -6,7 +6,9 @@ creator chat (queued; must not derail its current
 priority); this repo never patches the compiler. All on
 released Pirbaba **0.12.0** for Steps 1-6 unless stated;
 after the Step 6 close CI was re-pinned to released
-**0.13.0** (floor 0.13) with an SY1 probe job.
+**0.13.0** (floor 0.13) with an SY1 probe job, and after
+Step 7 to released **0.13.1** (floor 0.13.1, SY1 fix
+release; see the SY1 update below).
 
 Inherited context from pirbaba-clap (already reported
 there, not re-filed): CL1 no type alias (type names stay
@@ -262,6 +264,21 @@ found by the harness (listed in `CHANGELOG.md` 0.5.0 and
   chains, split dumpers, raw code/env callback) stays
   in shipped code until this repo re-pins to the fix
   release; only then is dropping it on the table.
+- **Update (0.13.1 re-pin slice): SY1 fix released.**
+  Pirbaba v0.13.1 (fresh-install gate passed, NOT 1.0)
+  includes the else-if-depth fix. CI re-pinned
+  0.13.0 -> 0.13.1 (floor 0.13.1, package 0.7.1) and the
+  sy1-probe job now builds the **original unsplit
+  shape**: one function, 40-branch `nahole jodi` chain
+  over every Expr kind (683 lines), replacing the
+  earlier sequential-`jodi` synthetic probe that never
+  triggered the bug. Probe verdict is recorded in the
+  CHANGELOG 0.7.1 entry. The shipped split workaround
+  in `tools/dump/dump_expr.prr` is **kept**
+  (safe-but-deferred consolidation: refactor risk, no
+  user-visible benefit). SY2 remains open (fix in
+  flight on pirbaba-lang main, not in 0.13.1);
+  define-callee-first workaround kept.
 
 ## Step 6
 

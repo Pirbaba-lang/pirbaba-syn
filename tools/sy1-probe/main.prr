@@ -2,532 +2,682 @@ byabohar alloc;
 byabohar io;
 byabohar string;
 byabohar syn;
-// SY1 probe: synthetic large consumer function (~400 lines,
-// branch-heavy over SynExpr, recursive) reproducing the
-// shape class of the 279-line dump_expr that segfaulted
-// Pirbaba 0.12.0 (docs/PIRBABA_PROBLEMS.md SY1). Built only
-// by the CI sy1-probe job; shipped code keeps the <90-line
-// workaround regardless of the probe result.
-kaj sy1_large(e: &SynExpr, depth: songkhya) -> songkhya {
-  dhoro bodlano acc: songkhya = e.kind() + e.flags() + depth;
+// SY1 probe, original shape: reconstruction of the
+// pre-split single dump_expr that segfaulted Pirbaba
+// 0.12.0 (279-line class, docs/PIRBABA_PROBLEMS.md
+// SY1). Root cause (creator chat, fix on pirbaba-lang
+// main 24eac849, shipped in released 0.13.1) was
+// else-if chain depth: a snapshot varcount array
+// overwrote the assembler table pointer at depth 48
+// (24 else-if branches). This probe is ONE function
+// with a 40-branch nahole-jodi chain over every Expr
+// kind, in the dump_expr_a..d branch order, each
+// branch doing real SynExpr accessor work and
+// recursing -- the shape the split workaround in
+// tools/dump/dump_expr.prr avoids. Built only by the
+// CI sy1-probe job (probe, not a gate). The earlier
+// synthetic probe used sequential jodi statements,
+// which never triggered the bug; this one would
+// have segfaulted on 0.12.0/0.13.0.
+kaj dump_expr_unsplit(e: &SynExpr, depth: songkhya) -> songkhya {
+  dhoro kind: songkhya = e.kind();
+  dhoro flags: songkhya = e.flags();
+  dhoro bodlano acc: songkhya = kind + flags + depth;
   dhoro bodlano c1: SynExpr = e.child1();
   dhoro bodlano c2: SynExpr = e.child2();
-  jodi e.kind() == 1 {
+  dhoro bodlano kname: nijlekha = notun();
+  dhoro kok: bul = syn_expr_kind_name(kind, &bodlano kname);
+  jodi kok { acc = acc + nijlekha_doirgho(&kname); }
+  jodi kind == SYN_EXPR_BINARY {
     dhoro x1: songkhya = e.flags() + e.elem_count() + 1;
     dhoro y1: songkhya = e.field_count() + e.arm_count() + x1;
-    acc = acc + y1;
+    dhoro z1: songkhya = e.binop() + e.unop() + y1;
+    acc = acc + z1;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r1a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r1a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r1b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r1b;
+      }
+    }
   }
-  jodi e.kind() == 2 {
+  nahole jodi kind == SYN_EXPR_PAREN {
     dhoro x2: songkhya = e.flags() + e.elem_count() + 2;
     dhoro y2: songkhya = e.field_count() + e.arm_count() + x2;
-    acc = acc + y2;
+    dhoro z2: songkhya = e.binop() + e.unop() + y2;
+    acc = acc + z2;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r2a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r2a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r2b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r2b;
+      }
+    }
   }
-  jodi e.kind() == 3 {
+  nahole jodi kind == SYN_EXPR_GROUP {
     dhoro x3: songkhya = e.flags() + e.elem_count() + 3;
     dhoro y3: songkhya = e.field_count() + e.arm_count() + x3;
-    acc = acc + y3;
+    dhoro z3: songkhya = e.binop() + e.unop() + y3;
+    acc = acc + z3;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r3a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r3a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r3b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r3b;
+      }
+    }
   }
-  jodi e.kind() == 4 {
+  nahole jodi kind == SYN_EXPR_UNARY {
     dhoro x4: songkhya = e.flags() + e.elem_count() + 4;
     dhoro y4: songkhya = e.field_count() + e.arm_count() + x4;
-    acc = acc + y4;
+    dhoro z4: songkhya = e.binop() + e.unop() + y4;
+    acc = acc + z4;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r4a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r4a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r4b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r4b;
+      }
+    }
   }
-  jodi e.kind() == 5 {
+  nahole jodi kind == SYN_EXPR_CAST {
     dhoro x5: songkhya = e.flags() + e.elem_count() + 5;
     dhoro y5: songkhya = e.field_count() + e.arm_count() + x5;
-    acc = acc + y5;
+    dhoro z5: songkhya = e.binop() + e.unop() + y5;
+    acc = acc + z5;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r5a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r5a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r5b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r5b;
+      }
+    }
   }
-  jodi e.kind() == 6 {
+  nahole jodi kind == SYN_EXPR_REFERENCE {
     dhoro x6: songkhya = e.flags() + e.elem_count() + 6;
     dhoro y6: songkhya = e.field_count() + e.arm_count() + x6;
-    acc = acc + y6;
+    dhoro z6: songkhya = e.binop() + e.unop() + y6;
+    acc = acc + z6;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r6a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r6a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r6b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r6b;
+      }
+    }
   }
-  jodi e.kind() == 7 {
+  nahole jodi kind == SYN_EXPR_RAW_ADDR {
     dhoro x7: songkhya = e.flags() + e.elem_count() + 7;
     dhoro y7: songkhya = e.field_count() + e.arm_count() + x7;
-    acc = acc + y7;
+    dhoro z7: songkhya = e.binop() + e.unop() + y7;
+    acc = acc + z7;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r7a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r7a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r7b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r7b;
+      }
+    }
   }
-  jodi e.kind() == 8 {
+  nahole jodi kind == SYN_EXPR_LIT {
     dhoro x8: songkhya = e.flags() + e.elem_count() + 8;
     dhoro y8: songkhya = e.field_count() + e.arm_count() + x8;
-    acc = acc + y8;
+    dhoro z8: songkhya = e.binop() + e.unop() + y8;
+    acc = acc + z8;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r8a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r8a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r8b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r8b;
+      }
+    }
   }
-  jodi e.kind() == 9 {
+  nahole jodi kind == SYN_EXPR_PATH {
     dhoro x9: songkhya = e.flags() + e.elem_count() + 9;
     dhoro y9: songkhya = e.field_count() + e.arm_count() + x9;
-    acc = acc + y9;
+    dhoro z9: songkhya = e.binop() + e.unop() + y9;
+    acc = acc + z9;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r9a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r9a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r9b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r9b;
+      }
+    }
   }
-  jodi e.kind() == 10 {
+  nahole jodi kind == SYN_EXPR_ARRAY {
     dhoro x10: songkhya = e.flags() + e.elem_count() + 10;
     dhoro y10: songkhya = e.field_count() + e.arm_count() + x10;
-    acc = acc + y10;
+    dhoro z10: songkhya = e.binop() + e.unop() + y10;
+    acc = acc + z10;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r10a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r10a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r10b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r10b;
+      }
+    }
   }
-  jodi e.kind() == 11 {
+  nahole jodi kind == SYN_EXPR_TUPLE {
     dhoro x11: songkhya = e.flags() + e.elem_count() + 11;
     dhoro y11: songkhya = e.field_count() + e.arm_count() + x11;
-    acc = acc + y11;
+    dhoro z11: songkhya = e.binop() + e.unop() + y11;
+    acc = acc + z11;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r11a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r11a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r11b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r11b;
+      }
+    }
   }
-  jodi e.kind() == 12 {
+  nahole jodi kind == SYN_EXPR_INDEX {
     dhoro x12: songkhya = e.flags() + e.elem_count() + 12;
     dhoro y12: songkhya = e.field_count() + e.arm_count() + x12;
-    acc = acc + y12;
+    dhoro z12: songkhya = e.binop() + e.unop() + y12;
+    acc = acc + z12;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r12a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r12a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r12b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r12b;
+      }
+    }
   }
-  jodi e.kind() == 13 {
+  nahole jodi kind == SYN_EXPR_REPEAT {
     dhoro x13: songkhya = e.flags() + e.elem_count() + 13;
     dhoro y13: songkhya = e.field_count() + e.arm_count() + x13;
-    acc = acc + y13;
+    dhoro z13: songkhya = e.binop() + e.unop() + y13;
+    acc = acc + z13;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r13a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r13a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r13b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r13b;
+      }
+    }
   }
-  jodi e.kind() == 14 {
+  nahole jodi kind == SYN_EXPR_CALL {
     dhoro x14: songkhya = e.flags() + e.elem_count() + 14;
     dhoro y14: songkhya = e.field_count() + e.arm_count() + x14;
-    acc = acc + y14;
+    dhoro z14: songkhya = e.binop() + e.unop() + y14;
+    acc = acc + z14;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r14a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r14a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r14b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r14b;
+      }
+    }
   }
-  jodi e.kind() == 15 {
+  nahole jodi kind == SYN_EXPR_METHOD_CALL {
     dhoro x15: songkhya = e.flags() + e.elem_count() + 15;
     dhoro y15: songkhya = e.field_count() + e.arm_count() + x15;
-    acc = acc + y15;
+    dhoro z15: songkhya = e.binop() + e.unop() + y15;
+    acc = acc + z15;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r15a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r15a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r15b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r15b;
+      }
+    }
   }
-  jodi e.kind() == 16 {
+  nahole jodi kind == SYN_EXPR_FIELD {
     dhoro x16: songkhya = e.flags() + e.elem_count() + 16;
     dhoro y16: songkhya = e.field_count() + e.arm_count() + x16;
-    acc = acc + y16;
+    dhoro z16: songkhya = e.binop() + e.unop() + y16;
+    acc = acc + z16;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r16a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r16a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r16b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r16b;
+      }
+    }
   }
-  jodi e.kind() == 17 {
+  nahole jodi kind == SYN_EXPR_RANGE {
     dhoro x17: songkhya = e.flags() + e.elem_count() + 17;
     dhoro y17: songkhya = e.field_count() + e.arm_count() + x17;
-    acc = acc + y17;
+    dhoro z17: songkhya = e.binop() + e.unop() + y17;
+    acc = acc + z17;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r17a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r17a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r17b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r17b;
+      }
+    }
   }
-  jodi e.kind() == 18 {
+  nahole jodi kind == SYN_EXPR_STRUCT {
     dhoro x18: songkhya = e.flags() + e.elem_count() + 18;
     dhoro y18: songkhya = e.field_count() + e.arm_count() + x18;
-    acc = acc + y18;
+    dhoro z18: songkhya = e.binop() + e.unop() + y18;
+    acc = acc + z18;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r18a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r18a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r18b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r18b;
+      }
+    }
   }
-  jodi e.kind() == 19 {
+  nahole jodi kind == SYN_EXPR_ASSIGN {
     dhoro x19: songkhya = e.flags() + e.elem_count() + 19;
     dhoro y19: songkhya = e.field_count() + e.arm_count() + x19;
-    acc = acc + y19;
+    dhoro z19: songkhya = e.binop() + e.unop() + y19;
+    acc = acc + z19;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r19a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r19a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r19b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r19b;
+      }
+    }
   }
-  jodi e.kind() == 20 {
+  nahole jodi kind == SYN_EXPR_AWAIT {
     dhoro x20: songkhya = e.flags() + e.elem_count() + 20;
     dhoro y20: songkhya = e.field_count() + e.arm_count() + x20;
-    acc = acc + y20;
+    dhoro z20: songkhya = e.binop() + e.unop() + y20;
+    acc = acc + z20;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r20a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r20a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r20b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r20b;
+      }
+    }
   }
-  jodi e.kind() == 21 {
+  nahole jodi kind == SYN_EXPR_IF {
     dhoro x21: songkhya = e.flags() + e.elem_count() + 21;
     dhoro y21: songkhya = e.field_count() + e.arm_count() + x21;
-    acc = acc + y21;
+    dhoro z21: songkhya = e.binop() + e.unop() + y21;
+    acc = acc + z21;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r21a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r21a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r21b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r21b;
+      }
+    }
   }
-  jodi e.kind() == 22 {
+  nahole jodi kind == SYN_EXPR_MATCH {
     dhoro x22: songkhya = e.flags() + e.elem_count() + 22;
     dhoro y22: songkhya = e.field_count() + e.arm_count() + x22;
-    acc = acc + y22;
+    dhoro z22: songkhya = e.binop() + e.unop() + y22;
+    acc = acc + z22;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r22a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r22a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r22b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r22b;
+      }
+    }
   }
-  jodi e.kind() == 23 {
+  nahole jodi kind == SYN_EXPR_WHILE {
     dhoro x23: songkhya = e.flags() + e.elem_count() + 23;
     dhoro y23: songkhya = e.field_count() + e.arm_count() + x23;
-    acc = acc + y23;
+    dhoro z23: songkhya = e.binop() + e.unop() + y23;
+    acc = acc + z23;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r23a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r23a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r23b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r23b;
+      }
+    }
   }
-  jodi e.kind() == 24 {
+  nahole jodi kind == SYN_EXPR_FOR_LOOP {
     dhoro x24: songkhya = e.flags() + e.elem_count() + 24;
     dhoro y24: songkhya = e.field_count() + e.arm_count() + x24;
-    acc = acc + y24;
+    dhoro z24: songkhya = e.binop() + e.unop() + y24;
+    acc = acc + z24;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r24a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r24a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r24b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r24b;
+      }
+    }
   }
-  jodi e.kind() == 25 {
+  nahole jodi kind == SYN_EXPR_LOOP {
     dhoro x25: songkhya = e.flags() + e.elem_count() + 25;
     dhoro y25: songkhya = e.field_count() + e.arm_count() + x25;
-    acc = acc + y25;
+    dhoro z25: songkhya = e.binop() + e.unop() + y25;
+    acc = acc + z25;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r25a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r25a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r25b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r25b;
+      }
+    }
   }
-  jodi e.kind() == 26 {
+  nahole jodi kind == SYN_EXPR_BLOCK {
     dhoro x26: songkhya = e.flags() + e.elem_count() + 26;
     dhoro y26: songkhya = e.field_count() + e.arm_count() + x26;
-    acc = acc + y26;
+    dhoro z26: songkhya = e.binop() + e.unop() + y26;
+    acc = acc + z26;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r26a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r26a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r26b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r26b;
+      }
+    }
   }
-  jodi e.kind() == 27 {
+  nahole jodi kind == SYN_EXPR_ASYNC {
     dhoro x27: songkhya = e.flags() + e.elem_count() + 27;
     dhoro y27: songkhya = e.field_count() + e.arm_count() + x27;
-    acc = acc + y27;
+    dhoro z27: songkhya = e.binop() + e.unop() + y27;
+    acc = acc + z27;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r27a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r27a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r27b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r27b;
+      }
+    }
   }
-  jodi e.kind() == 28 {
+  nahole jodi kind == SYN_EXPR_UNSAFE {
     dhoro x28: songkhya = e.flags() + e.elem_count() + 28;
     dhoro y28: songkhya = e.field_count() + e.arm_count() + x28;
-    acc = acc + y28;
+    dhoro z28: songkhya = e.binop() + e.unop() + y28;
+    acc = acc + z28;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r28a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r28a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r28b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r28b;
+      }
+    }
   }
-  jodi e.kind() == 29 {
+  nahole jodi kind == SYN_EXPR_TRY_BLOCK {
     dhoro x29: songkhya = e.flags() + e.elem_count() + 29;
     dhoro y29: songkhya = e.field_count() + e.arm_count() + x29;
-    acc = acc + y29;
+    dhoro z29: songkhya = e.binop() + e.unop() + y29;
+    acc = acc + z29;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r29a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r29a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r29b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r29b;
+      }
+    }
   }
-  jodi e.kind() == 30 {
+  nahole jodi kind == SYN_EXPR_CLOSURE {
     dhoro x30: songkhya = e.flags() + e.elem_count() + 30;
     dhoro y30: songkhya = e.field_count() + e.arm_count() + x30;
-    acc = acc + y30;
+    dhoro z30: songkhya = e.binop() + e.unop() + y30;
+    acc = acc + z30;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r30a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r30a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r30b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r30b;
+      }
+    }
   }
-  jodi e.kind() == 31 {
+  nahole jodi kind == SYN_EXPR_TRY {
     dhoro x31: songkhya = e.flags() + e.elem_count() + 31;
     dhoro y31: songkhya = e.field_count() + e.arm_count() + x31;
-    acc = acc + y31;
+    dhoro z31: songkhya = e.binop() + e.unop() + y31;
+    acc = acc + z31;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r31a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r31a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r31b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r31b;
+      }
+    }
   }
-  jodi e.kind() == 32 {
+  nahole jodi kind == SYN_EXPR_MACRO {
     dhoro x32: songkhya = e.flags() + e.elem_count() + 32;
     dhoro y32: songkhya = e.field_count() + e.arm_count() + x32;
-    acc = acc + y32;
+    dhoro z32: songkhya = e.binop() + e.unop() + y32;
+    acc = acc + z32;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r32a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r32a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r32b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r32b;
+      }
+    }
   }
-  jodi e.kind() == 33 {
+  nahole jodi kind == SYN_EXPR_CONST {
     dhoro x33: songkhya = e.flags() + e.elem_count() + 33;
     dhoro y33: songkhya = e.field_count() + e.arm_count() + x33;
-    acc = acc + y33;
+    dhoro z33: songkhya = e.binop() + e.unop() + y33;
+    acc = acc + z33;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r33a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r33a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r33b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r33b;
+      }
+    }
   }
-  jodi e.kind() == 34 {
+  nahole jodi kind == SYN_EXPR_LET {
     dhoro x34: songkhya = e.flags() + e.elem_count() + 34;
     dhoro y34: songkhya = e.field_count() + e.arm_count() + x34;
-    acc = acc + y34;
+    dhoro z34: songkhya = e.binop() + e.unop() + y34;
+    acc = acc + z34;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r34a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r34a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r34b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r34b;
+      }
+    }
   }
-  jodi e.kind() == 35 {
+  nahole jodi kind == SYN_EXPR_BREAK {
     dhoro x35: songkhya = e.flags() + e.elem_count() + 35;
     dhoro y35: songkhya = e.field_count() + e.arm_count() + x35;
-    acc = acc + y35;
+    dhoro z35: songkhya = e.binop() + e.unop() + y35;
+    acc = acc + z35;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r35a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r35a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r35b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r35b;
+      }
+    }
   }
-  jodi e.kind() == 36 {
+  nahole jodi kind == SYN_EXPR_RETURN {
     dhoro x36: songkhya = e.flags() + e.elem_count() + 36;
     dhoro y36: songkhya = e.field_count() + e.arm_count() + x36;
-    acc = acc + y36;
+    dhoro z36: songkhya = e.binop() + e.unop() + y36;
+    acc = acc + z36;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r36a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r36a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r36b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r36b;
+      }
+    }
   }
-  jodi e.kind() == 37 {
+  nahole jodi kind == SYN_EXPR_YIELD {
     dhoro x37: songkhya = e.flags() + e.elem_count() + 37;
     dhoro y37: songkhya = e.field_count() + e.arm_count() + x37;
-    acc = acc + y37;
+    dhoro z37: songkhya = e.binop() + e.unop() + y37;
+    acc = acc + z37;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r37a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r37a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r37b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r37b;
+      }
+    }
   }
-  jodi e.kind() == 38 {
+  nahole jodi kind == SYN_EXPR_VERBATIM {
     dhoro x38: songkhya = e.flags() + e.elem_count() + 38;
     dhoro y38: songkhya = e.field_count() + e.arm_count() + x38;
-    acc = acc + y38;
+    dhoro z38: songkhya = e.binop() + e.unop() + y38;
+    acc = acc + z38;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r38a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r38a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r38b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r38b;
+      }
+    }
   }
-  jodi e.kind() == 39 {
+  nahole jodi kind == SYN_EXPR_CONTINUE {
     dhoro x39: songkhya = e.flags() + e.elem_count() + 39;
     dhoro y39: songkhya = e.field_count() + e.arm_count() + x39;
-    acc = acc + y39;
+    dhoro z39: songkhya = e.binop() + e.unop() + y39;
+    acc = acc + z39;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r39a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r39a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r39b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r39b;
+      }
+    }
   }
-  jodi e.kind() == 40 {
+  nahole jodi kind == SYN_EXPR_INFER {
     dhoro x40: songkhya = e.flags() + e.elem_count() + 40;
     dhoro y40: songkhya = e.field_count() + e.arm_count() + x40;
-    acc = acc + y40;
-  }
-  jodi e.kind() == 41 {
-    dhoro x41: songkhya = e.flags() + e.elem_count() + 41;
-    dhoro y41: songkhya = e.field_count() + e.arm_count() + x41;
-    acc = acc + y41;
-  }
-  jodi e.kind() == 42 {
-    dhoro x42: songkhya = e.flags() + e.elem_count() + 42;
-    dhoro y42: songkhya = e.field_count() + e.arm_count() + x42;
-    acc = acc + y42;
-  }
-  jodi e.kind() == 43 {
-    dhoro x43: songkhya = e.flags() + e.elem_count() + 43;
-    dhoro y43: songkhya = e.field_count() + e.arm_count() + x43;
-    acc = acc + y43;
-  }
-  jodi e.kind() == 44 {
-    dhoro x44: songkhya = e.flags() + e.elem_count() + 44;
-    dhoro y44: songkhya = e.field_count() + e.arm_count() + x44;
-    acc = acc + y44;
-  }
-  jodi e.kind() == 45 {
-    dhoro x45: songkhya = e.flags() + e.elem_count() + 45;
-    dhoro y45: songkhya = e.field_count() + e.arm_count() + x45;
-    acc = acc + y45;
-  }
-  jodi e.kind() == 46 {
-    dhoro x46: songkhya = e.flags() + e.elem_count() + 46;
-    dhoro y46: songkhya = e.field_count() + e.arm_count() + x46;
-    acc = acc + y46;
-  }
-  jodi e.kind() == 47 {
-    dhoro x47: songkhya = e.flags() + e.elem_count() + 47;
-    dhoro y47: songkhya = e.field_count() + e.arm_count() + x47;
-    acc = acc + y47;
-  }
-  jodi e.kind() == 48 {
-    dhoro x48: songkhya = e.flags() + e.elem_count() + 48;
-    dhoro y48: songkhya = e.field_count() + e.arm_count() + x48;
-    acc = acc + y48;
-  }
-  jodi e.kind() == 49 {
-    dhoro x49: songkhya = e.flags() + e.elem_count() + 49;
-    dhoro y49: songkhya = e.field_count() + e.arm_count() + x49;
-    acc = acc + y49;
-  }
-  jodi e.kind() == 50 {
-    dhoro x50: songkhya = e.flags() + e.elem_count() + 50;
-    dhoro y50: songkhya = e.field_count() + e.arm_count() + x50;
-    acc = acc + y50;
-  }
-  jodi e.kind() == 51 {
-    dhoro x51: songkhya = e.flags() + e.elem_count() + 51;
-    dhoro y51: songkhya = e.field_count() + e.arm_count() + x51;
-    acc = acc + y51;
-  }
-  jodi e.kind() == 52 {
-    dhoro x52: songkhya = e.flags() + e.elem_count() + 52;
-    dhoro y52: songkhya = e.field_count() + e.arm_count() + x52;
-    acc = acc + y52;
-  }
-  jodi e.kind() == 53 {
-    dhoro x53: songkhya = e.flags() + e.elem_count() + 53;
-    dhoro y53: songkhya = e.field_count() + e.arm_count() + x53;
-    acc = acc + y53;
-  }
-  jodi e.kind() == 54 {
-    dhoro x54: songkhya = e.flags() + e.elem_count() + 54;
-    dhoro y54: songkhya = e.field_count() + e.arm_count() + x54;
-    acc = acc + y54;
-  }
-  jodi e.kind() == 55 {
-    dhoro x55: songkhya = e.flags() + e.elem_count() + 55;
-    dhoro y55: songkhya = e.field_count() + e.arm_count() + x55;
-    acc = acc + y55;
-  }
-  jodi e.kind() == 56 {
-    dhoro x56: songkhya = e.flags() + e.elem_count() + 56;
-    dhoro y56: songkhya = e.field_count() + e.arm_count() + x56;
-    acc = acc + y56;
-  }
-  jodi e.kind() == 57 {
-    dhoro x57: songkhya = e.flags() + e.elem_count() + 57;
-    dhoro y57: songkhya = e.field_count() + e.arm_count() + x57;
-    acc = acc + y57;
-  }
-  jodi e.kind() == 58 {
-    dhoro x58: songkhya = e.flags() + e.elem_count() + 58;
-    dhoro y58: songkhya = e.field_count() + e.arm_count() + x58;
-    acc = acc + y58;
-  }
-  jodi e.kind() == 59 {
-    dhoro x59: songkhya = e.flags() + e.elem_count() + 59;
-    dhoro y59: songkhya = e.field_count() + e.arm_count() + x59;
-    acc = acc + y59;
-  }
-  jodi e.kind() == 60 {
-    dhoro x60: songkhya = e.flags() + e.elem_count() + 60;
-    dhoro y60: songkhya = e.field_count() + e.arm_count() + x60;
-    acc = acc + y60;
-  }
-  jodi e.kind() == 61 {
-    dhoro x61: songkhya = e.flags() + e.elem_count() + 61;
-    dhoro y61: songkhya = e.field_count() + e.arm_count() + x61;
-    acc = acc + y61;
-  }
-  jodi e.kind() == 62 {
-    dhoro x62: songkhya = e.flags() + e.elem_count() + 62;
-    dhoro y62: songkhya = e.field_count() + e.arm_count() + x62;
-    acc = acc + y62;
-  }
-  jodi e.kind() == 63 {
-    dhoro x63: songkhya = e.flags() + e.elem_count() + 63;
-    dhoro y63: songkhya = e.field_count() + e.arm_count() + x63;
-    acc = acc + y63;
-  }
-  jodi e.kind() == 64 {
-    dhoro x64: songkhya = e.flags() + e.elem_count() + 64;
-    dhoro y64: songkhya = e.field_count() + e.arm_count() + x64;
-    acc = acc + y64;
-  }
-  jodi e.kind() == 65 {
-    dhoro x65: songkhya = e.flags() + e.elem_count() + 65;
-    dhoro y65: songkhya = e.field_count() + e.arm_count() + x65;
-    acc = acc + y65;
-  }
-  jodi e.kind() == 66 {
-    dhoro x66: songkhya = e.flags() + e.elem_count() + 66;
-    dhoro y66: songkhya = e.field_count() + e.arm_count() + x66;
-    acc = acc + y66;
-  }
-  jodi e.kind() == 67 {
-    dhoro x67: songkhya = e.flags() + e.elem_count() + 67;
-    dhoro y67: songkhya = e.field_count() + e.arm_count() + x67;
-    acc = acc + y67;
-  }
-  jodi e.kind() == 68 {
-    dhoro x68: songkhya = e.flags() + e.elem_count() + 68;
-    dhoro y68: songkhya = e.field_count() + e.arm_count() + x68;
-    acc = acc + y68;
-  }
-  jodi e.kind() == 69 {
-    dhoro x69: songkhya = e.flags() + e.elem_count() + 69;
-    dhoro y69: songkhya = e.field_count() + e.arm_count() + x69;
-    acc = acc + y69;
-  }
-  jodi e.kind() == 70 {
-    dhoro x70: songkhya = e.flags() + e.elem_count() + 70;
-    dhoro y70: songkhya = e.field_count() + e.arm_count() + x70;
-    acc = acc + y70;
-  }
-  jodi e.kind() == 71 {
-    dhoro x71: songkhya = e.flags() + e.elem_count() + 71;
-    dhoro y71: songkhya = e.field_count() + e.arm_count() + x71;
-    acc = acc + y71;
-  }
-  jodi e.kind() == 72 {
-    dhoro x72: songkhya = e.flags() + e.elem_count() + 72;
-    dhoro y72: songkhya = e.field_count() + e.arm_count() + x72;
-    acc = acc + y72;
-  }
-  jodi e.kind() == 73 {
-    dhoro x73: songkhya = e.flags() + e.elem_count() + 73;
-    dhoro y73: songkhya = e.field_count() + e.arm_count() + x73;
-    acc = acc + y73;
-  }
-  jodi e.kind() == 74 {
-    dhoro x74: songkhya = e.flags() + e.elem_count() + 74;
-    dhoro y74: songkhya = e.field_count() + e.arm_count() + x74;
-    acc = acc + y74;
-  }
-  jodi e.kind() == 75 {
-    dhoro x75: songkhya = e.flags() + e.elem_count() + 75;
-    dhoro y75: songkhya = e.field_count() + e.arm_count() + x75;
-    acc = acc + y75;
-  }
-  jodi e.kind() == 76 {
-    dhoro x76: songkhya = e.flags() + e.elem_count() + 76;
-    dhoro y76: songkhya = e.field_count() + e.arm_count() + x76;
-    acc = acc + y76;
-  }
-  jodi e.kind() == 77 {
-    dhoro x77: songkhya = e.flags() + e.elem_count() + 77;
-    dhoro y77: songkhya = e.field_count() + e.arm_count() + x77;
-    acc = acc + y77;
-  }
-  jodi e.kind() == 78 {
-    dhoro x78: songkhya = e.flags() + e.elem_count() + 78;
-    dhoro y78: songkhya = e.field_count() + e.arm_count() + x78;
-    acc = acc + y78;
-  }
-  jodi e.kind() == 79 {
-    dhoro x79: songkhya = e.flags() + e.elem_count() + 79;
-    dhoro y79: songkhya = e.field_count() + e.arm_count() + x79;
-    acc = acc + y79;
-  }
-  jodi e.kind() == 80 {
-    dhoro x80: songkhya = e.flags() + e.elem_count() + 80;
-    dhoro y80: songkhya = e.field_count() + e.arm_count() + x80;
-    acc = acc + y80;
-  }
-  jodi e.kind() == 81 {
-    dhoro x81: songkhya = e.flags() + e.elem_count() + 81;
-    dhoro y81: songkhya = e.field_count() + e.arm_count() + x81;
-    acc = acc + y81;
-  }
-  jodi e.kind() == 82 {
-    dhoro x82: songkhya = e.flags() + e.elem_count() + 82;
-    dhoro y82: songkhya = e.field_count() + e.arm_count() + x82;
-    acc = acc + y82;
-  }
-  jodi e.kind() == 83 {
-    dhoro x83: songkhya = e.flags() + e.elem_count() + 83;
-    dhoro y83: songkhya = e.field_count() + e.arm_count() + x83;
-    acc = acc + y83;
-  }
-  jodi e.kind() == 84 {
-    dhoro x84: songkhya = e.flags() + e.elem_count() + 84;
-    dhoro y84: songkhya = e.field_count() + e.arm_count() + x84;
-    acc = acc + y84;
-  }
-  jodi e.kind() == 85 {
-    dhoro x85: songkhya = e.flags() + e.elem_count() + 85;
-    dhoro y85: songkhya = e.field_count() + e.arm_count() + x85;
-    acc = acc + y85;
-  }
-  jodi e.kind() == 86 {
-    dhoro x86: songkhya = e.flags() + e.elem_count() + 86;
-    dhoro y86: songkhya = e.field_count() + e.arm_count() + x86;
-    acc = acc + y86;
-  }
-  jodi e.kind() == 87 {
-    dhoro x87: songkhya = e.flags() + e.elem_count() + 87;
-    dhoro y87: songkhya = e.field_count() + e.arm_count() + x87;
-    acc = acc + y87;
-  }
-  jodi e.kind() == 88 {
-    dhoro x88: songkhya = e.flags() + e.elem_count() + 88;
-    dhoro y88: songkhya = e.field_count() + e.arm_count() + x88;
-    acc = acc + y88;
-  }
-  jodi e.kind() == 89 {
-    dhoro x89: songkhya = e.flags() + e.elem_count() + 89;
-    dhoro y89: songkhya = e.field_count() + e.arm_count() + x89;
-    acc = acc + y89;
-  }
-  jodi e.kind() == 90 {
-    dhoro x90: songkhya = e.flags() + e.elem_count() + 90;
-    dhoro y90: songkhya = e.field_count() + e.arm_count() + x90;
-    acc = acc + y90;
-  }
-  jodi e.kind() == 91 {
-    dhoro x91: songkhya = e.flags() + e.elem_count() + 91;
-    dhoro y91: songkhya = e.field_count() + e.arm_count() + x91;
-    acc = acc + y91;
-  }
-  jodi e.kind() == 92 {
-    dhoro x92: songkhya = e.flags() + e.elem_count() + 92;
-    dhoro y92: songkhya = e.field_count() + e.arm_count() + x92;
-    acc = acc + y92;
-  }
-  jodi e.kind() == 93 {
-    dhoro x93: songkhya = e.flags() + e.elem_count() + 93;
-    dhoro y93: songkhya = e.field_count() + e.arm_count() + x93;
-    acc = acc + y93;
-  }
-  jodi e.kind() == 94 {
-    dhoro x94: songkhya = e.flags() + e.elem_count() + 94;
-    dhoro y94: songkhya = e.field_count() + e.arm_count() + x94;
-    acc = acc + y94;
-  }
-  jodi e.kind() == 95 {
-    dhoro x95: songkhya = e.flags() + e.elem_count() + 95;
-    dhoro y95: songkhya = e.field_count() + e.arm_count() + x95;
-    acc = acc + y95;
-  }
-  jodi e.kind() == 96 {
-    dhoro x96: songkhya = e.flags() + e.elem_count() + 96;
-    dhoro y96: songkhya = e.field_count() + e.arm_count() + x96;
-    acc = acc + y96;
-  }
-  jodi e.kind() == 97 {
-    dhoro x97: songkhya = e.flags() + e.elem_count() + 97;
-    dhoro y97: songkhya = e.field_count() + e.arm_count() + x97;
-    acc = acc + y97;
-  }
-  jodi e.kind() == 98 {
-    dhoro x98: songkhya = e.flags() + e.elem_count() + 98;
-    dhoro y98: songkhya = e.field_count() + e.arm_count() + x98;
-    acc = acc + y98;
-  }
-  jodi e.kind() == 99 {
-    dhoro x99: songkhya = e.flags() + e.elem_count() + 99;
-    dhoro y99: songkhya = e.field_count() + e.arm_count() + x99;
-    acc = acc + y99;
-  }
-  jodi e.kind() == 100 {
-    dhoro x100: songkhya = e.flags() + e.elem_count() + 100;
-    dhoro y100: songkhya = e.field_count() + e.arm_count() + x100;
-    acc = acc + y100;
-  }
-  jodi depth < 3 {
-    jodi c1.is_empty() == mittha {
-      dhoro r1: songkhya = sy1_large(&c1, depth + 1);
-      acc = acc + r1;
+    dhoro z40: songkhya = e.binop() + e.unop() + y40;
+    acc = acc + z40;
+    jodi depth < 4 {
+      jodi c1.is_empty() == mittha {
+        dhoro r40a: songkhya = dump_expr_unsplit(&c1, depth + 1);
+        acc = acc + r40a;
+      }
+      jodi c2.is_empty() == mittha {
+        dhoro r40b: songkhya = dump_expr_unsplit(&c2, depth + 1);
+        acc = acc + r40b;
+      }
     }
-    jodi c2.is_empty() == mittha {
-      dhoro r2: songkhya = sy1_large(&c2, depth + 1);
-      acc = acc + r2;
-    }
+  } nahole {
+    acc = acc + 0;
   }
   ferot acc;
 }
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano e: SynExpr = syn_parse_expr("a + b * f(x, y)", &bodlano err);
-  dhoro v: songkhya = sy1_large(&e, 0);
+  dhoro v: songkhya = dump_expr_unsplit(&e, 0);
+  dhoro bodlano e2: SynExpr = syn_parse_expr("match x { Some(v) => v + 1, _ => 0 }", &bodlano err);
+  dhoro v2: songkhya = dump_expr_unsplit(&e2, 0);
   dhoro a: songkhya = chhapao_line("sy1-probe ok");
   ferot 0;
 }

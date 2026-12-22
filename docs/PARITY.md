@@ -7,12 +7,13 @@ layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
 see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl +
 visit event stream + fold rename/replace subset**.
-Package 0.7.0,
-requires Pirbaba >= 0.13 (Step 6 proven on pinned
-released Pirbaba 0.12.0 first; 0.13.0 was published
-mid-step and CI was then re-pinned to 0.13.0 in a
-labelled slice with an SY1 probe job; run 51041835777
-green on 0.13.0, counts unchanged, probe builds). This is not full syn
+Package 0.7.1,
+requires Pirbaba >= 0.13.1 (Step 7 proven on pinned
+released Pirbaba 0.13.0, run 51057387456; CI then
+re-pinned to 0.13.1 in a labelled slice — 0.13.1 ships
+the SY1 else-if-depth fix, pirbaba-lang main `24eac849`;
+the sy1-probe job now builds the original unsplit
+dump_expr shape, see docs/PIRBABA_PROBLEMS.md SY1). This is not full syn
 parity. DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
 different API spelling, or implemented without a dedicated
@@ -22,7 +23,7 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(10,828 lines after Step 6; dump tools 402 + 1,194 + 916
+(13,736 lines after Step 7; dump tools 402 + 1,194 + 916
 lines, oracle 2,047 lines of Rust).
 
 | Area | Upstream API | Status | Step 1 scope / gap |

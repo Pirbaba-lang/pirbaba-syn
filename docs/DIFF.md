@@ -355,3 +355,16 @@ Rules:
   same change that fixes it.
 - The list starts empty. The first entry needs the same scrutiny as
   a parity-doc downgrade, because that is what it is.
+
+## Pirbaba 0.13.1 re-pin slice
+
+After Step 7 (proven on pinned Pirbaba 0.13.0, run
+51057387456), CI was re-pinned to released Pirbaba
+**0.13.1** (floor 0.13.1, package 0.7.1) in a labelled
+slice. 0.13.1 ships the SY1 else-if-depth fix
+(pirbaba-lang main `24eac849`); the sy1-probe job now
+builds the original unsplit dump_expr shape (one
+function, 40-branch else-if chain) instead of the
+earlier sequential-if synthetic probe. Differential
+corpus and counts are unchanged by the re-pin; the
+verdict is recorded in the CHANGELOG 0.7.1 entry.
