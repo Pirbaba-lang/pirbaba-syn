@@ -121,4 +121,25 @@ DIFF-RESULTS-PENDING
   dump_generics, dump_expr, dump_pat, dump_stmt,
   dump_block, dump_attr); main passes its own
   dump_item as that callback. Lean imports kept.
-  Code otherwise identical. CI verdict pending.
+  Code otherwise identical.
+- Callback outcome: the 3-module callback version did
+  NOT segfault (CI run 51029624854) -- it reached a
+  clean borrow-check error instead: dump_expr.prr:56
+  "use of moved value". A `kaj(...)` function-pointer
+  parameter is move-only on 0.12.0, so threading it
+  through dump_path/dump_type/... fails on the second
+  use in the same function (unlike Rust fn pointers,
+  which are Copy). Borrow workaround now applied: the
+  9 item_fn parameters are
+  `&kaj(&bodlano nijlekha, songkhya, &SynItem) ->
+  songkhya`, internal call sites pass item_fn unchanged
+  (reborrow), dump_stmt still calls
+  `item_fn(out, depth + 1, &item)` (auto-deref call
+  through the reference, unverified), and main.prr
+  binds `dhoro item_cb: kaj(...) -> songkhya =
+  dump_item;` once per caller function and passes
+  `&item_cb` at all 30 call sites (no `&named_fn` or
+  `&kaj(...)` usage exists in pirba examples/std to
+  prove `&dump_item` valid; fn-value binding is the
+  proven pattern, async_banglish.prr). CI verdict
+  pending.

@@ -14,7 +14,7 @@ byabohar dump_core;
 // of the entry module does not resolve dump_item).
 
 // ---------- paths ----------
-kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_path(out: &bodlano nijlekha, depth: songkhya, path: &SynPath, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "PATH leading=");
   jodi path.leading_colon() {
@@ -183,7 +183,7 @@ kaj dump_for_prefix(out: &bodlano nijlekha, depth: songkhya, text: &nijlekha) ->
   dhoro a: songkhya = line1(out, depth, "FOR");
   ferot dump_tokens_text(out, depth + 1, text, 0, hi);
 }
-kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   jodi ty.is_empty() {
     ferot line1(out, depth, "TYPE Verbatim");
   }
@@ -347,7 +347,7 @@ kaj dump_type(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, item_fn: ka
 }
 // type tree, or token lines of fallback text when the
 // structured node is missing (raw-capture fallbacks in lib)
-kaj dump_type_or_text(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, text: &nijlekha, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_type_or_text(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, text: &nijlekha, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   jodi ty.is_empty() == mittha {
     ferot dump_type(out, depth, ty, item_fn);
   }
@@ -358,7 +358,7 @@ kaj dump_type_or_text(out: &bodlano nijlekha, depth: songkhya, ty: &SynType, tex
 }
 
 // ---------- generics ----------
-kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, whr: &SynGenerics, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, whr: &SynGenerics, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   dhoro bodlano params: songkhya = 0;
   jodi gen.is_empty() == mittha { params = gen.param_count(); }
   dhoro bodlano preds: songkhya = 0;
@@ -554,7 +554,7 @@ kaj dump_expr_qself(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr) -> son
   }
   ferot 0;
 }
-kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_expr(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   jodi e.is_empty() {
     ferot line1(out, depth, "EXPR Verbatim");
   }
@@ -865,7 +865,7 @@ kaj dump_pat_qself(out: &bodlano nijlekha, depth: songkhya, p: &SynPat) -> songk
   jodi (p.flags() & SYN_NFLAG_HAS_QSELF) == 0 { ferot 0; }
   ferot line1(out, depth, "QSELF pos=-1");
 }
-kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   jodi p.is_empty() {
     ferot line1(out, depth, "PAT Verbatim");
   }
@@ -1034,7 +1034,7 @@ kaj dump_pat(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, item_fn: kaj(&
 }
 
 // ---------- statements / blocks ----------
-kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   dhoro kind: songkhya = s.kind();
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "STMT ");
@@ -1092,7 +1092,7 @@ kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_fn: kaj
   }
   ferot 0;
 }
-kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   dhoro a: songkhya = ln(out, depth);
   dhoro b: songkhya = add(out, "BLOCK stmts=");
   jodi blk.is_empty() {
@@ -1118,7 +1118,7 @@ kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_fn:
 // the WHOLE attribute content ("derive (Debug , Clone)",
 // "doc = \"x\""), except doc comments whose tokens are the
 // comment body. Normalize/strip accordingly.
-kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, item_fn: kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
+kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, item_fn: &kaj(&bodlano nijlekha, songkhya, &SynItem) -> songkhya) -> songkhya {
   dhoro bodlano norm: nijlekha = notun();
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < nijlekha_doirgho(path) {
