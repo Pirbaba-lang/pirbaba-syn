@@ -37,7 +37,15 @@
 - +60 in-binary cases (1074 -> 1134), demo step11 line
   (run_tests 16 -> 17 checks).
 - No new Pirbaba compiler/stdlib problems (SY1/SY2
-  workarounds kept).
+  workarounds kept; inherited CL36 method-cap worsening
+  noted in docs/PIRBABA_PROBLEMS.md, mitigated with lean
+  imports + bind_as folding).
+- Verdict: CI run 51117888701, commit ff35d5e, all three
+  jobs green on Pirbaba 0.13.1 — quote/custom exact
+  30/30 divergent 0, corpus 187/187 exact, grammar fuzz
+  2500/2500, mutation counts unchanged (454/0/810/1236,
+  crash 0), cases 1134/1134, run_tests 17/17, library
+  16,787 lines.
 
 ## 0.10.0 — Step 10: corpus widening + differential fuzz (2026-12-22)
 

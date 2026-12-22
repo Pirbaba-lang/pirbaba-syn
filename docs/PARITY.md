@@ -461,8 +461,12 @@ values are token text, not typed nodes; nested repetition
 is rejected; unused bindings are allowed and counted;
 spans are template-relative (spanned form shifts errors
 only). Differential: 30 quote/custom cases vs real syn
-(`--quote-cases` on both dumpers, no allowlist) plus the
-187-file corpus and both fuzz seeds as regression gates.
+(`--quote-cases` on both dumpers, no allowlist) exact
+30/30 divergent 0, plus the 187-file corpus exact
+187/187 and both fuzz seeds holding (grammar 2500/2500;
+mutation 454/0/810/1236, crash 0) — CI run 51117888701,
+commit ff35d5e, all three jobs green on Pirbaba 0.13.1;
+cases 1134/1134, run_tests 17/17, library 16,787 lines.
 Remaining PARTIAL/MISSING: per-node fold/visit-mut hooks
 (one hook + kind); Group/Verbatim from source; clone/
 extra-traits; feature flags; strict accept/reject parity

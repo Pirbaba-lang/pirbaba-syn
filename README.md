@@ -25,16 +25,18 @@ macro declarative verbatim shape + widened real-crate
 corpus and seeded grammar/mutation differential fuzz +
 parse_quote template handle (placeholders + repetition)
 and custom_keyword/custom_punctuation cursor tokens.**
-Step 10 verdict (CI run 51111121231, commit 222ab66, all
-three jobs green on Pirbaba 0.13.1): corpus **187 files /
-66,905 lines / 2,290,829 bytes** exact **187/187**,
-allowlisted **0**; grammar fuzz seed 2026122201 exact
-**2500/2500** (oracle_reject 0, crash 0); mutation fuzz
-seed 2026122202 agree-accept exact **454**, divergent
-**0**, agree-reject **810**, accept/reject mismatch
-**1236** (permissive 1235, strict 1 — documented
-raw-fallback deviation, counted not gated), crash **0**;
-in-binary cases **1074/1074**, run_tests **16/16**.
+Step 11 verdict (CI run 51117888701, commit ff35d5e, all
+three jobs green on Pirbaba 0.13.1): quote/custom
+cases exact **30/30** divergent **0**; corpus **187
+files / 66,905 lines** exact **187/187**, allowlisted
+**0**; grammar fuzz seed 2026122201 exact **2500/2500**
+(crash 0); mutation fuzz seed 2026122202 agree-accept
+exact **454**, divergent **0**, agree-reject **810**,
+accept/reject mismatch **1236** (permissive 1235,
+strict 1 — documented raw-fallback deviation, counted
+not gated), crash **0**; in-binary cases **1134/1134**
+(1074 regression + 60 new), run_tests **17/17**, library
+16,787 lines.
 Scoped to this corpus and these fuzz seeds/templates —
 not a universal parity claim. This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
