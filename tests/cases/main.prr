@@ -1271,15 +1271,20 @@ kaj mul() -> songkhya {
   // lit access from expr / pat / token
   dhoro bodlano expr_lit: SynExpr = syn_parse_expr("\"hi\\n\"", &bodlano err);
   dhoro z4f: songkhya = nijlekha_khali(&bodlano out);
-  dhoro v4f: bul = expr_lit.lit().value_string(&bodlano out, &bodlano err);
+  dhoro bodlano expr_lit_v: SynLit = expr_lit.lit();
+  dhoro v4f: bul = expr_lit_v.value_string(&bodlano out, &bodlano err);
   total = total + 1; pass = pass + eq_text("expr lit value", &out, "hi\n");
   dhoro bodlano pat_lit: SynPat = syn_parse_pat("'x'", &bodlano err);
-  total = total + 1; pass = pass + eq_num("pat lit char", pat_lit.lit().value_char(&bodlano err), 120);
+  dhoro bodlano pat_lit_v: SynLit = pat_lit.lit();
+  total = total + 1; pass = pass + eq_num("pat lit char", pat_lit_v.value_char(&bodlano err), 120);
   dhoro bodlano pat_neg: SynPat = syn_parse_pat("-5", &bodlano err);
-  total = total + 1; pass = pass + eq_num("pat neg lit parse", pat_neg.lit().parse_i64(&bodlano err), 0 - 5);
+  dhoro bodlano pat_neg_v: SynLit = pat_neg.lit();
+  total = total + 1; pass = pass + eq_num("pat neg lit parse", pat_neg_v.parse_i64(&bodlano err), 0 - 5);
   dhoro bodlano ts_lit: TokenStream = syn_tokenize("42u8 true", &bodlano err);
-  total = total + 1; pass = pass + eq_num("token lit parse", ts_lit.token_lit(0).parse_i64(&bodlano err), 42);
-  total = total + 1; pass = pass + bul_num(ts_lit.token_lit(1).value_bool(&bodlano err));
+  dhoro bodlano tok_lit0: SynLit = ts_lit.token_lit(0);
+  total = total + 1; pass = pass + eq_num("token lit parse", tok_lit0.parse_i64(&bodlano err), 42);
+  dhoro bodlano tok_lit1: SynLit = ts_lit.token_lit(1);
+  total = total + 1; pass = pass + bul_num(tok_lit1.value_bool(&bodlano err));
   dhoro bodlano lit_bl: SynLit = syn_lit_parse_koro("7", &bodlano err);
   total = total + 1; pass = pass + eq_num("banglish lit parse", lit_bl.parse_i64(&bodlano err), 7);
   dhoro bodlano lit_bn: SynLit = সিন_আক্ষরিক_পার্স_করো("8", &bodlano err);
@@ -1353,8 +1358,9 @@ kaj mul() -> songkhya {
   dhoro bodlano use_file: SynFile = syn_parse_file("use std::fmt::{self, Debug};\npub use ::std::io::*;\n", &bodlano err);
   total = total + 1; pass = pass + eq_num("use item file ok", err.kind(), 0);
   dhoro bodlano use_it0: SynItem = use_file.item(0);
-  total = total + 1; pass = pass + eq_num("use item tree kind", use_it0.use_tree().kind(), SYN_USE_PATH);
-  total = total + 1; pass = pass + eq_num("use item flatten", use_it0.use_tree().flatten_count(), 2);
+  dhoro bodlano use_it0_tree: SynUseTree = use_it0.use_tree();
+  total = total + 1; pass = pass + eq_num("use item tree kind", use_it0_tree.kind(), SYN_USE_PATH);
+  total = total + 1; pass = pass + eq_num("use item flatten", use_it0_tree.flatten_count(), 2);
   dhoro z4q: songkhya = nijlekha_khali(&bodlano out);
   dhoro ud0: bul = use_it0.detail(&bodlano out);
   total = total + 1; pass = pass + eq_text("use item detail canonical", &out, "std::fmt::{self, Debug}");

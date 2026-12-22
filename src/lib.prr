@@ -8020,7 +8020,7 @@ kaj sy4_fail(cell: songkhya, code: songkhya, offset: songkhya) -> songkhya {
 kaj sy4_lit_raise(node: songkhya, cell: songkhya, err: &bodlano SynError) -> bul {
   dhoro code: songkhya = sy_w(cell, 0);
   dhoro offset: songkhya = sy_w(cell, 1);
-  dhoro bodlano msg: lekha = "invalid literal";
+  dhoro bodlano msg: &lekha = "invalid literal";
   jodi code == 1 { msg = "invalid escape in literal"; }
   jodi code == 2 { msg = "invalid \\x escape in literal"; }
   jodi code == 3 { msg = "\\x escape out of range in string/char literal"; }
@@ -8612,7 +8612,7 @@ kaj sy4_digits_to_u64(p: songkhya, len: songkhya, cell: songkhya) -> osongkhya64
   dhoro ndig: songkhya = len - i;
   jodi ndig > 20 { dhoro f: songkhya = sy4_fail(cell, 11, 0); ferot 0; }
   jodi ndig == 20 {
-    dhoro limit: lekha = "18446744073709551615";
+    dhoro limit: &lekha = "18446744073709551615";
     dhoro bodlano j: songkhya = 0;
     jotokkhon j < 20 {
       dhoro c: songkhya = sy_b(p, i + j);
@@ -9018,7 +9018,7 @@ kaj sy4_quote_into(out: &bodlano nijlekha, p: songkhya, len: songkhya, mode: son
   ferot 0;
 }
 kaj sy4_quote_hex(out: &bodlano nijlekha, c: songkhya, mode: songkhya) -> songkhya {
-  dhoro hexd: lekha = "0123456789abcdef";
+  dhoro hexd: &lekha = "0123456789abcdef";
   jodi mode == 1 { dhoro a: songkhya = sy_jog(out, "\\u{"); }
   nahole jodi mode == 4 { dhoro a2: songkhya = sy_jog(out, "\\u{"); }
   nahole { dhoro a3: songkhya = sy_jog(out, "\\x"); }
