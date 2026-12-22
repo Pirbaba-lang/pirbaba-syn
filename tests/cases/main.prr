@@ -999,7 +999,9 @@ kaj hook_registry_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songk
   dhoro on3: bul = syn_hooks_on(&vh3, SYN_VISIT_EXPR, cb_hook_skip);
   dhoro on4: bul = syn_hooks_on(&vh3, SYN_VISIT_IDENT, cb_hook_keep);
   dhoro skip_run: songkhya = syn_hooks_visit_file(&vh3, &file, err);
-  pass = pass + eq_num("hooks visit skip prunes ident", syn_hooks_fired(&vh3), 2);
+  // Expr hook fires twice (one per fn body), ident hook
+  // only for f/g outside the pruned expr subtrees: 2 + 2.
+  pass = pass + eq_num("hooks visit skip prunes ident", syn_hooks_fired(&vh3), 4);
   dhoro bodlano vh4: SynHooks = syn_hooks_visit_new();
   dhoro on5: bul = syn_hooks_on(&vh4, SYN_VISIT_ITEM_FN, cb_hook_stop);
   pass = pass + eq_num("hooks visit stop", syn_hooks_visit_file(&vh4, &file, err), 1);

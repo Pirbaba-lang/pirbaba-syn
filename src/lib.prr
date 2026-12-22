@@ -17245,6 +17245,12 @@ kaj sy12_subtree_last(visit: &SynVisit, i: songkhya) -> songkhya {
 }
 // source range [start, end) for the subtree at event i,
 // written to cell words 0/1; 0 ok, -1 no usable span.
+// Node events often carry no span (line 0), so the range
+// is derived from the first/last spanned descendant:
+// start backtracks over an attribute "#[" / "#![" prefix,
+// end extends over the last descendant's text (or token
+// chars when it has none) plus one adjacent closing
+// delimiter belonging to this node.
 kaj sy12_event_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songkhya, cell: songkhya) -> songkhya {
   jodi i == 0 {
     jodi visit.depth(0) == 0 {
@@ -17253,31 +17259,78 @@ kaj sy12_event_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: song
       ferot 0;
     }
   }
-  dhoro start: songkhya = sy12_offset(src_p, src_l, visit.line(i), visit.col(i));
-  jodi start < 0 { ferot 0 - 1; }
   dhoro last: songkhya = sy12_subtree_last(visit, i);
-  dhoro bodlano end: songkhya = sy12_offset(src_p, src_l, visit.line(last), visit.col(last));
-  jodi end < start { end = start; }
-  dhoro rec: songkhya = sy_w(visit.st, 0) + last * 8 * 8;
-  end = end + sy_w(rec, 3);
-  jodi end < start { end = start; }
-  // one closing delimiter belonging to this node
-  dhoro bodlano k: songkhya = end;
-  jotokkhon k < src_l {
-    dhoro c: songkhya = sy_b(src_p, k);
-    jodi c == 32 { k = k + 1; }
-    nahole jodi c == 9 { k = k + 1; }
-    nahole { k = src_l + 1; }
-  }
-  jodi k <= src_l {
-    jodi k < src_l {
-      dhoro c2: songkhya = sy_b(src_p, k);
-      jodi c2 == 41 { end = k + 1; }
-      jodi c2 == 93 { end = k + 1; }
-      jodi c2 == 125 { end = k + 1; }
+  dhoro bodlano start: songkhya = sy12_offset(src_p, src_l, visit.line(i), visit.col(i));
+  jodi start < 0 {
+    dhoro bodlano j: songkhya = i + 1;
+    jotokkhon j <= last {
+      jodi start < 0 {
+        start = sy12_offset(src_p, src_l, visit.line(j), visit.col(j));
+      }
+      j = j + 1;
     }
   }
+  jodi start < 0 { ferot 0 - 1; }
+  // attribute prefix: #[ or #![ immediately before, with
+  // only spaces between prefix and first spanned token
+  dhoro bodlano back: songkhya = start;
+  jotokkhon back > 0 {
+    jodi sy_b(src_p, back - 1) == 32 { back = back - 1; }
+    nahole jodi sy_b(src_p, back - 1) == 9 { back = back - 1; }
+    nahole { back = 0 - back; }
+  }
+  jodi back < 0 { back = 0 - back; }
+  jodi back >= 2 {
+    jodi sy_b(src_p, back - 1) == 91 {
+      jodi sy_b(src_p, back - 2) == 35 { start = back - 2; }
+      nahole jodi back >= 3 {
+        jodi sy_b(src_p, back - 2) == 33 {
+          jodi sy_b(src_p, back - 3) == 35 { start = back - 3; }
+        }
+      }
+    }
+  }
+  dhoro bodlano end: songkhya = 0 - 1;
+  dhoro bodlano last_text_len: songkhya = 0;
+  dhoro bodlano k: songkhya = last;
+  jotokkhon k >= i {
+    jodi end < 0 {
+      dhoro off: songkhya = sy12_offset(src_p, src_l, visit.line(k), visit.col(k));
+      jodi off >= 0 {
+        end = off;
+        dhoro rec: songkhya = sy_w(visit.st, 0) + k * 8 * 8;
+        last_text_len = sy_w(rec, 3);
+      }
+    }
+    k = k - 1;
+  }
+  jodi end < start { end = start; }
+  end = end + last_text_len;
+  jodi last_text_len <= 0 {
+    dhoro bodlano extending: songkhya = 1;
+    jotokkhon extending == 1 {
+      jodi end >= src_l { extending = 0; }
+      nahole {
+        dhoro c: songkhya = sy_b(src_p, end);
+        dhoro bodlano word_char: songkhya = 0;
+        jodi c >= 48 { jodi c <= 57 { word_char = 1; } }
+        jodi c >= 65 { jodi c <= 90 { word_char = 1; } }
+        jodi c >= 97 { jodi c <= 122 { word_char = 1; } }
+        jodi c == 95 { word_char = 1; }
+        jodi word_char == 1 { end = end + 1; }
+        nahole { extending = 0; }
+      }
+    }
+  }
+  // one adjacent closing delimiter belonging to this node
+  jodi end < src_l {
+    dhoro c2: songkhya = sy_b(src_p, end);
+    jodi c2 == 41 { end = end + 1; }
+    jodi c2 == 93 { end = end + 1; }
+    jodi c2 == 125 { end = end + 1; }
+  }
   jodi end > src_l { end = src_l; }
+  jodi end < start { end = start; }
   dhoro z2: songkhya = sy_wset(cell, 0, start);
   dhoro z3: songkhya = sy_wset(cell, 1, end);
   ferot 0;
@@ -17304,11 +17357,12 @@ kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songk
     }
     j = j + 1;
   }
-  dhoro start: songkhya = sy12_offset(src_p, src_l, visit.line(i), visit.col(i));
-  jodi start < 0 { ferot 0 - 1; }
   dhoro r: songkhya = sy12_event_range(visit, last_head, src_p, src_l, cell);
   jodi r < 0 { ferot 0 - 1; }
-  dhoro z0: songkhya = sy_wset(cell, 0, start);
+  dhoro end: songkhya = sy_w(cell, 1);
+  dhoro r2: songkhya = sy12_event_range(visit, i, src_p, src_l, cell);
+  jodi r2 < 0 { ferot 0 - 1; }
+  dhoro z0: songkhya = sy_wset(cell, 1, end);
   ferot 0;
 }
 // Node phase: fire non-token-kind hooks over the event
