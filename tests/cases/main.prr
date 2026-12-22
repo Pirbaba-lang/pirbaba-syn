@@ -939,10 +939,10 @@ kaj frontmatter_macro_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> s
   pass = pass + eq_text("macro declarative name", out, "twice");
   z = nijlekha_khali(out);
   dhoro ok2: bul = syn_item_macro_params(&m0, out);
-  pass = pass + eq_text("macro declarative params", out, "$e : expr");
+  pass = pass + eq_text("macro declarative params", out, "$ e : expr");
   z = nijlekha_khali(out);
   dhoro ok3: bul = syn_item_macro_body(&m0, out);
-  pass = pass + eq_text("macro declarative body", out, "$e + $e");
+  pass = pass + eq_text("macro declarative body", out, "$ e + $ e");
   pass = pass + eq_num("macro declarative params delim", syn_item_macro_params_delim(&m0), SYN_DELIM_PAREN);
   dhoro bodlano m1: SynItem = mfile.item(1);
   z = nijlekha_khali(out);

@@ -2528,7 +2528,9 @@ macro_rules! visit_mut_counter_impl {
                 self.events.push((152, self.depth));
             }
             fn visit_attributes_mut(&mut self, node: &mut Vec<syn::Attribute>) {
-                syn::visit_mut::visit_attributes_mut(self, node);
+                for attr in node.iter_mut() {
+                    self.visit_attribute_mut(attr);
+                }
             }
         }
     };
