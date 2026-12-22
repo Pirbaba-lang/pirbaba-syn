@@ -508,7 +508,10 @@ Pirbaba has no `parse_quote!` macro shape, so the
 equivalent is a runtime template handle. Template text
 uses quote interpolation syntax: `#name` scalar
 placeholders and repetition `#(#items),*` (separator
-optional, quantifier `*` / `+` / `?`).
+optional, quantifier `*`; `+` / `?` quantifiers are a
+Pirbaba extension — upstream quote repetition is `*`
+only, with `?`-style optionality via Option
+interpolation).
 
 - `syn_quote_new(template, err) -> SynQuote` (Banglish
   `syn_quote_notun`, Bangla `সিন_কোট_নতুন`);

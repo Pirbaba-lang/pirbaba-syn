@@ -2958,17 +2958,17 @@ fn quote_cases() -> String {
     });
     qline(&mut out, "type-tuple-plus", "type", || {
         let tys: Vec<Type> = vec![syn::parse_quote!(i32), syn::parse_quote!(bool)];
-        let ty: Type = syn::parse_quote! { (#(#tys),+) };
+        let ty: Type = syn::parse_quote! { (#(#tys),*) };
         ty
     });
     qline(&mut out, "expr-optional-one", "expr", || {
-        let maybe: Vec<Expr> = vec![syn::parse_quote!(x)];
-        let expr: Expr = syn::parse_quote! { #(#maybe)? };
+        let maybe: Option<Expr> = Some(syn::parse_quote!(x));
+        let expr: Expr = syn::parse_quote! { #maybe };
         expr
     });
     qline(&mut out, "expr-optional-zero", "expr", || {
-        let maybe: Vec<Expr> = Vec::new();
-        let expr: Expr = syn::parse_quote! { #(#maybe)? };
+        let maybe: Option<Expr> = None;
+        let expr: Expr = syn::parse_quote! { #maybe };
         expr
     });
     qline(&mut out, "expr-trailing", "expr", || {
@@ -2986,9 +2986,9 @@ fn quote_cases() -> String {
         let item: Item = syn::parse_quote! { struct #name { #(#fields: #ty),* } };
         item
     });
-    qline(&mut out, "expr-rep-plus-empty", "expr", || {
+    qline(&mut out, "expr-rep-star-empty", "expr", || {
         let args: Vec<Expr> = Vec::new();
-        let expr: Expr = syn::parse_quote! { f(#(#args),+) };
+        let expr: Expr = syn::parse_quote! { f(#(#args),*) };
         expr
     });
     cline(&mut out, "kw-whatever", "whatever = true", |input| {

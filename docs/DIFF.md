@@ -547,7 +547,8 @@ diffs them byte for byte, no allowlist; CI differential
 job runs it after the fuzz step). 22 QUOTE cases drive
 real syn `parse_quote!` (stmt/expr/item/derive/type/pat/
 path/generics/bound/meta/lit/attribute/block/use-tree/
-file, repetition `,*` `;*` `*` `,+` `?`, scalar repeated
+file, repetition `,*` `;*` `*`, Option interpolation,
+scalar repeated
 in repetition) against `SynQuote` + `syn_parse_quote_as`;
 the compared text is the token-normalized print
 (proc-macro2 Display shape: tokens space-separated,

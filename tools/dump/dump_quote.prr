@@ -120,9 +120,9 @@ kaj quote_cases_3(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
   dhoro c3: bul = q21.bind_list_as("fields", "y", SYN_QUOTE_BIND_IDENT, err);
   dhoro c4: bul = q21.bind_as("ty", "i32", SYN_QUOTE_BIND_TYPE, err);
   dhoro r21: songkhya = qcase(out, "item-scalar-repeated", "item", SYN_QUOTE_AS_ITEM, &q21, err);
-  dhoro bodlano q22: SynQuote = syn_quote_new("f(#(#args),+)", err);
+  dhoro bodlano q22: SynQuote = syn_quote_new("f(#(#args),*)", err);
   dhoro d0: bul = q22.bind_list_empty("args", err);
-  dhoro r22: songkhya = qcase(out, "expr-rep-plus-empty", "expr", SYN_PARSE_AS_EXPR, &q22, err);
+  dhoro r22: songkhya = qcase(out, "expr-rep-star-empty", "expr", SYN_PARSE_AS_EXPR, &q22, err);
   ferot 6;
 }
 kaj custom_ok_line(out: &bodlano nijlekha, id: &lekha, input: &SynParseInput) -> songkhya {

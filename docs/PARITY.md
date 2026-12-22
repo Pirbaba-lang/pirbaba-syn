@@ -441,8 +441,9 @@ deviation unchanged (dump normalization only).
 Package 0.11.0, Pirbaba 0.13.1. Runtime equivalents of
 the three macros (Pirbaba has no macro shape for them):
 `SynQuote` template handle with `#name` placeholders,
-quote repetition `#(#items),*` / `;*` / `*` / `+` / `?`
-(separator is one punct token), typed scalar/list
+quote repetition `#(#items),*` / `;*` / `*` (separator
+is one punct token; `+`/`?` quantifiers are a Pirbaba
+extension beyond upstream quote), typed scalar/list
 bindings validated by parsing, `render` (quote!
 equivalent) and parse-as for expr/type/pat/path/
 generics/bound/stmt/block/lit/meta/attribute/use-tree/
