@@ -505,7 +505,16 @@ closing delimiter) vs AST substitution; node hooks
 before token hooks; meta entry token-phase only; macro
 tokens walked. Differential: 16 hook cases vs real syn
 per-node overrides (`--hook-cases`,
-`scripts/hook_compare.sh`, no allowlist).
+`scripts/hook_compare.sh`, no allowlist) exact 16/16
+divergent 0, plus corpus 187/187, grammar fuzz
+2500/2500, mutation 454/0/810/1236 crash 0, quote
+30/30 — CI run 51123872671, commit 676465d, all three
+jobs green on Pirbaba 0.13.1; cases 1182/1182,
+run_tests 18/18, library 17,935 lines. Fix rounds were
+own bugs: node edit ranges derived from spanned
+descendants (node events carry no span), adjacent-only
+closing delimiter, attribute list range by source
+bracket scan.
 
 ## Step 13 candidates (user gate)
 
