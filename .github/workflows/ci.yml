@@ -208,3 +208,29 @@ jobs:
           else
             echo "SY1_PROBE_RESULT=diagnostic pirbaba=0.13.1 exit=$rc"
           fi
+
+  # Fresh-install consumer proof (Step 13 audit): clean
+  # HOME, install released Pirbaba 0.13.1 from the release
+  # installer, then build+run a downstream consumer
+  # program (derive+meta+quote+hooks) against a copied
+  # package directory. Required gate.
+  consumer-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pirbaba 0.13.1 in clean HOME
+        env:
+          PIRBABA_VERSION: "0.13.1"
+          HOME: /tmp/clean-home
+        run: |
+          mkdir -p "$HOME"
+          curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
+          PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
+          echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
+          "$PIRBABA_BIN" version
+      - name: Consumer proof (derive+meta+quote+hooks)
+        env:
+          HOME: /tmp/clean-home
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          PIRBABA="$PIRBABA_BIN" PIRBABA_HOME="$PIRBABA_DEST" sh scripts/consumer_proof.sh

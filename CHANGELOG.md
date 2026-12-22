@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.1 — Step 13: 1.0 readiness audit (2026-12-23)
+
+- Audit only, no library behaviour change. Verdict
+  **NOT_READY for 1.0** (docs/READINESS.md): blockers are
+  distribution (no registry publish/signing), unfrozen API
+  with partial 1:1:1 alias coverage (226 English `syn_*`
+  free functions vs 47 Banglish vs 35 Bangla; 475 mostly
+  English impl methods; 484 constants), and compiler-owned
+  limits in the consumer path (CL36 headroom 37 methods,
+  SY2 workaround, prebuilt .prlib unproven at this size).
+- Fresh-install consumer proof added: `examples/consumer`
+  (derive+meta+quote+hooks), `scripts/consumer_proof.sh`,
+  `consumer-proof` CI job (clean HOME, released Pirbaba
+  0.13.1, exact output asserted).
+- Audit fixes: stale PARITY/API/lib headers, README
+  quickstart lean imports (was 9 std modules against its
+  own CL36 warning), NOTICE attribution file.
+
 ## 0.12.0 — Step 12: per-node hook registry (2026-12-22)
 
 - `SynHooks` registry table: upstream's per-node

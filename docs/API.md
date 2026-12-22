@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 11 (0.11.0)
+# API — pirbaba-syn Step 13 (0.12.1)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure

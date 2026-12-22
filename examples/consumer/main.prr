@@ -1,0 +1,85 @@
+byabohar alloc;
+byabohar io;
+byabohar string;
+byabohar syn;
+// Fresh-install consumer proof (Step 13 audit): a small
+// downstream program using derive + meta + parse_quote +
+// per-node hooks, built by scripts/consumer_proof.sh in a
+// clean HOME against a copied package directory, exactly
+// as a consumer with a path dependency would.
+// Expected output:
+// consumer: derive=Debug,Clone meta=2 quote=let total: i32 = 40 + 2; binary=2 fold=x * 42
+kaj print_num(n: songkhya) -> songkhya {
+  jodi n == 0 { ferot chhapao("0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano x: songkhya = n;
+  jotokkhon x > 0 { rev = rev * 10 + (x % 10); digits = digits + 1; x = x / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro bodlano one: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano one);
+    dhoro ok: bul = bait_jog(&bodlano one, 48 + (rev % 10));
+    dhoro p: songkhya = nijlekha_chhapao(&one);
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj consumer_keep(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_KEEP;
+}
+kaj consumer_lit(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "42");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  // DeriveInput + derive-path extraction.
+  dhoro bodlano d: SynDeriveInput = syn_parse_derive_input("#[derive(Debug, Clone)] pub struct Pair { pub first: i32 }", &bodlano err);
+  jodi err.is_ok() == mittha { ferot 1; }
+  // Structured meta: cfg_attr list with nested derive.
+  dhoro bodlano m: SynMeta = syn_parse_meta("cfg_attr(feature = \"serde\", derive(Debug, Clone))", &bodlano err);
+  jodi m.is_empty() { ferot 1; }
+  dhoro bodlano gated: SynMeta = m.list_item(1, &bodlano err);
+  // parse_quote template with typed bindings.
+  dhoro bodlano q: SynQuote = syn_quote_new("let #name: #ty = #value;", &bodlano err);
+  dhoro b1: bul = q.bind_as("name", "total", SYN_QUOTE_BIND_IDENT, &bodlano err);
+  dhoro b2: bul = q.bind_as("ty", "i32", SYN_QUOTE_BIND_TYPE, &bodlano err);
+  dhoro b3: bul = q.bind_as("value", "40 + 2", SYN_QUOTE_BIND_EXPR, &bodlano err);
+  dhoro bodlano stmt: SynStmt = q.parse_stmt(&bodlano err);
+  dhoro bodlano qtext: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano qtext);
+  dhoro pr: songkhya = stmt.to_string(&bodlano qtext);
+  // Per-node hooks: visit_expr_binary count + fold_lit_int.
+  dhoro bodlano file: SynFile = syn_parse_file("fn f() { x + 1 } fn g() { y * 2 }", &bodlano err);
+  dhoro bodlano vh: SynHooks = syn_hooks_visit_new();
+  dhoro on1: bul = syn_hooks_on_name(&vh, "visit_expr_binary", consumer_keep);
+  dhoro run1: songkhya = syn_hooks_visit_file(&vh, &file, &bodlano err);
+  dhoro bodlano fh: SynHooks = syn_hooks_fold_new();
+  dhoro on2: bul = syn_hooks_on_name(&fh, "fold_lit_int", consumer_lit);
+  dhoro bodlano expr: SynExpr = syn_parse_expr("x * 2", &bodlano err);
+  dhoro bodlano ftext: nijlekha = nijlekha_notun();
+  dhoro s2: songkhya = nijlekha_shuru(&bodlano ftext);
+  dhoro edits: songkhya = syn_hooks_fold_expr(&fh, &expr, &bodlano ftext, &bodlano err);
+  dhoro q1: songkhya = chhapao("consumer: derive=");
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < d.derive_count() {
+    jodi i > 0 { dhoro qc: songkhya = chhapao(","); }
+    dhoro bodlano path: nijlekha = nijlekha_notun();
+    dhoro ai: songkhya = nijlekha_shuru(&bodlano path);
+    dhoro oki: bul = d.derive_path(i, &bodlano path);
+    dhoro qp: songkhya = nijlekha_chhapao(&path);
+    i = i + 1;
+  }
+  dhoro q2: songkhya = chhapao(" meta=");
+  dhoro q3: songkhya = print_num(gated.parse_args_path_count(&bodlano err));
+  dhoro q4: songkhya = chhapao(" quote=");
+  dhoro q5: songkhya = nijlekha_chhapao(&qtext);
+  dhoro q6: songkhya = chhapao(" binary=");
+  dhoro q7: songkhya = print_num(syn_hooks_fired(&vh));
+  dhoro q8: songkhya = chhapao(" fold=");
+  dhoro q9: songkhya = nijlekha_chhapao(&ftext);
+  dhoro qa: songkhya = chhapao_line("");
+  ferot 0;
+}

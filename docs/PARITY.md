@@ -1,20 +1,17 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Step 10 is **lexer/TokenStream (the proc-macro2 layer syn
-stands on) + AST item subset + structured Type / Path /
-Generics + structured Expr / Stmt / Pat + literal value
-layer + structured UseTree + differential harness vs real
-syn (canonical dump spec v1, byte-identical or divergent;
-see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl +
-visit event stream + fold rename/replace subset**.
-Package 0.10.0,
-requires Pirbaba >= 0.13.1 (Step 7 proven on pinned
-released Pirbaba 0.13.0, run 51057387456; CI then
-re-pinned to 0.13.1 in a labelled slice — 0.13.1 ships
-the SY1 else-if-depth fix, pirbaba-lang main `24eac849`;
-the sy1-probe job now builds the original unsplit
-dump_expr shape, see docs/PIRBABA_PROBLEMS.md SY1). This is not full syn
-parity. DONE = implemented and covered by a passing test in
+Current state (Step 13 audit, package 0.12.1, requires
+Pirbaba >= 0.13.1): lexer/TokenStream + AST items +
+structured Type/Path/Generics + Expr/Stmt/Pat + literal
+values + UseTree + DeriveInput/split_for_impl + visit
+event stream + structured Meta/parse_args/LitStr::parse +
+visit-mut/fold hooks + parse_nested_meta + frontmatter
+(upstream-exact) + macro declarative + widened corpus and
+seeded differential fuzz + parse_quote/custom tokens +
+per-node hook registry (189/190/191 registrable).
+1.0 verdict: NOT_READY — see [READINESS.md](READINESS.md)
+for blockers by owner. This is not full syn parity.
+DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
 different API spelling, or implemented without a dedicated
 test. MISSING = not implemented.
@@ -23,8 +20,7 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(13,736 lines after Step 7; dump tools 402 + 1,194 + 916
-lines, oracle 2,047 lines of Rust).
+(17,935 lines after Step 12).
 
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|

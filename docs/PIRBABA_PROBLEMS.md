@@ -474,3 +474,17 @@ functions only: impl-method count 475 before and after,
 so the inherited CL36 cap was not approached. SY1 split
 workaround kept deferred; SY2 define-callee-first kept
 (fix not in 0.13.1). Inherited CL1/CL36/CL45 unchanged.
+
+## Step 13 (2026-12-23): 1.0 readiness audit
+
+No new compiler/stdlib problems. Audit verdict NOT_READY
+for 1.0 (docs/READINESS.md); compiler-owned blockers
+restated for the creator chat: CL36 headroom is 37 impl
+methods (475 library vs ~512 cap incl. std) which also
+blocks completing 1:1:1 alias coverage (226 English free
+functions vs 47 Banglish vs 35 Bangla), SY2 workaround
+still shipped pending its fix release + re-pin, SY1 split
+workaround kept deferred, prebuilt .prlib distribution
+unproven for a 17,935-line library (CL51 class). Fresh-
+install consumer proof added as a CI gate (clean HOME,
+Pirbaba 0.13.1, path-dependency consumer).
