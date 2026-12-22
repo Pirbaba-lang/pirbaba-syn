@@ -256,6 +256,32 @@ impl Gen {
         }
     }
 
+    // let / let-else patterns: syn rejects or/range/ref
+    // patterns with type ascription or else clause
+    fn pat_simple(&mut self) -> String {
+        match self.rng.below(5) {
+            0 => self.ident(),
+            1 => format!("Some({})", self.ident()),
+            2 => format!("Ok({})", self.ident()),
+            3 => format!("({}, {})", self.ident(), self.ident()),
+            _ => "_".into(),
+        }
+    }
+
+    fn ty_closure(&mut self) -> String {
+        self.rng
+            .pick(&[
+                "i32",
+                "&'static str",
+                "Vec<Node>",
+                "Option<i32>",
+                "[Value; 3]",
+                "_",
+                "Box<dyn Clone>",
+            ])
+            .to_string()
+    }
+
     fn expr(&mut self, depth: usize) -> String {
         if depth == 0 {
             return match self.rng.below(9) {
@@ -308,7 +334,7 @@ impl Gen {
                 self.expr(depth - 1)
             ),
             16 => format!(
-                "if let {} = {} && ({}) {{ {} }} else {{ {} }}",
+                "if let {} = ({}) && ({}) {{ {} }} else {{ {} }}",
                 self.pat(depth - 1),
                 self.expr(depth - 1),
                 self.expr(0),
@@ -326,13 +352,13 @@ impl Gen {
             18 => format!(
                 "|{}: {}| {}",
                 self.ident(),
-                self.ty(depth - 1),
+                self.ty_closure(),
                 self.expr(depth - 1)
             ),
             19 => format!(
                 "async move |{}: {}| {}",
                 self.ident(),
-                self.ty(depth - 1),
+                self.ty_closure(),
                 self.expr(depth - 1)
             ),
             20 => format!("async move {{ {} }}", self.expr(depth - 1)),
@@ -357,14 +383,14 @@ impl Gen {
     fn stmt(&mut self, depth: usize) -> String {
         match self.rng.below(9) {
             0 => format!(
-                "let {}: {} = {};",
-                self.pat(depth),
-                self.ty(depth),
+                "let {}: {} = ({});",
+                self.pat_simple(),
+                self.ty_nested(depth),
                 self.expr(depth)
             ),
             1 => format!(
-                "let {} = {} else {{ return {}; }};",
-                self.pat(depth),
+                "let {} = ({}) else {{ return {}; }};",
+                self.pat_simple(),
                 self.expr(depth),
                 self.expr(0)
             ),
@@ -378,7 +404,7 @@ impl Gen {
                 self.ident()
             ),
             6 => format!(
-                "while let {} = {} && ({}) {{ break; }}",
+                "while let {} = ({}) && ({}) {{ break; }}",
                 self.pat(depth),
                 self.expr(depth),
                 self.expr(0)
@@ -486,13 +512,13 @@ impl Gen {
                 self.ty(3)
             ),
             6 => format!(
-                "{attr}pub const {name}: {} = {};",
-                self.ty(1),
+                "{attr}pub const {name}: {} = ({});",
+                self.ty_nested(1),
                 self.expr(2)
             ),
             7 => format!(
-                "{attr}pub static {name}: {} = {};",
-                self.ty(1),
+                "{attr}pub static {name}: {} = ({});",
+                self.ty_nested(1),
                 self.expr(1)
             ),
             8 => format!(

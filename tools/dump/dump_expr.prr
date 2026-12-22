@@ -947,26 +947,8 @@ kaj dump_pat_b(out: &bodlano nijlekha, depth: songkhya, p: &SynPat, kind: songkh
       dhoro bodlano fname: nijlekha = notun();
       dhoro fnok: bul = p.field_name(i3, &bodlano fname);
       dhoro bodlano fpat: SynPat = p.field_pat(i3);
-      // GAP: no field_shorthand accessor on SynPat;
-      // approximate: ident pat with the field's own name
-      // and no subpattern (x: x reads as shorthand).
       dhoro bodlano shorthand: songkhya = 0;
-      jodi fpat.kind() == SYN_PAT_IDENT {
-        dhoro bodlano fpname: nijlekha = notun();
-        dhoro fpnok: bul = fpat.name(&bodlano fpname);
-        jodi nijlekha_doirgho(&fpname) == nijlekha_doirgho(&fname) {
-          dhoro bodlano same: songkhya = 1;
-          dhoro bodlano j: songkhya = 0;
-          jotokkhon j < nijlekha_doirgho(&fname) {
-            jodi nijlekha_bait_e(&fpname, j) != nijlekha_bait_e(&fname, j) { same = 0; }
-            j = j + 1;
-          }
-          jodi same == 1 {
-            dhoro bodlano fchild: SynPat = fpat.child();
-            jodi fchild.is_empty() { shorthand = 1; }
-          }
-        }
-      }
+      jodi p.field_shorthand(i3) { shorthand = 1; }
       dhoro f1: songkhya = emitdn(out, depth + 1, "FIELD ", &fname, " shorthand=", shorthand);
       dhoro f7: songkhya = dump_pat(out, depth + 2, &fpat, item_code, item_env);
       i3 = i3 + 1;
@@ -1253,6 +1235,8 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
         dhoro bodlano ex: SynExpr = syn_parse_expr(view, &bodlano err);
         dhoro bodlano val: nijlekha = notun();
         dhoro bodlano got: songkhya = 0;
+        dhoro bodlano expr_ok: songkhya = 0;
+        jodi err.is_ok() { expr_ok = 1; }
         jodi err.is_ok() {
           jodi ex.kind() == SYN_EXPR_LIT {
             dhoro bodlano lit: SynLit = ex.lit();
@@ -1269,7 +1253,7 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
           dhoro vhi: songkhya = trim_hi(&val, vlo, nijlekha_doirgho(&val));
           dhoro f4: songkhya = hexslice(out, &val, vlo, vhi);
           dhoro f6: songkhya = nl(out);
-        } nahole jodi err.is_ok() {
+        } nahole jodi expr_ok == 1 {
           dhoro f2b: songkhya = dump_expr(out, depth + 1, &ex, item_code, item_env);
         } nahole {
           dhoro f2c: songkhya = begin1(out, depth + 1, "DOCVAL ");

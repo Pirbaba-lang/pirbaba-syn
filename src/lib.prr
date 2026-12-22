@@ -237,6 +237,7 @@ sthir SYN_NFLAG_CONST_MOD: songkhya = 2048;
 sthir SYN_NFLAG_RECEIVER_REF: songkhya = 4096;
 sthir SYN_NFLAG_RECEIVER_MUT: songkhya = 8192;
 sthir SYN_NFLAG_HAS_LT: songkhya = 16384;
+sthir SYN_NFLAG_TRAILING_PLUS: songkhya = 32768;
 
 // ---- expr kinds (syn Expr variants, Step 3; upstream
 // order in syn 3.0.10 src/expr.rs, 40 variants) ----
@@ -1770,6 +1771,9 @@ kaj sy_node_print_join(n: songkhya, a: songkhya, b: songkhya, sep: &lekha, out: 
     dhoro pr: songkhya = sy_node_print(sy_node_at(n, i), out);
     i = i + 1;
   }
+  jodi (sy_w(n, 5) & SYN_NFLAG_TRAILING_PLUS) != 0 {
+    jodi b > a { dhoro tp: songkhya = sy_jog(out, " +"); }
+  }
   ferot b - a;
 }
 kaj sy_node_print_join2(n: songkhya, sep: &lekha, out: &bodlano nijlekha) -> songkhya {
@@ -2439,8 +2443,14 @@ kaj sy_parse_bounds_into(p: songkhya, holder: songkhya, allow_precise: songkhya)
     jodi sy_p_is_punct(p, 0, "::") { can = 1; }
     jodi sy_p_is_punct(p, 0, "~") { can = 1; }
     jodi sy_p_kind(p, 0) == SYN_TOK_GROUP { can = 1; }
-    jodi can == 0 { thamo; }
-    jodi sy_p_is_ident(p, 0, "where") { thamo; }
+    jodi can == 0 {
+      dhoro tf: songkhya = sy_node_flag(holder, SYN_NFLAG_TRAILING_PLUS);
+      thamo;
+    }
+    jodi sy_p_is_ident(p, 0, "where") {
+      dhoro tf2: songkhya = sy_node_flag(holder, SYN_NFLAG_TRAILING_PLUS);
+      thamo;
+    }
   }
   ferot count;
 }
@@ -6425,7 +6435,6 @@ kaj sy3_parse_pat_atom(p: songkhya) -> songkhya {
   jodi single_ident == 1 {
     dhoro seg: songkhya = sy_node_at(path, 0);
     jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "crate") { ferot holder; }
-    jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "self") { ferot holder; }
     jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "super") { ferot holder; }
     jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "Self") { ferot holder; }
     dhoro node15: songkhya = sy3_pat_node(SYN_PAT_IDENT);
@@ -8609,6 +8618,12 @@ bastobayon SynPat {
     jodi field == 0 { ferot SynPat { st: 0 }; }
     ferot SynPat { st: sy_w(field, 6) };
   }
+  kaj field_shorthand(&ami, i: songkhya) -> bul {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot mittha; }
+    jodi (sy_w(field, 5) & SYN_EFLAG_SHORTHAND) != 0 { ferot sotto; }
+    ferot mittha;
+  }
   kaj has_rest(&ami) -> bul {
     jodi (ami.flags() & SYN_EFLAG_REST) != 0 { ferot sotto; }
     ferot mittha;
@@ -10668,6 +10683,17 @@ kaj sy6_derive_scan_attr(rec: songkhya, target: songkhya, out: &bodlano nijlekha
     jodi is_comma == 1 {
       jodi pass == 0 {
         jodi sy6_derive_segment_valid(p, seg, j) == 0 { ferot count0; }
+        // empty segment only as trailing comma:
+        // derive(Debug, , Clone) rejects whole list
+        jodi j < hi {
+          dhoro bodlano any2: songkhya = 0;
+          dhoro bodlano q: songkhya = seg;
+          jotokkhon q < j {
+            jodi sy_b(p, q) != 32 { any2 = 1; }
+            q = q + 1;
+          }
+          jodi any2 == 0 { ferot count0; }
+        }
       } nahole {
         dhoro r: songkhya = sy6_derive_segment(p, seg, j, target, out, count);
         jodi r < 0 { ferot 0 - 1; }
@@ -14093,9 +14119,11 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
         jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
           jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
           jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "unsafe") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") == mittha {
             dhoro pf0: songkhya = nijlekha_mukto(&bodlano path);
             dhoro e0: bul = sy8_err(err, "expected nested attribute");
             ferot 0;
+          }
           }
           }
         }
