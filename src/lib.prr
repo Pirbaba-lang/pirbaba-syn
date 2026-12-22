@@ -6030,6 +6030,15 @@ kaj sy3_can_start_endpoint(p: songkhya) -> songkhya {
       jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE { ferot 1; }
       ferot 0;
     }
+    // `3.. if guard` — guard keyword is not an endpoint
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    jodi sy7_is_keyword(sy_w(rec, 1), sy_w(rec, 2)) {
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") { ferot 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") { ferot 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") { ferot 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") { ferot 1; }
+      ferot 0;
+    }
     ferot 1;
   }
   jodi sy_p_is_punct(p, 0, "::") { ferot 1; }
