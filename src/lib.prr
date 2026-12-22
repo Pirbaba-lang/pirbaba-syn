@@ -1525,8 +1525,11 @@ kaj sy_p_restore(p: songkhya, cell: songkhya) -> songkhya {
   dhoro z2: songkhya = sy_wset(p, 2, sy_w(cell, 4));
   ferot 0;
 }
+// parser words: 0 stream, 1 idx, 2..5 error, 6..8 pending
+// split puncts, 9 token limit (0 = none), 10 cast no-plus
+// flag (sy3_parse_cast_type; sy_type_from_path reads it)
 kaj sy_sub_parser(stream: songkhya, idx: songkhya) -> songkhya {
-  dhoro p: songkhya = sy_buf(10);
+  dhoro p: songkhya = sy_buf(11);
   dhoro z0: songkhya = sy_wset(p, 0, stream);
   dhoro z1: songkhya = sy_wset(p, 1, idx);
   ferot p;
@@ -2431,7 +2434,7 @@ kaj sy_path_paren_args(p: songkhya, path: songkhya) -> songkhya {
   dhoro b: songkhya = sy_p_bump(p);
   dhoro z15: songkhya = sy_wset(seg, 15, SYN_ARGS_PAREN);
   jodi sy_p_eat_punct(p, "->") {
-    dhoro out_ty: songkhya = sy_parse_type_node(p);
+    dhoro out_ty: songkhya = sy_parse_type_plus(p);
     jodi out_ty == 0 { ferot 0 - 1; }
     dhoro z6: songkhya = sy_wset(seg, 6, out_ty);
   }
@@ -2539,8 +2542,18 @@ kaj sy_node_move_args(seg: songkhya, node: songkhya) -> songkhya {
   ferot i;
 }
 // angle-bracketed arguments after a segment ident; the
-// '<' (or '::<') is current. Fills segment arr.
+// '<' (or '::<') is current. Fills segment arr. Delimited
+// position: a cast's no-plus flag does not reach inside
+// <...>, so `x as Box<Trait + Send> + y` keeps the inner
+// bound and the outer + stays binary.
 kaj sy_parse_angle_args(p: songkhya, seg: songkhya, turbofish: songkhya) -> songkhya {
+  dhoro saved_no_plus: songkhya = sy_w(p, 10);
+  dhoro z10: songkhya = sy_wset(p, 10, 0);
+  dhoro r: songkhya = sy_parse_angle_args_inner(p, seg, turbofish);
+  dhoro z10b: songkhya = sy_wset(p, 10, saved_no_plus);
+  ferot r;
+}
+kaj sy_parse_angle_args_inner(p: songkhya, seg: songkhya, turbofish: songkhya) -> songkhya {
   jodi turbofish == 1 {
     dhoro b0: songkhya = sy_p_bump(p);
     dhoro fl: songkhya = sy_node_flag(seg, SYN_NFLAG_TURBOFISH);
@@ -2724,7 +2737,10 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ) in parenthesized type");
         ferot 0;
       }
-      // (Trait) + Send — trait object with paren first bound
+      // (Trait) + Send — trait object with paren first
+      // bound; not in cast position (no-plus flag), where
+      // `x as (usize) + y` keeps the + binary
+      jodi sy_w(p, 10) == 0 {
       jodi sy_p_is_punct(p, 0, "+") {
         jodi sy_w(first, 0) == SYN_TYPE_PATH {
           dhoro tobj3: songkhya = sy_node_new(SYN_TYPE_TRAIT_OBJECT);
@@ -2740,6 +2756,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
           dhoro z22e: songkhya = sy_node_attrs(tobj3, attrs);
           ferot tobj3;
         }
+      }
       }
       dhoro node4: songkhya = sy_node_new(SYN_TYPE_PAREN);
       dhoro z6c: songkhya = sy_wset(node4, 6, first);
@@ -2929,7 +2946,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       jodi one == 0 { thamo; }
     }
     jodi sy_p_eat_punct(p, "->") {
-      dhoro out_ty: songkhya = sy_parse_type_node(p);
+      dhoro out_ty: songkhya = sy_parse_type_plus(p);
       jodi out_ty == 0 { ferot 0; }
       dhoro z6h: songkhya = sy_wset(node14, 6, out_ty);
     }
@@ -2960,7 +2977,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
   // qualified path: <T as Trait>::Assoc / <T>::Assoc
   jodi sy_p_is_lt(p) {
     dhoro b20: bul = sy_p_eat_lt(p);
-    dhoro self_ty: songkhya = sy_parse_type_node(p);
+    dhoro self_ty: songkhya = sy_parse_type_plus(p);
     jodi self_ty == 0 { ferot 0; }
     dhoro bodlano trait_path: songkhya = 0;
     jodi sy_p_eat_ident(p, "as") {
@@ -3043,7 +3060,12 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
     }
   }
   dhoro bodlano plus: songkhya = 0;
-  jodi sy_p_is_punct(p, 0, "+") { plus = 1; }
+  // cast position (no-plus flag): a following + is the
+  // binary operator, never a bound — `x as usize + y`
+  // (upstream TypeNoBounds / ambig_ty allow_plus = false)
+  jodi sy_w(p, 10) == 0 {
+    jodi sy_p_is_punct(p, 0, "+") { plus = 1; }
+  }
   jodi lifetimes != 0 { plus = 1; }
   jodi plus == 1 {
     dhoro tobj: songkhya = sy_node_new(SYN_TYPE_TRAIT_OBJECT);
@@ -3052,11 +3074,13 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
     dhoro z6b: songkhya = sy_wset(bound, 6, path);
     dhoro pr: songkhya = sy_path_paren_args(p, path);
     dhoro push: songkhya = sy_node_push(tobj, bound);
-    // Step 3: speculative + bound so cast expressions like
-    // `x as i32 + 1` keep the + as a binary operator when
-    // what follows is not a bound (upstream ambig_ty with
-    // allow_plus = false in cast position)
+    // speculative + bound: `Trait + 1` in type position
+    // keeps the + out when what follows is not a bound.
+    // Cast position never reaches here with a bare path
+    // (no-plus flag above); a for<> path in cast position
+    // still must not eat the binary + either.
     jotokkhon sy_p_is_punct(p, 0, "+") {
+      jodi sy_w(p, 10) != 0 { thamo; }
       dhoro save_plus: songkhya = sy_p_save(p);
       dhoro bp: songkhya = sy_p_bump(p);
       dhoro bound2: songkhya = sy_parse_bound_single(p, 0);
@@ -3082,6 +3106,30 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
   dhoro z6c: songkhya = sy_wset(node2, 6, path);
   dhoro z22c: songkhya = sy_node_attrs(node2, attrs);
   ferot node2;
+}
+// cast target type: upstream TypeNoBounds, so a top-level
+// + after the type is the binary operator (`x as usize +
+// y.1`), not a trait bound. Sets the parser no-plus flag
+// (word 10) for the type parse; delimited positions
+// (angle args, group sub-parsers) clear it themselves.
+// Reference/pointer element types inherit it, so
+// `x as *const T + y` also keeps the + binary.
+kaj sy3_parse_cast_type(p: songkhya) -> songkhya {
+  dhoro saved_no_plus: songkhya = sy_w(p, 10);
+  dhoro z10: songkhya = sy_wset(p, 10, 1);
+  dhoro ty: songkhya = sy_parse_type_node(p);
+  dhoro z10b: songkhya = sy_wset(p, 10, saved_no_plus);
+  ferot ty;
+}
+// type in a position where upstream allows top-level +
+// bounds even inside a cast target (qself self type,
+// fn-pointer / Fn-sugar return type): clear the flag.
+kaj sy_parse_type_plus(p: songkhya) -> songkhya {
+  dhoro saved_no_plus: songkhya = sy_w(p, 10);
+  dhoro z10: songkhya = sy_wset(p, 10, 0);
+  dhoro ty: songkhya = sy_parse_type_node(p);
+  dhoro z10b: songkhya = sy_wset(p, 10, saved_no_plus);
+  ferot ty;
 }
 // one GenericParam: 'a [: 'b + 'c] / T [: bounds] [= Type] /
 // const N: Type [= const-arg]
@@ -4496,7 +4544,7 @@ kaj sy_parse_body_members(p: songkhya, item: songkhya) -> songkhya {
   dhoro grec: songkhya = sy_p_rec(p, 0);
   dhoro child: songkhya = sy_w(grec, 10);
   dhoro sub: songkhya = sy_buf(10);
-  dhoro sp: songkhya = sy_buf(10);
+  dhoro sp: songkhya = sy_buf(11);
   dhoro z0: songkhya = sy_wset(sp, 0, child);
   dhoro r: songkhya = sy_parse_items(sp, sub);
   jodi r != 0 {
@@ -4568,7 +4616,7 @@ kaj syn_parse_file(src: &lekha, err: &bodlano SynError) -> SynFile {
     err.st = sy_w(err_cell, 0);
     ferot SynFile { st: file };
   }
-  dhoro p: songkhya = sy_buf(10);
+  dhoro p: songkhya = sy_buf(11);
   dhoro zp: songkhya = sy_wset(p, 0, stream);
   dhoro ra: songkhya = sy_parse_attrs(p, file, 5, 1);
   dhoro r: songkhya = sy_parse_items(p, file);
@@ -6394,7 +6442,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
         } nahole jodi base <= 12 {
           jodi sy3_is_kw(p, 0, "as") == 1 {
             dhoro b4: songkhya = sy_p_bump(p);
-            dhoro ty: songkhya = sy_parse_type_node(p);
+            dhoro ty: songkhya = sy3_parse_cast_type(p);
             jodi ty == 0 { ferot 0; }
             dhoro node4: songkhya = sy3_expr_node(SYN_EXPR_CAST);
             dhoro z6d: songkhya = sy_wset(node4, 6, lhs);
@@ -6424,7 +6472,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
       } nahole jodi base <= 12 {
         jodi sy3_is_kw(p, 0, "as") == 1 {
           dhoro b6: songkhya = sy_p_bump(p);
-          dhoro ty2: songkhya = sy_parse_type_node(p);
+          dhoro ty2: songkhya = sy3_parse_cast_type(p);
           jodi ty2 == 0 { ferot 0; }
           dhoro node6: songkhya = sy3_expr_node(SYN_EXPR_CAST);
           dhoro z6f: songkhya = sy_wset(node6, 6, lhs);
@@ -6435,7 +6483,7 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
     } nahole jodi base <= 12 {
       jodi sy3_is_kw(p, 0, "as") == 1 {
         dhoro b7: songkhya = sy_p_bump(p);
-        dhoro ty3: songkhya = sy_parse_type_node(p);
+        dhoro ty3: songkhya = sy3_parse_cast_type(p);
         jodi ty3 == 0 { ferot 0; }
         dhoro node7: songkhya = sy3_expr_node(SYN_EXPR_CAST);
         dhoro z6g: songkhya = sy_wset(node7, 6, lhs);
