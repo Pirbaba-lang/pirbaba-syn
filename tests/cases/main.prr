@@ -12,9 +12,9 @@ byabohar syn;
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
-  dhoro a: songkhya = bhul_chhapao("FAIL ");
-  dhoro b: songkhya = bhul_chhapao(name);
-  dhoro c: songkhya = bhul_chhapao_line("");
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao_line("");
   ferot 0;
 }
 kaj text_eq(hay: &nijlekha, want: &lekha) -> bul {
@@ -46,20 +46,20 @@ kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
 }
 kaj eq_text(name: &lekha, got: &nijlekha, want: &lekha) -> songkhya {
   jodi text_eq(got, want) { ferot 1; }
-  dhoro a: songkhya = bhul_chhapao("FAIL ");
-  dhoro b: songkhya = bhul_chhapao(name);
-  dhoro c: songkhya = bhul_chhapao(" got=[");
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao(" got=[");
   dhoro d: songkhya = nijlekha_chhapao(got);
-  dhoro e: songkhya = bhul_chhapao_line("]");
+  dhoro e: songkhya = chhapao_line("]");
   ferot 0;
 }
 kaj has_text(name: &lekha, got: &nijlekha, needle: &lekha) -> songkhya {
   jodi contains(got, needle) { ferot 1; }
-  dhoro a: songkhya = bhul_chhapao("FAIL ");
-  dhoro b: songkhya = bhul_chhapao(name);
-  dhoro c: songkhya = bhul_chhapao(" got=[");
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao(" got=[");
   dhoro d: songkhya = nijlekha_chhapao(got);
-  dhoro e: songkhya = bhul_chhapao_line("]");
+  dhoro e: songkhya = chhapao_line("]");
   ferot 0;
 }
 kaj fresh() -> nijlekha {

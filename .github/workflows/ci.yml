@@ -146,7 +146,9 @@ jobs:
           name: diff-out
           path: |
             /tmp/diff-out
-            /tmp/fuzz-out
+            /tmp/fuzz-out/failures
+            /tmp/fuzz-out/grammar/manifest.tsv
+            /tmp/fuzz-out/mutation/manifest.tsv
           if-no-files-found: ignore
 
   # SY1 probe (not a required gate): does the ORIGINAL

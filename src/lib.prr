@@ -2481,7 +2481,10 @@ kaj sy_path_paren_args(p: songkhya, path: songkhya) -> songkhya {
   dhoro b: songkhya = sy_p_bump(p);
   dhoro z15: songkhya = sy_wset(seg, 15, SYN_ARGS_PAREN);
   jodi sy_p_eat_punct(p, "->") {
-    dhoro out_ty: songkhya = sy_parse_type_plus(p);
+    // Fn-sugar output is ReturnType::without_plus upstream:
+    // a following + starts the next bound, it is not part
+    // of the return type (`Fn() -> Box + Sync`)
+    dhoro out_ty: songkhya = sy3_parse_cast_type(p);
     jodi out_ty == 0 { ferot 0 - 1; }
     dhoro z6: songkhya = sy_wset(seg, 6, out_ty);
   }

@@ -118,23 +118,41 @@ impl Gen {
             .to_string()
     }
 
+    // Trait bounds only: ?Sized / lifetime bounds are not
+    // valid as dyn/impl/supertrait bounds in these template
+    // positions (syn rejects `dyn 'a`, `dyn ?Sized + 'a`).
     fn bound(&mut self, depth: usize) -> String {
-        match self.rng.below(if depth == 0 { 7 } else { 11 }) {
+        match self.rng.below(if depth == 0 { 5 } else { 9 }) {
             0 => "Clone".into(),
             1 => "Send".into(),
             2 => "Sync".into(),
             3 => "std::fmt::Debug".into(),
-            4 => "?Sized".into(),
-            5 => self.lifetime(),
-            6 => format!("Iterator<Item = {}>", self.ty(depth.saturating_sub(1))),
-            7 => format!("Trait<Item: {}>", self.bound(depth - 1)),
-            8 => format!(
+            4 => format!("Iterator<Item = {}>", self.ty(depth.saturating_sub(1))),
+            5 => format!("Trait<Item: {}>", self.bound(depth - 1)),
+            6 => format!(
                 "for<'a> Fn(&'a {}) -> {}",
                 self.ty(depth - 1),
                 self.ty(depth - 1)
             ),
-            9 => format!("Fn({}) -> {}", self.ty(depth - 1), self.ty(depth - 1)),
+            7 => format!("Fn({}) -> {}", self.ty(depth - 1), self.ty(depth - 1)),
             _ => format!("Trait<Assoc = {}, FLAG = true>", self.ty(depth - 1)),
+        }
+    }
+
+    fn pat_literal(&mut self) -> String {
+        self.rng
+            .pick(&["0", "1", "42u32", "true", "false", "'x'", "b'y'", "\"text\""])
+            .to_string()
+    }
+
+    fn cast_ty(&mut self, _depth: usize) -> String {
+        match self.rng.below(6) {
+            0 => self.type_name(),
+            1 => format!("Vec<{}>", self.type_name()),
+            2 => format!("&{} str", self.lifetime()),
+            3 => format!("*const {}", self.type_name()),
+            4 => format!("({}, {})", self.type_name(), self.type_name()),
+            _ => format!("[{}; 3]", self.type_name()),
         }
     }
 
@@ -206,7 +224,7 @@ impl Gen {
                 1 => format!("mut {}", self.ident()),
                 2 => format!("ref {}", self.ident()),
                 3 => "_".into(),
-                4 => self.literal(),
+                4 => self.pat_literal(),
                 5 => "None".into(),
                 6 => format!("Some({})", self.ident()),
                 _ => format!("{} @ 0..=9", self.ident()),
@@ -221,7 +239,11 @@ impl Gen {
                 self.pat(depth - 1)
             ),
             4 => format!("[{}, .., {}]", self.pat(depth - 1), self.pat(depth - 1)),
-            5 => format!("{} | {}", self.pat(0), self.pat(0)),
+            5 => format!(
+                "{} | {}",
+                self.rng.pick(&["None", "Some(value)", "0", "'x'"]),
+                self.rng.pick(&["None", "Some(other)", "1", "'y'"])
+            ),
             6 => format!("&{}", self.pat(depth - 1)),
             7 => format!("{}..={}", self.rng.below(5), 5 + self.rng.below(10)),
             8 => format!("{}..", self.rng.below(5)),
@@ -252,7 +274,7 @@ impl Gen {
                 self.rng.pick(&["+", "-", "*", "/", "%", "==", "!=", "<", ">=", "&&", "||", "<<", ">>", "&", "|", "^"]),
                 self.expr(depth - 1)
             ),
-            1 => format!("({} as {})", self.expr(depth - 1), self.ty(depth - 1)),
+            1 => format!("({} as {})", self.expr(depth - 1), self.cast_ty(depth - 1)),
             2 => format!(
                 "{}({}, {})",
                 self.rng.pick(&["compute", "convert", "make_value", "crate::util::run"]),
@@ -270,8 +292,8 @@ impl Gen {
             6 => format!("[{}, {}, {}]", self.expr(depth - 1), self.expr(depth - 1), self.expr(depth - 1)),
             7 => format!("[{}; {}]", self.expr(depth - 1), self.rng.pick(&["2", "4", "N"])),
             8 => format!("({}, {})", self.expr(depth - 1), self.expr(depth - 1)),
-            9 => format!("&{}", self.expr(depth - 1)),
-            10 => format!("&mut {}", self.expr(depth - 1)),
+            9 => format!("&({})", self.expr(depth - 1)),
+            10 => format!("&mut ({})", self.expr(depth - 1)),
             11 => format!("&raw const {}", self.ident()),
             12 => format!("*({})", self.expr(depth - 1)),
             13 => format!("-({})", self.expr(depth - 1)),

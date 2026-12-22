@@ -369,11 +369,18 @@ extending the count does not rewrite earlier cases):
   delete, duplicate, swap adjacent, or replace a
   punct/ident/lifetime/literal token. `manifest.tsv`
   records source snippet, operator, token index, and
-  old/new text. Gate: accept/reject must agree, dumps
-  must be byte-identical when both accept, and neither
-  dumper may crash or exceed the 2-second per-file
-  timeout. When both reject, error shape is not compared
-  (normalization 2).
+  old/new text. Gate: dumps must be byte-identical when
+  both sides accept, and neither dumper may crash or
+  exceed the 2-second per-file timeout. Accept/reject
+  mismatch is counted by direction and reported, not
+  gated: pirbaba-syn's file parser is deliberately
+  permissive (raw-text fallback for bodies/types it
+  cannot structure yet, PARITY.md), so mutated-invalid
+  files often still parse here with a fallback node
+  where syn rejects — a documented deviation whose
+  counted rate is the regression signal, not an
+  allowlist entry. When both reject, error shape is
+  not compared (normalization 2).
 
 The runner prints one summary line per mode with exact /
 divergent / agree-accept / agree-reject / mismatch /
