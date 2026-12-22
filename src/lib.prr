@@ -18514,7 +18514,9 @@ kaj sy14_print_file(file: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi ia > 0 { wrote = 1; }
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < sy_w(file, 1) {
-    jodi wrote == 1 { dhoro sp: songkhya = sy_jog(out, " "); }
+    // inner attrs already end with a space; shebang ends
+    // with a newline: only item-to-item needs the joiner
+    jodi i > 0 { dhoro sp: songkhya = sy_jog(out, " "); }
     dhoro it: songkhya = sy_w(file, 0) + i * 40 * 8;
     dhoro pr: songkhya = sy14_print_item(it, out);
     wrote = 1;
@@ -19015,7 +19017,7 @@ kaj syn_lit_parse_f32_bits(lit: &SynLit, err: &bodlano SynError) -> songkhya {
 // graph (kind, names, texts, flags, attrs, children,
 // members, inner items). Eq compares Debug dumps;
 // span-insensitive by default, _eq_spans includes span
-// words. Hash is FNV-1a 64 over the span-insensitive
+// words. Hash is FNV-1a 32 over the span-insensitive
 // dump, so eq implies equal hash. Clone is print +
 // reparse through the canonical printer: deep and
 // independent, spans reset to the printed text (upstream
@@ -19367,12 +19369,13 @@ kaj sy14_hash_handle(selector: songkhya, st: songkhya) -> songkhya {
   dhoro len: songkhya = nijlekha_doirgho(&t);
   dhoro bodlano ptr: songkhya = 0;
   onirapod { ptr = nijlekha_tottho_thikana(&t); }
-  // FNV-1a 64 (offset basis as signed bit pattern)
-  dhoro bodlano h: songkhya = 0 - 3750763034362895579;
+  // FNV-1a 32, masked (checked songkhya arithmetic traps
+  // on the 64-bit multiply; 32-bit state x prime < 2^56)
+  dhoro bodlano h: songkhya = 2166136261;
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < len {
-    dhoro low: songkhya = ((h % 256) + 256) % 256;
-    h = (h - low + sy14_xor8(low, sy_b(ptr, i))) * 1099511628211;
+    dhoro low: songkhya = h % 256;
+    h = ((h - low + sy14_xor8(low, sy_b(ptr, i))) * 16777619) % 4294967296;
     i = i + 1;
   }
   dhoro f: songkhya = nijlekha_mukto(&bodlano t);

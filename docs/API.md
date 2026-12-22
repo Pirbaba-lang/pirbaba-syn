@@ -651,7 +651,7 @@ methods, CL36 budget untouched):
   token_stream`): `syn_<h>_clone(&v)`,
   `syn_<h>_eq(&a, &b)` (span-insensitive),
   `syn_<h>_eq_spans(&a, &b)`, `syn_<h>_hash(&v)`
-  (FNV-1a 64 over the Debug dump; eq implies equal
+  (FNV-1a 32 over the Debug dump; eq implies equal
   hash), `syn_<h>_debug(&v, out)`. Clone is print +
   reparse: deep and independent, spans reset
   (upstream clone preserves spans).

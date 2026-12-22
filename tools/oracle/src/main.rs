@@ -3540,7 +3540,7 @@ fn step14_cases() -> String {
     if let Expr::Block(b) = &e1 {
         s14_attr_line(&mut out, "expr", &b.attrs);
     }
-    let p1: Pat = syn::parse_str("#[cfg(x)] Some(y)").unwrap();
+    let p1: Pat = syn::parse::Parser::parse_str(Pat::parse_single, "#[cfg(x)] Some(y)").unwrap();
     if let Pat::TupleStruct(ts) = &p1 {
         s14_attr_line(&mut out, "pat", &ts.attrs);
     }
@@ -3564,7 +3564,7 @@ fn step14_cases() -> String {
     if let Expr::Struct(s) = &e3 {
         s14_attr_line(&mut out, "field-expr", &s.fields[0].attrs);
     }
-    let p2: Pat = syn::parse_str("S { #[cfg(x)] x, y }").unwrap();
+    let p2: Pat = syn::parse::Parser::parse_str(Pat::parse_single, "S { #[cfg(x)] x, y }").unwrap();
     if let Pat::Struct(s) = &p2 {
         s14_attr_line(&mut out, "field-pat", &s.fields[0].attrs);
     }
