@@ -11,6 +11,7 @@ byabohar syn;
 byabohar dump_core;
 byabohar dump_expr;
 byabohar dump_quote;
+byabohar dump_hooks;
 // syn-dump (Step 5 differential harness, pirbaba side).
 // Usage: syn-dump <file.rs>
 // Prints the canonical dump spec v1 to stdout; the Rust
@@ -894,6 +895,24 @@ kaj mul() -> songkhya {
       dhoro bodlano qout: nijlekha = notun();
       dhoro qn: songkhya = quote_cases_print(&bodlano qout);
       dhoro qp: songkhya = nijlekha_chhapao(&qout);
+      ferot 0;
+    }
+  }
+  // Step 12: per-node hook registry differential cases
+  jodi nijlekha_doirgho(&path) == 12 {
+    dhoro bodlano is_hc: songkhya = 1;
+    dhoro hc_text: &lekha = "--hook-cases";
+    dhoro bodlano hi: songkhya = 0;
+    jotokkhon hi < 12 {
+      dhoro bodlano hc_byte: songkhya = 0;
+      onirapod { hc_byte = poro8(lekha_thikana(hc_text), hi); }
+      jodi nijlekha_bait_e(&path, hi) != hc_byte { is_hc = 0; }
+      hi = hi + 1;
+    }
+    jodi is_hc == 1 {
+      dhoro bodlano hout: nijlekha = notun();
+      dhoro hn: songkhya = hook_cases_print(&bodlano hout);
+      dhoro hp: songkhya = nijlekha_chhapao(&hout);
       ferot 0;
     }
   }

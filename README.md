@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 11 (package 0.11.0, requires Pirbaba >= 0.13.1) —
+**Status: Step 12 (package 0.12.0, requires Pirbaba >= 0.13.1) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
@@ -24,7 +24,9 @@ parse_nested_meta iterator/callback + frontmatter
 macro declarative verbatim shape + widened real-crate
 corpus and seeded grammar/mutation differential fuzz +
 parse_quote template handle (placeholders + repetition)
-and custom_keyword/custom_punctuation cursor tokens.**
+and custom_keyword/custom_punctuation cursor tokens +
+per-node hook registry (visit/visit-mut/fold callbacks
+per node kind or upstream method name).**
 Step 11 verdict (CI run 51117888701, commit ff35d5e, all
 three jobs green on Pirbaba 0.13.1): quote/custom
 cases exact **30/30** divergent **0**; corpus **187
@@ -223,6 +225,19 @@ both layers' cores:
   Joint punctuation peek, upstream `expected` messages,
   partial operator consumption). Differential: 30
   quote/custom cases vs real syn in CI, no allowlist.
+
+- **Per-node hook registry (Step 12):** upstream's 189
+  `visit_*` / 190 `visit_*_mut` / 191 `fold_*`
+  overridable methods as a registry table — `SynHooks`
+  holds one callback per kind id, registered by
+  `SYN_VISIT_*` constant or upstream method name
+  (`visit_expr_binary`, `visit_ident_mut`,
+  `fold_lit_int`), zero new impl methods (CL36).
+  KEEP recurses, SKIP prunes the subtree, REPLACE/
+  REMOVE edit in visit-mut/fold (node phase source-range
+  edits + token phase), STOP/ERROR extensions.
+  Differential: 16 hook cases vs real syn per-node
+  overrides in CI, no allowlist.
 
 ## Quickstart (English)
 

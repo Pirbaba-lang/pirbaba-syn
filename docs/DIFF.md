@@ -565,3 +565,24 @@ rejection with exact upstream message, bool-key value,
 message, `%%` partial consumption of `%%=`, `</>` path
 separator, `::` parse. Remaining-token text is
 token-normalized on both sides.
+
+## Step 12 hook cases
+
+`syn-oracle --hook-cases` and `syn-dump --hook-cases`
+print the same 16 case lines (`scripts/hook_compare.sh`
+diffs them byte for byte, no allowlist; CI differential
+job runs it after the quote step). Cases drive real syn
+`Visit`/`VisitMut`/`Fold` impls overriding selected
+per-node methods (visit_expr_binary, visit_item_fn,
+visit_expr skip + visit_ident, visit_attribute,
+visit_meta_list, visit_lifetime, nested binary
+recurse/skip, visit_ident_mut rename,
+visit_attributes_mut clear, binary replace,
+visit_lifetime_mut rename, fold_lit_int, fold_expr_call,
+fold_ident, fold_attributes) against the `SynHooks`
+registry equivalents. Counts compare exact; result text
+is space-stripped on both sides (token spacing
+normalization). The binary-replace oracle overrides
+`visit_expr_mut` (upstream `visit_expr_binary_mut`
+cannot change the node variant); the registry replaces
+at the ExprBinary kind — same output text.

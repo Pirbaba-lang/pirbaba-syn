@@ -51,6 +51,7 @@ check "demo fold"       0 "fold: total + total" - examples/demo/demo
 check "demo meta"       0 "meta: cfg_attr items=2 gated derives=2" - examples/demo/demo
 check "demo step9"      0 "step9: frontmatter=none macro=twice nested=3 mut=y + y" - examples/demo/demo
 check "demo step11"     0 "step11: quote=let total: i32 = 40 + 2; kw=whatever punct=<=> rest=true" - examples/demo/demo
+check "demo step12"     0 "step12: binary=2 fold=x * 42" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

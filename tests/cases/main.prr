@@ -908,6 +908,162 @@ kaj cb_meta_error_0(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
   jodi i == 0 { ferot SYN_MUT_ERROR; }
   ferot SYN_MUT_KEEP;
 }
+kaj cb_hook_keep(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_KEEP;
+}
+kaj cb_hook_skip(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_SKIP;
+}
+kaj cb_hook_stop(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_STOP;
+}
+kaj cb_hook_error(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_ERROR;
+}
+kaj cb_hook_rename_x(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro bodlano t: nijlekha = fresh();
+  dhoro ok: bul = syn_hook_ctx_text(ctx, &bodlano t);
+  jodi ok {
+    jodi text_eq(&t, "x") {
+      dhoro r: bul = syn_hook_ctx_replace(ctx, "y");
+      ferot SYN_HOOK_REPLACE;
+    }
+  }
+  ferot SYN_HOOK_KEEP;
+}
+kaj cb_hook_lit_42(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "42");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj cb_hook_replace_z(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "z");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj cb_hook_replace_g(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "g()");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj cb_hook_remove(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_REMOVE;
+}
+kaj cb_hook_replace_no_text(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_REPLACE;
+}
+// Step 12 per-node hook registry cases (48)
+kaj hook_registry_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // registry basics
+  dhoro bodlano vh: SynHooks = syn_hooks_visit_new();
+  pass = pass + eq_num("hooks visit mode", syn_hooks_mode(&vh), SYN_HOOKS_VISIT);
+  pass = pass + eq_num("hooks on binary", bul_num(syn_hooks_on(&vh, SYN_VISIT_EXPR_BINARY, cb_hook_keep)), 1);
+  pass = pass + eq_num("hooks has binary", bul_num(syn_hooks_has(&vh, SYN_VISIT_EXPR_BINARY)), 1);
+  pass = pass + eq_num("hooks count one", syn_hooks_count(&vh), 1);
+  pass = pass + eq_num("hooks re-register", bul_num(syn_hooks_on(&vh, SYN_VISIT_EXPR_BINARY, cb_hook_skip)), 1);
+  pass = pass + eq_num("hooks count still one", syn_hooks_count(&vh), 1);
+  pass = pass + eq_num("hooks off", bul_num(syn_hooks_off(&vh, SYN_VISIT_EXPR_BINARY)), 1);
+  pass = pass + eq_num("hooks count zero", syn_hooks_count(&vh), 0);
+  pass = pass + eq_num("hooks attributes invalid in visit", bul_num(syn_hooks_on(&vh, SYN_HOOK_ATTRIBUTES, cb_hook_keep)), 0);
+  pass = pass + eq_num("hooks kind too big", bul_num(syn_hooks_on(&vh, 999, cb_hook_keep)), 0);
+  dhoro bodlano mh: SynHooks = syn_hooks_visit_mut_new();
+  pass = pass + eq_num("hooks vec invalid in mut", bul_num(syn_hooks_on(&mh, SYN_HOOK_VEC, cb_hook_keep)), 0);
+  dhoro bodlano fh: SynHooks = syn_hooks_fold_new();
+  pass = pass + eq_num("hooks vec ok in fold", bul_num(syn_hooks_on(&fh, SYN_HOOK_VEC, cb_hook_keep)), 1);
+  pass = pass + eq_num("hooks clear", syn_hooks_clear(&fh), 1);
+  // name resolution
+  pass = pass + eq_num("hook kind from visit name", syn_hook_kind_from_name("visit_expr_binary"), SYN_VISIT_EXPR_BINARY);
+  pass = pass + eq_num("hook kind from mut name", syn_hook_kind_from_name("visit_ident_mut"), SYN_VISIT_IDENT);
+  pass = pass + eq_num("hook kind from fold name", syn_hook_kind_from_name("fold_lit_int"), SYN_VISIT_LIT_INT);
+  pass = pass + eq_num("hook kind from suffix", syn_hook_kind_from_name("item_fn"), SYN_VISIT_ITEM_FN);
+  pass = pass + eq_num("hook kind lit cstr", syn_hook_kind_from_name("visit_lit_cstr"), SYN_VISIT_LIT_CSTR);
+  pass = pass + eq_num("hook kind qself", syn_hook_kind_from_name("visit_qself"), SYN_VISIT_QSELF);
+  pass = pass + eq_num("hook kind attributes", syn_hook_kind_from_name("visit_attributes_mut"), SYN_HOOK_ATTRIBUTES);
+  pass = pass + eq_num("hook kind unknown", syn_hook_kind_from_name("visit_nope"), 0 - 1);
+  z = nijlekha_khali(out);
+  dhoro mn1: bul = syn_hook_method_name(SYN_HOOKS_VISIT, SYN_VISIT_EXPR_BINARY, out);
+  pass = pass + eq_text("hook method name visit", out, "visit_expr_binary");
+  z = nijlekha_khali(out);
+  dhoro mn2: bul = syn_hook_method_name(SYN_HOOKS_VISIT_MUT, SYN_HOOK_ATTRIBUTES, out);
+  pass = pass + eq_text("hook method name attributes", out, "visit_attributes_mut");
+  z = nijlekha_khali(out);
+  dhoro mn3: bul = syn_hook_method_name(SYN_HOOKS_FOLD, SYN_VISIT_LIT_CSTR, out);
+  pass = pass + eq_text("hook method name fold cstr", out, "fold_lit_cstr");
+  // visit dispatch
+  dhoro bodlano file: SynFile = syn_parse_file("fn f() { x + 1 } fn g() { y }", err);
+  dhoro bodlano vh2: SynHooks = syn_hooks_visit_new();
+  dhoro on1: bul = syn_hooks_on_name(&vh2, "visit_expr_binary", cb_hook_keep);
+  dhoro on2: bul = syn_hooks_on(&vh2, SYN_VISIT_ITEM_FN, cb_hook_keep);
+  pass = pass + eq_num("hooks visit fired", syn_hooks_visit_file(&vh2, &file, err), 3);
+  pass = pass + eq_num("hooks visit fired total", syn_hooks_fired(&vh2), 3);
+  dhoro bodlano vh3: SynHooks = syn_hooks_visit_new();
+  dhoro on3: bul = syn_hooks_on(&vh3, SYN_VISIT_EXPR, cb_hook_skip);
+  dhoro on4: bul = syn_hooks_on(&vh3, SYN_VISIT_IDENT, cb_hook_keep);
+  dhoro skip_run: songkhya = syn_hooks_visit_file(&vh3, &file, err);
+  pass = pass + eq_num("hooks visit skip prunes ident", syn_hooks_fired(&vh3), 2);
+  dhoro bodlano vh4: SynHooks = syn_hooks_visit_new();
+  dhoro on5: bul = syn_hooks_on(&vh4, SYN_VISIT_ITEM_FN, cb_hook_stop);
+  pass = pass + eq_num("hooks visit stop", syn_hooks_visit_file(&vh4, &file, err), 1);
+  dhoro bodlano vh5: SynHooks = syn_hooks_visit_new();
+  dhoro on6: bul = syn_hooks_on(&vh5, SYN_VISIT_ITEM_FN, cb_hook_error);
+  pass = pass + eq_num("hooks visit error", syn_hooks_visit_file(&vh5, &file, err), 0 - 1);
+  dhoro bodlano vh6: SynHooks = syn_hooks_visit_new();
+  dhoro on7: bul = syn_hooks_on(&vh6, 0, cb_hook_keep);
+  dhoro bodlano vis: SynVisit = syn_visit_file(&file);
+  pass = pass + eq_num("hooks visit catch-all", syn_hooks_run_visit(&vh6, &vis, err), vis.count());
+  // visit-mut dispatch
+  dhoro bodlano mh2: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on8: bul = syn_hooks_on_name(&mh2, "visit_ident_mut", cb_hook_rename_x);
+  dhoro bodlano e1: SynExpr = syn_parse_expr("x + x", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks mut ident edits", syn_hooks_visit_mut_expr(&mh2, &e1, out, err), 2);
+  pass = pass + eq_text("hooks mut ident text", out, "y + y");
+  dhoro bodlano mh3: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on9: bul = syn_hooks_on(&mh3, SYN_VISIT_EXPR_BINARY, cb_hook_replace_z);
+  dhoro bodlano e2: SynExpr = syn_parse_expr("x + y", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks mut binary replace edits", syn_hooks_visit_mut_expr(&mh3, &e2, out, err), 1);
+  pass = pass + eq_text("hooks mut binary replace text", out, "z");
+  dhoro bodlano file2: SynFile = syn_parse_file("fn f() -> i32 { a + b }", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks mut nested binary edits", syn_hooks_visit_mut_file(&mh3, &file2, out, err), 1);
+  pass = pass + has_text("hooks mut nested binary text", out, "z");
+  dhoro bodlano mh4: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on10: bul = syn_hooks_on(&mh4, SYN_HOOK_ATTRIBUTES, cb_hook_remove);
+  dhoro bodlano file3: SynFile = syn_parse_file("#[inline] fn f() {}", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks mut attributes remove edits", syn_hooks_visit_mut_file(&mh4, &file3, out, err), 1);
+  pass = pass + eq_num("hooks mut attributes gone", bul_num(contains(out, "inline")), 0);
+  dhoro bodlano mh5: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on11: bul = syn_hooks_on(&mh5, SYN_HOOK_ATTRIBUTES, cb_hook_skip);
+  dhoro on12: bul = syn_hooks_on(&mh5, SYN_VISIT_ATTRIBUTE, cb_hook_keep);
+  z = nijlekha_khali(out);
+  dhoro attr_run: songkhya = syn_hooks_visit_mut_file(&mh5, &file3, out, err);
+  pass = pass + eq_num("hooks mut attributes skip prunes", syn_hooks_fired(&mh5), 1);
+  // fold dispatch
+  dhoro bodlano fh2: SynHooks = syn_hooks_fold_new();
+  dhoro on13: bul = syn_hooks_on_name(&fh2, "fold_lit_int", cb_hook_lit_42);
+  dhoro bodlano e3: SynExpr = syn_parse_expr("x * 2", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks fold lit edits", syn_hooks_fold_expr(&fh2, &e3, out, err), 1);
+  pass = pass + eq_text("hooks fold lit text", out, "x * 42");
+  dhoro bodlano fh3: SynHooks = syn_hooks_fold_new();
+  dhoro on14: bul = syn_hooks_on(&fh3, SYN_VISIT_EXPR_CALL, cb_hook_replace_g);
+  dhoro bodlano e4: SynExpr = syn_parse_expr("f(x) + y", err);
+  z = nijlekha_khali(out);
+  pass = pass + eq_num("hooks fold call replace edits", syn_hooks_fold_expr(&fh3, &e4, out, err), 1);
+  pass = pass + eq_text("hooks fold call replace text", out, "g() + y");
+  pass = pass + eq_num("hooks mode mismatch", syn_hooks_fold_expr(&vh2, &e4, out, err), 0 - 1);
+  dhoro bodlano fh4: SynHooks = syn_hooks_fold_new();
+  dhoro on15: bul = syn_hooks_on(&fh4, SYN_VISIT_EXPR_BINARY, cb_hook_replace_no_text);
+  pass = pass + eq_num("hooks replace without text", syn_hooks_fold_expr(&fh4, &e2, out, err), 0 - 1);
+  // trilingual aliases
+  dhoro bodlano bh: SynHooks = syn_hooks_notun(SYN_HOOKS_VISIT);
+  pass = pass + eq_num("hooks banglish new", syn_hooks_mode(&bh), SYN_HOOKS_VISIT);
+  pass = pass + eq_num("hooks banglish on", bul_num(syn_hooks_bosao(&bh, SYN_VISIT_IDENT, cb_hook_keep)), 1);
+  dhoro bodlano bnh: SynHooks = সিন_হুক_নতুন(SYN_HOOKS_FOLD);
+  pass = pass + eq_num("hooks bangla new", syn_hooks_mode(&bnh), SYN_HOOKS_FOLD);
+  ferot pass;
+}
 // Step 9 frontmatter + macro declarative cases (15)
 kaj frontmatter_macro_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
@@ -2521,6 +2677,7 @@ kaj mul() -> songkhya {
   total = total + 17; pass = pass + step10_cases(&bodlano err, &bodlano out);
   total = total + 31; pass = pass + quote_cases(&bodlano err, &bodlano out);
   total = total + 29; pass = pass + custom_token_cases(&bodlano err, &bodlano out);
+  total = total + 48; pass = pass + hook_registry_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

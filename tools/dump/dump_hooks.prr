@@ -1,0 +1,186 @@
+byabohar alloc;
+byabohar string;
+byabohar syn;
+byabohar dump_core;
+// dump_hooks.prr -- Step 12 differential cases for the
+// per-node hook registry. The Rust oracle prints the same
+// lines from real syn Visit/VisitMut/Fold impls overriding
+// selected per-node methods; scripts/hook_compare.sh diffs
+// them byte for byte. Line shape: HOOK <id> <result>, with
+// result text space-stripped on both sides.
+
+kaj hk_keep(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_KEEP;
+}
+kaj hk_skip(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_SKIP;
+}
+kaj hk_remove(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_REMOVE;
+}
+kaj hk_text_is(ctx: songkhya, want: &lekha) -> bul {
+  dhoro bodlano t: nijlekha = notun();
+  dhoro ok: bul = syn_hook_ctx_text(ctx, &bodlano t);
+  jodi ok == mittha { ferot mittha; }
+  jodi nijlekha_doirgho(&t) != want.doirgho() { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < want.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(want), i); }
+    jodi nijlekha_bait_e(&t, i) != c { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj hk_rename_x(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi hk_text_is(ctx, "x") {
+    dhoro r: bul = syn_hook_ctx_replace(ctx, "y");
+    ferot SYN_HOOK_REPLACE;
+  }
+  ferot SYN_HOOK_KEEP;
+}
+kaj hk_rename_lifetime_a(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  jodi hk_text_is(ctx, "'a") {
+    dhoro r: bul = syn_hook_ctx_replace(ctx, "'b");
+    ferot SYN_HOOK_REPLACE;
+  }
+  ferot SYN_HOOK_KEEP;
+}
+kaj hk_lit_42(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "42");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj hk_replace_z(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "z");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj hk_replace_g(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "g()");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj hk_line_num(out: &bodlano nijlekha, id: &lekha, n: songkhya) -> songkhya {
+  dhoro a: songkhya = add(out, "HOOK ");
+  dhoro b: songkhya = add(out, id);
+  dhoro c: songkhya = add(out, " ");
+  dhoro d: songkhya = addnum(out, n);
+  ferot nl(out);
+}
+kaj hk_line_text(out: &bodlano nijlekha, id: &lekha, text: &nijlekha) -> songkhya {
+  dhoro a: songkhya = add(out, "HOOK ");
+  dhoro b: songkhya = add(out, id);
+  dhoro c: songkhya = add(out, " ");
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(text) {
+    dhoro byte: songkhya = nijlekha_bait_e(text, i);
+    jodi byte != 32 {
+      dhoro d: songkhya = addbyte(out, byte);
+    }
+    i = i + 1;
+  }
+  ferot nl(out);
+}
+kaj hook_cases_1(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano file: SynFile = syn_parse_file("fn f() { x + 1 } fn g() { y * 2 }", err);
+  dhoro bodlano h1: SynHooks = syn_hooks_visit_new();
+  dhoro on1: bul = syn_hooks_on_name(&h1, "visit_expr_binary", hk_keep);
+  dhoro run1: songkhya = syn_hooks_visit_file(&h1, &file, err);
+  dhoro l1: songkhya = hk_line_num(out, "visit-binary-count", syn_hooks_fired(&h1));
+  dhoro bodlano h2: SynHooks = syn_hooks_visit_new();
+  dhoro on2: bul = syn_hooks_on_name(&h2, "visit_item_fn", hk_keep);
+  dhoro run2: songkhya = syn_hooks_visit_file(&h2, &file, err);
+  dhoro l2: songkhya = hk_line_num(out, "visit-item-fn-count", syn_hooks_fired(&h2));
+  dhoro bodlano file2: SynFile = syn_parse_file("fn f() { x + 1 } fn g() { y }", err);
+  dhoro bodlano h3: SynHooks = syn_hooks_visit_new();
+  dhoro on3: bul = syn_hooks_on(&h3, SYN_VISIT_EXPR, hk_skip);
+  dhoro on4: bul = syn_hooks_on(&h3, SYN_VISIT_IDENT, hk_keep);
+  dhoro run3: songkhya = syn_hooks_visit_file(&h3, &file2, err);
+  dhoro bodlano h4: SynHooks = syn_hooks_visit_new();
+  dhoro on5: bul = syn_hooks_on(&h4, SYN_VISIT_EXPR, hk_skip);
+  dhoro run4: songkhya = syn_hooks_visit_file(&h4, &file2, err);
+  dhoro l3: songkhya = hk_line_num(out, "visit-ident-skip-expr", syn_hooks_fired(&h3) - syn_hooks_fired(&h4));
+  dhoro bodlano file3: SynFile = syn_parse_file("#[derive(Debug, Clone)] struct S;", err);
+  dhoro bodlano h5: SynHooks = syn_hooks_visit_new();
+  dhoro on6: bul = syn_hooks_on_name(&h5, "visit_attribute", hk_keep);
+  dhoro run5: songkhya = syn_hooks_visit_file(&h5, &file3, err);
+  dhoro l4: songkhya = hk_line_num(out, "visit-attribute-count", syn_hooks_fired(&h5));
+  dhoro bodlano h6: SynHooks = syn_hooks_visit_new();
+  dhoro on7: bul = syn_hooks_on_name(&h6, "visit_meta_list", hk_keep);
+  dhoro run6: songkhya = syn_hooks_visit_file(&h6, &file3, err);
+  dhoro l5: songkhya = hk_line_num(out, "visit-meta-list-count", syn_hooks_fired(&h6));
+  dhoro bodlano file4: SynFile = syn_parse_file("fn f<'a>(x: &'a str) -> &'a str { x }", err);
+  dhoro bodlano h7: SynHooks = syn_hooks_visit_new();
+  dhoro on8: bul = syn_hooks_on_name(&h7, "visit_lifetime", hk_keep);
+  dhoro run7: songkhya = syn_hooks_visit_file(&h7, &file4, err);
+  dhoro l6: songkhya = hk_line_num(out, "visit-lifetime-count", syn_hooks_fired(&h7));
+  ferot 6;
+}
+kaj hook_cases_2(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano expr: SynExpr = syn_parse_expr("a + b * c", err);
+  dhoro bodlano h1: SynHooks = syn_hooks_visit_new();
+  dhoro on1: bul = syn_hooks_on(&h1, SYN_VISIT_EXPR_BINARY, hk_keep);
+  dhoro run1: songkhya = syn_hooks_visit_expr(&h1, &expr, err);
+  dhoro l1: songkhya = hk_line_num(out, "visit-binary-nested", syn_hooks_fired(&h1));
+  dhoro bodlano h2: SynHooks = syn_hooks_visit_new();
+  dhoro on2: bul = syn_hooks_on(&h2, SYN_VISIT_EXPR_BINARY, hk_skip);
+  dhoro run2: songkhya = syn_hooks_visit_expr(&h2, &expr, err);
+  dhoro l2: songkhya = hk_line_num(out, "visit-binary-skip-nested", syn_hooks_fired(&h2));
+  dhoro bodlano mh1: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on3: bul = syn_hooks_on_name(&mh1, "visit_ident_mut", hk_rename_x);
+  dhoro bodlano e1: SynExpr = syn_parse_expr("x + x * 2", err);
+  dhoro bodlano text1: nijlekha = notun();
+  dhoro edits1: songkhya = syn_hooks_visit_mut_expr(&mh1, &e1, &bodlano text1, err);
+  dhoro l3: songkhya = hk_line_text(out, "mut-ident-rename", &text1);
+  dhoro bodlano mh2: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on4: bul = syn_hooks_on_name(&mh2, "visit_attributes_mut", hk_remove);
+  dhoro bodlano file: SynFile = syn_parse_file("#[inline] fn f() {}", err);
+  dhoro bodlano text2: nijlekha = notun();
+  dhoro edits2: songkhya = syn_hooks_visit_mut_file(&mh2, &file, &bodlano text2, err);
+  dhoro l4: songkhya = hk_line_text(out, "mut-attributes-remove", &text2);
+  dhoro bodlano mh3: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on5: bul = syn_hooks_on_name(&mh3, "visit_expr_binary_mut", hk_replace_z);
+  dhoro bodlano file2: SynFile = syn_parse_file("fn f() -> i32 { a + b }", err);
+  dhoro bodlano text3: nijlekha = notun();
+  dhoro edits3: songkhya = syn_hooks_visit_mut_file(&mh3, &file2, &bodlano text3, err);
+  dhoro l5: songkhya = hk_line_text(out, "mut-binary-replace", &text3);
+  dhoro bodlano mh4: SynHooks = syn_hooks_visit_mut_new();
+  dhoro on6: bul = syn_hooks_on_name(&mh4, "visit_lifetime_mut", hk_rename_lifetime_a);
+  dhoro bodlano ty: SynType = syn_parse_type("&'a str", err);
+  dhoro bodlano text4: nijlekha = notun();
+  dhoro edits4: songkhya = syn_hooks_visit_mut_type(&mh4, &ty, &bodlano text4, err);
+  dhoro l6: songkhya = hk_line_text(out, "mut-lifetime-rename", &text4);
+  ferot 6;
+}
+kaj hook_cases_3(out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano fh1: SynHooks = syn_hooks_fold_new();
+  dhoro on1: bul = syn_hooks_on_name(&fh1, "fold_lit_int", hk_lit_42);
+  dhoro bodlano e1: SynExpr = syn_parse_expr("x * 2 + 3", err);
+  dhoro bodlano text1: nijlekha = notun();
+  dhoro edits1: songkhya = syn_hooks_fold_expr(&fh1, &e1, &bodlano text1, err);
+  dhoro l1: songkhya = hk_line_text(out, "fold-lit-int", &text1);
+  dhoro bodlano fh2: SynHooks = syn_hooks_fold_new();
+  dhoro on2: bul = syn_hooks_on_name(&fh2, "fold_expr_call", hk_replace_g);
+  dhoro bodlano e2: SynExpr = syn_parse_expr("f(x) + y", err);
+  dhoro bodlano text2: nijlekha = notun();
+  dhoro edits2: songkhya = syn_hooks_fold_expr(&fh2, &e2, &bodlano text2, err);
+  dhoro l2: songkhya = hk_line_text(out, "fold-expr-call", &text2);
+  dhoro bodlano fh3: SynHooks = syn_hooks_fold_new();
+  dhoro on3: bul = syn_hooks_on_name(&fh3, "fold_ident", hk_rename_x);
+  dhoro bodlano ty: SynType = syn_parse_type("Vec<x>", err);
+  dhoro bodlano text3: nijlekha = notun();
+  dhoro edits3: songkhya = syn_hooks_fold_type(&fh3, &ty, &bodlano text3, err);
+  dhoro l3: songkhya = hk_line_text(out, "fold-ident-rename", &text3);
+  dhoro bodlano fh4: SynHooks = syn_hooks_fold_new();
+  dhoro on4: bul = syn_hooks_on_name(&fh4, "fold_attributes", hk_remove);
+  dhoro bodlano file: SynFile = syn_parse_file("#[inline] fn f() {}", err);
+  dhoro bodlano text4: nijlekha = notun();
+  dhoro edits4: songkhya = syn_hooks_fold_file(&fh4, &file, &bodlano text4, err);
+  dhoro l4: songkhya = hk_line_text(out, "fold-attributes-remove", &text4);
+  ferot 4;
+}
+kaj hook_cases_print(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro a: songkhya = hook_cases_1(out, &bodlano err);
+  dhoro b: songkhya = hook_cases_2(out, &bodlano err);
+  dhoro c: songkhya = hook_cases_3(out, &bodlano err);
+  ferot a + b + c;
+}

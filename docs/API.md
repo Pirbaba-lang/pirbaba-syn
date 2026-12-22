@@ -578,3 +578,53 @@ interpolation).
 - Standalone: `syn_custom_keyword_peek/parse(name, src,
   err)`, `syn_custom_punctuation_peek/parse(text, src,
   err)` (Banglish `..._dekho` for peek).
+
+## Per-node hook registry (Step 12)
+
+Upstream's 189 `visit_*` / 190 `visit_*_mut` / 191
+`fold_*` overridable methods as a registry table
+(`SynHooks`, free functions only — zero new impl
+methods, CL36 budget untouched):
+
+- Create: `syn_hooks_visit_new()` /
+  `syn_hooks_visit_mut_new()` / `syn_hooks_fold_new()`
+  (or `syn_hooks_new(mode)`, Banglish `syn_hooks_notun`,
+  Bangla `সিন_হুক_নতুন`; modes `SYN_HOOKS_VISIT` /
+  `SYN_HOOKS_VISIT_MUT` / `SYN_HOOKS_FOLD`).
+- Register: `syn_hooks_on(&hooks, kind, cb)` by
+  `SYN_VISIT_*` kind id (1..189), `SYN_HOOK_ATTRIBUTES`
+  (190, mut/fold), `SYN_HOOK_VEC` (191, fold only), or
+  `0` catch-all; `syn_hooks_on_name(&hooks, name, cb)`
+  by upstream method name (`visit_expr_binary`,
+  `visit_ident_mut`, `fold_lit_int`) or bare suffix
+  (`expr_binary`). Re-registering a kind replaces it.
+  `syn_hooks_off/has/count/clear/mode/fired/edits`.
+  Name table: `syn_hook_method_name(mode, kind, out)`,
+  `syn_hook_kind_from_name(name) -> kind | -1`
+  (`lit_cstr`/`qself` spellings included).
+- Callback: `kaj(ctx, index, kind) -> action` with
+  `SYN_HOOK_KEEP/SKIP/REPLACE/REMOVE/STOP/ERROR`;
+  ctx accessors `syn_hook_ctx_kind/depth/index/line/
+  col/mode/name/text`, `syn_hook_ctx_replace(ctx, text)`
+  before returning REPLACE. KEEP recurses (upstream
+  default), SKIP does not descend (upstream override
+  without the free `visit_*` call), STOP/ERROR are
+  extensions.
+- Visit: `syn_hooks_run_visit(&hooks, &visit, err)`,
+  `syn_hooks_visit_file/expr` — hooks fire pre-order
+  where upstream's per-node method would be entered.
+- Visit-mut/fold: `syn_hooks_visit_mut_file/expr/pat/
+  type/path/derive_input/meta` and
+  `syn_hooks_fold_file/expr/pat/type/path/derive_input/
+  meta` (Banglish `syn_hooks_fold_bodlao_expr`, Bangla
+  `সিন_হুক_ফোল্ড_এক্সপ্র`). Two phases: node-kind hooks
+  over the visit event stream (REPLACE/REMOVE collected
+  as source-range edits, outermost wins; Attributes
+  hook once per attribute list), then token-kind hooks
+  (Ident/Lifetime/Lit kinds/TokenStream/doc
+  MetaNameValue/punctuation via catch-all) in the token
+  walk; result reprinted + reparsed, edits returned.
+  Deviations: registry vs trait methods, source-range
+  surgery vs AST substitution, node hooks before token
+  hooks, Vec registrable but never fires, meta entry
+  token-phase only, macro tokens walked.

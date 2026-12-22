@@ -16785,3 +16785,988 @@ kaj syn_custom_keyword_dekho(name: &lekha, src: &lekha, err: &bodlano SynError) 
 kaj syn_custom_punctuation_dekho(text: &lekha, src: &lekha, err: &bodlano SynError) -> bul {
   ferot syn_custom_punctuation_peek(text, src, err);
 }
+
+// ================= Step 12: per-node hook registry =========
+// Upstream syn 3.0.10 traversal traits have one overridable
+// method per node kind: Visit 189 visit_* methods,
+// VisitMut 190 visit_*_mut (189 node kinds + attributes),
+// Fold 191 fold_* (189 + attributes + vec). Pirbaba has no
+// trait objects to hand a visitor to, and CL36 caps impl
+// methods (~512; library was at 475), so the per-node hooks
+// are a registry table instead: SynHooks holds one raw
+// callback (code+env) per kind id, registered by SYN_VISIT_*
+// kind constant or by upstream method name
+// ("visit_expr_binary", "visit_mut_ident_mut" /
+// "visit_ident_mut", "fold_lit_int", or the bare suffix
+// "expr_binary"). Zero new impl methods: every entry point
+// is a free function over the handle.
+//
+// Kind ids: 1..189 are the SYN_VISIT_* node kinds (same id
+// in all three modes), 190 = Attributes (visit_mut/fold
+// only), 191 = Vec (fold only), 0 = catch-all (fires when
+// no kind-specific hook is registered; in the token phase
+// it also sees punctuation). Registrable coverage:
+// visit 189/189, visit_mut 190/190, fold 191/191.
+// Emitted from source text: 187 node kinds (Frontmatter
+// and the Group kinds cannot arise from source, upstream
+// included) plus Attributes in mut/fold mode, synthesised
+// once per consecutive attribute list. Vec is registrable
+// but never fires (no per-Vec event exists here).
+//
+// Semantics: hooks fire pre-order, before children, exactly
+// where upstream's per-node method would be entered (the
+// visit event stream is differential-proven against
+// syn::visit). KEEP recurses (upstream default), SKIP does
+// not descend (upstream: override without calling the free
+// visit_* function), STOP ends hook firing (extension),
+// ERROR fails with err set (extension; upstream hooks
+// cannot fail). Same-kind re-register replaces; hooks on
+// different kinds compose; wrapper and variant hooks both
+// fire (Expr then ExprBinary), like upstream.
+//
+// Visit mode runs over a SynVisit event stream.
+// Visit-mut/fold run in two phases over the node/file
+// source (file: retained source; node: canonical print,
+// reparsed so spans match): (1) node phase over the visit
+// event stream for non-token kinds -- REPLACE/REMOVE edits
+// are collected as source ranges (event span start to
+// subtree extent) and applied outermost-first, overlapping
+// inner edits dropped; (2) token phase (the Step 9 token
+// walk) for token-classifiable kinds (Ident, Lifetime,
+// Lit + literal kinds, TokenStream groups, doc
+// MetaNameValue, punctuation via catch-all), where
+// REPLACE/REMOVE/SKIP-group apply per token. The result
+// is reprinted and reparsed to validate, edits counted.
+// Documented deviations: registry table instead of trait
+// methods; node-phase edits are source-range surgery
+// (extent end is the last descendant span plus one closing
+// delimiter when present), not AST node substitution;
+// node hooks fire before token hooks rather than
+// interleaved; macro tokens are walked in the token phase
+// (upstream fold/visit_mut do not descend into them).
+//
+// SynHooks buf (8): 0 mode 1 table_p (192*2 words:
+//   code,env per kind 0..191) 2 registered 3 fired
+//   4 edits 5 stopped 6 spare 7 spare
+// Hook ctx buf (14): 0 kind 1 depth 2 index/occurrence
+//   3 name_p 4 name_l 5 text_p 6 text_l 7 line 8 col
+//   9 token kind 10 delimiter 11 repl_p 12 repl_l 13 mode
+kathamo SynHooks { gopon st: songkhya }
+sthir SYN_HOOKS_VISIT: songkhya = 1;
+sthir SYN_HOOKS_VISIT_MUT: songkhya = 2;
+sthir SYN_HOOKS_FOLD: songkhya = 3;
+sthir SYN_HOOK_ATTRIBUTES: songkhya = 190;
+sthir SYN_HOOK_VEC: songkhya = 191;
+sthir SYN_HOOK_KEEP: songkhya = 0;
+sthir SYN_HOOK_SKIP: songkhya = 1;
+sthir SYN_HOOK_REPLACE: songkhya = 2;
+sthir SYN_HOOK_REMOVE: songkhya = 3;
+sthir SYN_HOOK_STOP: songkhya = 4;
+sthir SYN_HOOK_ERROR: songkhya = 5;
+
+kaj syn_hooks_new(mode: songkhya) -> SynHooks {
+  jodi mode < 1 { ferot SynHooks { st: 0 }; }
+  jodi mode > 3 { ferot SynHooks { st: 0 }; }
+  dhoro buf: songkhya = sy_buf(8);
+  dhoro z0: songkhya = sy_wset(buf, 0, mode);
+  dhoro z1: songkhya = sy_wset(buf, 1, sy_buf(192 * 2));
+  ferot SynHooks { st: buf };
+}
+kaj syn_hooks_visit_new() -> SynHooks { ferot syn_hooks_new(SYN_HOOKS_VISIT); }
+kaj syn_hooks_visit_mut_new() -> SynHooks { ferot syn_hooks_new(SYN_HOOKS_VISIT_MUT); }
+kaj syn_hooks_fold_new() -> SynHooks { ferot syn_hooks_new(SYN_HOOKS_FOLD); }
+kaj syn_hooks_notun(mode: songkhya) -> SynHooks { ferot syn_hooks_new(mode); }
+কাজ সিন_হুক_নতুন(mode: songkhya) -> SynHooks { ferot syn_hooks_new(mode); }
+kaj syn_hooks_mode(hooks: &SynHooks) -> songkhya { ferot sy_w(hooks.st, 0); }
+kaj syn_hooks_count(hooks: &SynHooks) -> songkhya { ferot sy_w(hooks.st, 2); }
+kaj syn_hooks_fired(hooks: &SynHooks) -> songkhya { ferot sy_w(hooks.st, 3); }
+kaj syn_hooks_edits(hooks: &SynHooks) -> songkhya { ferot sy_w(hooks.st, 4); }
+kaj sy12_kind_valid(mode: songkhya, kind: songkhya) -> bul {
+  jodi kind < 0 { ferot mittha; }
+  jodi kind <= 189 { ferot sotto; }
+  jodi kind == SYN_HOOK_ATTRIBUTES {
+    jodi mode == SYN_HOOKS_VISIT { ferot mittha; }
+    ferot sotto;
+  }
+  jodi kind == SYN_HOOK_VEC {
+    jodi mode == SYN_HOOKS_FOLD { ferot sotto; }
+    ferot mittha;
+  }
+  ferot mittha;
+}
+kaj syn_hooks_has(hooks: &SynHooks, kind: songkhya) -> bul {
+  jodi hooks.st == 0 { ferot mittha; }
+  jodi sy12_kind_valid(sy_w(hooks.st, 0), kind) == mittha { ferot mittha; }
+  jodi sy_w(sy_w(hooks.st, 1), kind * 2) == 0 { ferot mittha; }
+  ferot sotto;
+}
+// Register cb for one node kind; re-registering the same
+// kind replaces the previous callback. Returns mittha for
+// an empty handle or a kind invalid in this mode.
+kaj syn_hooks_on(hooks: &SynHooks, kind: songkhya, cb: kaj(songkhya, songkhya, songkhya) -> songkhya) -> bul {
+  jodi hooks.st == 0 { ferot mittha; }
+  jodi sy12_kind_valid(sy_w(hooks.st, 0), kind) == mittha { ferot mittha; }
+  dhoro bodlano code: songkhya = 0;
+  dhoro bodlano env: songkhya = 0;
+  onirapod { code = kaj_code(cb); env = kaj_poribesh(cb); }
+  dhoro table: songkhya = sy_w(hooks.st, 1);
+  jodi sy_w(table, kind * 2) == 0 {
+    dhoro zc: songkhya = sy_wset(hooks.st, 2, sy_w(hooks.st, 2) + 1);
+  }
+  dhoro z0: songkhya = sy_wset(table, kind * 2, code);
+  dhoro z1: songkhya = sy_wset(table, kind * 2 + 1, env);
+  ferot sotto;
+}
+kaj syn_hooks_off(hooks: &SynHooks, kind: songkhya) -> bul {
+  jodi syn_hooks_has(hooks, kind) == mittha { ferot mittha; }
+  dhoro table: songkhya = sy_w(hooks.st, 1);
+  dhoro z0: songkhya = sy_wset(table, kind * 2, 0);
+  dhoro z1: songkhya = sy_wset(table, kind * 2 + 1, 0);
+  dhoro zc: songkhya = sy_wset(hooks.st, 2, sy_w(hooks.st, 2) - 1);
+  ferot sotto;
+}
+kaj syn_hooks_clear(hooks: &SynHooks) -> songkhya {
+  jodi hooks.st == 0 { ferot 0; }
+  dhoro table: songkhya = sy_w(hooks.st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 192 * 2 {
+    dhoro z: songkhya = sy_wset(table, i, 0);
+    i = i + 1;
+  }
+  dhoro old: songkhya = sy_w(hooks.st, 2);
+  dhoro zc: songkhya = sy_wset(hooks.st, 2, 0);
+  ferot old;
+}
+kaj syn_hooks_bosao(hooks: &SynHooks, kind: songkhya, cb: kaj(songkhya, songkhya, songkhya) -> songkhya) -> bul {
+  ferot syn_hooks_on(hooks, kind, cb);
+}
+কাজ সিন_হুক_বসাও(hooks: &SynHooks, kind: songkhya, cb: kaj(songkhya, songkhya, songkhya) -> songkhya) -> bul {
+  ferot syn_hooks_on(hooks, kind, cb);
+}
+// ---- kind <-> upstream method name ----
+// snake_case of the node type spelling, with the two
+// upstream exceptions LitCStr -> lit_cstr, QSelf -> qself.
+kaj sy12_suffix_raw(kind: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi kind == SYN_HOOK_ATTRIBUTES { dhoro z: songkhya = sy_jog(out, "attributes"); ferot sotto; }
+  jodi kind == SYN_HOOK_VEC { dhoro z2: songkhya = sy_jog(out, "vec"); ferot sotto; }
+  dhoro bodlano name: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano name);
+  jodi syn_visit_kind_name(kind, &bodlano name) == mittha {
+    dhoro f: songkhya = nijlekha_mukto(&bodlano name);
+    ferot mittha;
+  }
+  dhoro bodlano np: songkhya = 0;
+  onirapod { np = nijlekha_tottho_thikana(&name); }
+  dhoro nl: songkhya = nijlekha_doirgho(&name);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nl {
+    dhoro c: songkhya = sy_b(np, i);
+    jodi c >= 65 {
+      jodi c <= 90 {
+        jodi i > 0 {
+          dhoro prev: songkhya = sy_b(np, i - 1);
+          dhoro bodlano boundary: songkhya = 0;
+          jodi prev >= 97 { jodi prev <= 122 { boundary = 1; } }
+          jodi prev >= 48 { jodi prev <= 57 { boundary = 1; } }
+          jodi i + 1 < nl {
+            dhoro nxt: songkhya = sy_b(np, i + 1);
+            jodi nxt >= 97 { jodi nxt <= 122 {
+              jodi prev >= 65 { jodi prev <= 90 { boundary = 1; } }
+            } }
+          }
+          jodi boundary == 1 { dhoro u: songkhya = sy_jog(out, "_"); }
+        }
+        dhoro ok: bul = bait_jog(out, c + 32);
+      } nahole {
+        dhoro ok2: bul = bait_jog(out, c);
+      }
+    } nahole {
+      dhoro ok3: bul = bait_jog(out, c);
+    }
+    i = i + 1;
+  }
+  dhoro f2: songkhya = nijlekha_mukto(&bodlano name);
+  ferot sotto;
+}
+kaj sy12_nij_eq(s: &nijlekha, want: &lekha) -> bul {
+  jodi nijlekha_doirgho(s) != want.doirgho() { ferot mittha; }
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = nijlekha_tottho_thikana(s); }
+  ferot sy_ptr_eq(p, nijlekha_doirgho(s), sy_lekha_ptr(want), want.doirgho());
+}
+kaj sy12_suffix(kind: songkhya, out: &bodlano nijlekha) -> bul {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  jodi sy12_suffix_raw(kind, &bodlano tmp) == mittha {
+    dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot mittha;
+  }
+  jodi sy12_nij_eq(&tmp, "lit_c_str") {
+    dhoro f2: songkhya = nijlekha_mukto(&bodlano tmp);
+    dhoro z: songkhya = sy_jog(out, "lit_cstr");
+    ferot sotto;
+  }
+  jodi sy12_nij_eq(&tmp, "q_self") {
+    dhoro f3: songkhya = nijlekha_mukto(&bodlano tmp);
+    dhoro z2: songkhya = sy_jog(out, "qself");
+    ferot sotto;
+  }
+  dhoro bodlano tp: songkhya = 0;
+  onirapod { tp = nijlekha_tottho_thikana(&tmp); }
+  dhoro z3: songkhya = sy_jog_ptr(out, tp, nijlekha_doirgho(&tmp));
+  dhoro f4: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot sotto;
+}
+// Upstream method name for a kind in a mode, e.g.
+// visit_expr_binary / visit_expr_binary_mut /
+// fold_expr_binary; kind 0 has no upstream method.
+kaj syn_hook_method_name(mode: songkhya, kind: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi kind <= 0 { ferot mittha; }
+  jodi sy12_kind_valid(mode, kind) == mittha { ferot mittha; }
+  jodi mode == SYN_HOOKS_VISIT { dhoro a: songkhya = sy_jog(out, "visit_"); }
+  jodi mode == SYN_HOOKS_VISIT_MUT { dhoro a2: songkhya = sy_jog(out, "visit_"); }
+  jodi mode == SYN_HOOKS_FOLD { dhoro a3: songkhya = sy_jog(out, "fold_"); }
+  jodi sy12_suffix(kind, out) == mittha { ferot mittha; }
+  jodi mode == SYN_HOOKS_VISIT_MUT { dhoro a4: songkhya = sy_jog(out, "_mut"); }
+  ferot sotto;
+}
+kaj syn_hooks_method_name(hooks: &SynHooks, kind: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot syn_hook_method_name(sy_w(hooks.st, 0), kind, out);
+}
+// Resolve a method name or bare suffix to a kind id, or
+// -1. Accepts visit_X, visit_X_mut, fold_X and X.
+kaj syn_hook_kind_from_name(name: &lekha) -> songkhya {
+  dhoro np: songkhya = sy_lekha_ptr(name);
+  dhoro nl: songkhya = name.doirgho();
+  dhoro bodlano kind: songkhya = 1;
+  jotokkhon kind <= 191 {
+    dhoro bodlano suffix: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano suffix);
+    dhoro ok: bul = sy12_suffix(kind, &bodlano suffix);
+    jodi ok {
+      jodi sy12_nij_eq(&suffix, name) {
+        dhoro f: songkhya = nijlekha_mukto(&bodlano suffix);
+        ferot kind;
+      }
+      dhoro bodlano mode: songkhya = 1;
+      jotokkhon mode <= 3 {
+        dhoro bodlano full: nijlekha = nijlekha_notun();
+        dhoro s1: songkhya = nijlekha_shuru(&bodlano full);
+        dhoro ok2: bul = syn_hook_method_name(mode, kind, &bodlano full);
+        jodi ok2 {
+          jodi sy12_nij_eq(&full, name) {
+            dhoro f2: songkhya = nijlekha_mukto(&bodlano full);
+            dhoro f3: songkhya = nijlekha_mukto(&bodlano suffix);
+            ferot kind;
+          }
+        }
+        dhoro f4: songkhya = nijlekha_mukto(&bodlano full);
+        mode = mode + 1;
+      }
+    }
+    dhoro f5: songkhya = nijlekha_mukto(&bodlano suffix);
+    kind = kind + 1;
+  }
+  ferot 0 - 1;
+}
+kaj syn_hooks_on_name(hooks: &SynHooks, name: &lekha, cb: kaj(songkhya, songkhya, songkhya) -> songkhya) -> bul {
+  dhoro kind: songkhya = syn_hook_kind_from_name(name);
+  jodi kind < 0 { ferot mittha; }
+  ferot syn_hooks_on(hooks, kind, cb);
+}
+kaj syn_hooks_nam_bosao(hooks: &SynHooks, name: &lekha, cb: kaj(songkhya, songkhya, songkhya) -> songkhya) -> bul {
+  ferot syn_hooks_on_name(hooks, name, cb);
+}
+// ---- hook ctx accessors ----
+kaj syn_hook_ctx_kind(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 0); }
+kaj syn_hook_ctx_depth(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 1); }
+kaj syn_hook_ctx_index(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 2); }
+kaj syn_hook_ctx_line(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 7); }
+kaj syn_hook_ctx_col(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 8); }
+kaj syn_hook_ctx_mode(ctx: songkhya) -> songkhya { ferot sy_w(ctx, 13); }
+kaj syn_hook_ctx_name(ctx: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi sy_w(ctx, 4) <= 0 { ferot mittha; }
+  dhoro z: songkhya = sy_jog_ptr(out, sy_w(ctx, 3), sy_w(ctx, 4));
+  ferot sotto;
+}
+kaj syn_hook_ctx_text(ctx: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi sy_w(ctx, 6) <= 0 { ferot mittha; }
+  dhoro z: songkhya = sy_jog_ptr(out, sy_w(ctx, 5), sy_w(ctx, 6));
+  ferot sotto;
+}
+kaj syn_hook_ctx_replace(ctx: songkhya, replacement: &lekha) -> bul {
+  dhoro z: songkhya = sy_set_text(ctx, 11, 12, sy_dup_lekha(replacement), replacement.doirgho());
+  ferot sotto;
+}
+kaj sy12_ctx_new(mode: songkhya) -> songkhya {
+  dhoro ctx: songkhya = sy_buf(14);
+  dhoro z: songkhya = sy_wset(ctx, 13, mode);
+  ferot ctx;
+}
+kaj sy12_ctx_fill_event(ctx: songkhya, visit: &SynVisit, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_w(visit.st, 0) + i * 8 * 8;
+  dhoro z0: songkhya = sy_wset(ctx, 0, kind);
+  dhoro z1: songkhya = sy_wset(ctx, 1, sy_w(rec, 1));
+  dhoro z2: songkhya = sy_wset(ctx, 2, i);
+  dhoro z3: songkhya = sy_wset(ctx, 3, sy_w(rec, 6));
+  dhoro z4: songkhya = sy_wset(ctx, 4, sy_w(rec, 7));
+  dhoro z5: songkhya = sy_wset(ctx, 5, sy_w(rec, 2));
+  dhoro z6: songkhya = sy_wset(ctx, 6, sy_w(rec, 3));
+  dhoro z7: songkhya = sy_wset(ctx, 7, sy_w(rec, 4));
+  dhoro z8: songkhya = sy_wset(ctx, 8, sy_w(rec, 5));
+  dhoro z9: songkhya = sy_wset(ctx, 9, 0);
+  dhoro za: songkhya = sy_wset(ctx, 10, 0);
+  dhoro zb: songkhya = sy_wset(ctx, 11, 0);
+  dhoro zc: songkhya = sy_wset(ctx, 12, 0);
+  ferot kind;
+}
+// Fire the hook registered for kind (or the catch-all).
+// Returns the action; KEEP when nothing is registered.
+// fired_cell (word 0) is set to 1 when a hook ran.
+kaj sy12_fire(hooks: &SynHooks, kind: songkhya, ctx: songkhya, i: songkhya, fired_cell: songkhya) -> songkhya {
+  dhoro table: songkhya = sy_w(hooks.st, 1);
+  dhoro bodlano slot: songkhya = kind;
+  jodi sy_w(table, slot * 2) == 0 {
+    jodi kind == 0 { ferot SYN_HOOK_KEEP; }
+    slot = 0;
+    jodi sy_w(table, 0) == 0 { ferot SYN_HOOK_KEEP; }
+  }
+  dhoro code: songkhya = sy_w(table, slot * 2);
+  dhoro env: songkhya = sy_w(table, slot * 2 + 1);
+  dhoro zf: songkhya = sy_wset(hooks.st, 3, sy_w(hooks.st, 3) + 1);
+  dhoro zc: songkhya = sy_wset(fired_cell, 0, 1);
+  dhoro bodlano action: songkhya = 0;
+  onirapod { action = thikana_dako4(code, env, ctx, i, kind); }
+  jodi action == SYN_HOOK_STOP {
+    dhoro zs: songkhya = sy_wset(hooks.st, 5, 1);
+  }
+  ferot action;
+}
+
+// ---- visit mode dispatch over the event stream ----
+// Fires the registered per-kind hook for every event in
+// pre-order; SKIP prunes the subtree, STOP ends the walk,
+// ERROR fails. Returns hooks fired during this run, or -1.
+kaj syn_hooks_run_visit(hooks: &SynHooks, visit: &SynVisit, err: &bodlano SynError) -> songkhya {
+  jodi hooks.st == 0 {
+    dhoro e: bul = sy8_err(err, "hooks: empty handle");
+    ferot 0 - 1;
+  }
+  jodi sy_w(hooks.st, 0) != SYN_HOOKS_VISIT {
+    dhoro e2: bul = sy8_err(err, "hooks: run_visit needs visit mode");
+    ferot 0 - 1;
+  }
+  dhoro zstop: songkhya = sy_wset(hooks.st, 5, 0);
+  dhoro ctx: songkhya = sy12_ctx_new(SYN_HOOKS_VISIT);
+  dhoro cell: songkhya = sy_buf(1);
+  dhoro before: songkhya = sy_w(hooks.st, 3);
+  dhoro bodlano skip_depth: songkhya = 0 - 1;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < visit.count() {
+    dhoro depth: songkhya = visit.depth(i);
+    dhoro bodlano pruned: songkhya = 0;
+    jodi skip_depth >= 0 {
+      jodi depth > skip_depth { pruned = 1; }
+      nahole { skip_depth = 0 - 1; }
+    }
+    jodi pruned == 0 {
+      dhoro kind: songkhya = visit.kind(i);
+      dhoro fill: songkhya = sy12_ctx_fill_event(ctx, visit, i, kind);
+      dhoro zc: songkhya = sy_wset(cell, 0, 0);
+      dhoro action: songkhya = sy12_fire(hooks, kind, ctx, i, cell);
+      jodi action == SYN_HOOK_ERROR {
+        dhoro e3: bul = sy8_err(err, "hooks: visit hook returned error");
+        ferot 0 - 1;
+      }
+      jodi action == SYN_HOOK_STOP {
+        err.st = 0;
+        ferot sy_w(hooks.st, 3) - before;
+      }
+      jodi action == SYN_HOOK_SKIP { skip_depth = depth; }
+    }
+    i = i + 1;
+  }
+  err.st = 0;
+  ferot sy_w(hooks.st, 3) - before;
+}
+kaj syn_hooks_visit_file(hooks: &SynHooks, file: &SynFile, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano vis: SynVisit = syn_visit_file(file);
+  ferot syn_hooks_run_visit(hooks, &vis, err);
+}
+kaj syn_hooks_visit_expr(hooks: &SynHooks, expr: &SynExpr, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano vis: SynVisit = syn_visit_expr(expr);
+  ferot syn_hooks_run_visit(hooks, &vis, err);
+}
+kaj syn_hooks_visit_chalao(hooks: &SynHooks, visit: &SynVisit, err: &bodlano SynError) -> songkhya {
+  ferot syn_hooks_run_visit(hooks, visit, err);
+}
+কাজ সিন_হুক_ভিজিট_চালাও(hooks: &SynHooks, visit: &SynVisit, err: &bodlano SynError) -> songkhya {
+  ferot syn_hooks_run_visit(hooks, visit, err);
+}
+// ---- visit-mut / fold: node phase ----
+// Token-classifiable kinds fire in the token phase instead.
+kaj sy12_is_token_kind(kind: songkhya) -> bul {
+  jodi kind == SYN_VISIT_IDENT { ferot sotto; }
+  jodi kind == SYN_VISIT_LIFETIME { ferot sotto; }
+  jodi kind == SYN_VISIT_TOKEN_STREAM { ferot sotto; }
+  jodi kind == SYN_VISIT_META_NAME_VALUE { ferot sotto; }
+  jodi kind >= SYN_VISIT_LIT {
+    jodi kind <= SYN_VISIT_LIT_STR { ferot sotto; }
+  }
+  ferot mittha;
+}
+// byte offset of (line, col) in src, or -1. Lines and
+// cols are 1-based byte positions, as the lexer records.
+kaj sy12_offset(src_p: songkhya, src_l: songkhya, line: songkhya, col: songkhya) -> songkhya {
+  jodi line <= 0 { ferot 0 - 1; }
+  jodi col <= 0 { ferot 0 - 1; }
+  dhoro bodlano cur_line: songkhya = 1;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon cur_line < line {
+    jodi i >= src_l { ferot 0 - 1; }
+    jodi sy_b(src_p, i) == 10 { cur_line = cur_line + 1; }
+    i = i + 1;
+  }
+  dhoro off: songkhya = i + col - 1;
+  jodi off > src_l { ferot 0 - 1; }
+  ferot off;
+}
+// last event index in the subtree rooted at i
+kaj sy12_subtree_last(visit: &SynVisit, i: songkhya) -> songkhya {
+  dhoro depth: songkhya = visit.depth(i);
+  dhoro bodlano last: songkhya = i;
+  dhoro bodlano j: songkhya = i + 1;
+  jotokkhon j < visit.count() {
+    jodi visit.depth(j) <= depth { ferot last; }
+    last = j;
+    j = j + 1;
+  }
+  ferot last;
+}
+// source range [start, end) for the subtree at event i,
+// written to cell words 0/1; 0 ok, -1 no usable span.
+kaj sy12_event_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songkhya, cell: songkhya) -> songkhya {
+  jodi i == 0 {
+    jodi visit.depth(0) == 0 {
+      dhoro z0: songkhya = sy_wset(cell, 0, 0);
+      dhoro z1: songkhya = sy_wset(cell, 1, src_l);
+      ferot 0;
+    }
+  }
+  dhoro start: songkhya = sy12_offset(src_p, src_l, visit.line(i), visit.col(i));
+  jodi start < 0 { ferot 0 - 1; }
+  dhoro last: songkhya = sy12_subtree_last(visit, i);
+  dhoro bodlano end: songkhya = sy12_offset(src_p, src_l, visit.line(last), visit.col(last));
+  jodi end < start { end = start; }
+  dhoro rec: songkhya = sy_w(visit.st, 0) + last * 8 * 8;
+  end = end + sy_w(rec, 3);
+  jodi end < start { end = start; }
+  // one closing delimiter belonging to this node
+  dhoro bodlano k: songkhya = end;
+  jotokkhon k < src_l {
+    dhoro c: songkhya = sy_b(src_p, k);
+    jodi c == 32 { k = k + 1; }
+    nahole jodi c == 9 { k = k + 1; }
+    nahole { k = src_l + 1; }
+  }
+  jodi k <= src_l {
+    jodi k < src_l {
+      dhoro c2: songkhya = sy_b(src_p, k);
+      jodi c2 == 41 { end = k + 1; }
+      jodi c2 == 93 { end = k + 1; }
+      jodi c2 == 125 { end = k + 1; }
+    }
+  }
+  jodi end > src_l { end = src_l; }
+  dhoro z2: songkhya = sy_wset(cell, 0, start);
+  dhoro z3: songkhya = sy_wset(cell, 1, end);
+  ferot 0;
+}
+// edit rec (6): 0 start 1 end 2 repl_p 3 repl_l 4 kind 5 i
+kaj sy12_edit_push(edits: songkhya, start: songkhya, end: songkhya, repl_p: songkhya, repl_l: songkhya, kind: songkhya, i: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_arr_push(edits, 0, 6);
+  dhoro z0: songkhya = sy_wset(rec, 0, start);
+  dhoro z1: songkhya = sy_wset(rec, 1, end);
+  dhoro z2: songkhya = sy_set_text(rec, 2, 3, repl_p, repl_l);
+  dhoro z4: songkhya = sy_wset(rec, 4, kind);
+  dhoro z5: songkhya = sy_wset(rec, 5, i);
+  ferot 1;
+}
+// range covering a whole consecutive attribute list
+kaj sy12_attr_range(visit: &SynVisit, i: songkhya, src_p: songkhya, src_l: songkhya, cell: songkhya) -> songkhya {
+  dhoro depth: songkhya = visit.depth(i);
+  dhoro bodlano last_head: songkhya = i;
+  dhoro bodlano j: songkhya = i;
+  jotokkhon j < visit.count() {
+    jodi visit.depth(j) == depth {
+      jodi visit.kind(j) == SYN_VISIT_ATTRIBUTE { last_head = j; }
+      nahole { j = visit.count(); }
+    }
+    j = j + 1;
+  }
+  dhoro start: songkhya = sy12_offset(src_p, src_l, visit.line(i), visit.col(i));
+  jodi start < 0 { ferot 0 - 1; }
+  dhoro r: songkhya = sy12_event_range(visit, last_head, src_p, src_l, cell);
+  jodi r < 0 { ferot 0 - 1; }
+  dhoro z0: songkhya = sy_wset(cell, 0, start);
+  ferot 0;
+}
+// Node phase: fire non-token-kind hooks over the event
+// stream, collect REPLACE/REMOVE source edits. Attributes
+// hook synthesised once per consecutive attribute list.
+// Returns 0 ok, -1 error (err set).
+kaj sy12_node_phase(hooks: &SynHooks, visit: &SynVisit, src_p: songkhya, src_l: songkhya, edits: songkhya, err: &bodlano SynError) -> songkhya {
+  dhoro mode: songkhya = sy_w(hooks.st, 0);
+  dhoro ctx: songkhya = sy12_ctx_new(mode);
+  dhoro cell: songkhya = sy_buf(2);
+  dhoro bodlano skip_depth: songkhya = 0 - 1;
+  dhoro bodlano attr_prune_depth: songkhya = 0 - 1;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < visit.count() {
+    jodi sy_w(hooks.st, 5) == 1 { ferot 0; }
+    dhoro depth: songkhya = visit.depth(i);
+    dhoro kind: songkhya = visit.kind(i);
+    dhoro bodlano pruned: songkhya = 0;
+    jodi skip_depth >= 0 {
+      jodi depth > skip_depth { pruned = 1; }
+      nahole { skip_depth = 0 - 1; }
+    }
+    jodi pruned == 0 {
+      jodi attr_prune_depth >= 0 {
+        jodi depth > attr_prune_depth { pruned = 1; }
+        nahole jodi depth == attr_prune_depth {
+          jodi kind == SYN_VISIT_ATTRIBUTE { pruned = 1; }
+          nahole { attr_prune_depth = 0 - 1; }
+        } nahole { attr_prune_depth = 0 - 1; }
+      }
+    }
+    jodi pruned == 0 {
+      // Attributes synthesis at the head of an attr list
+      jodi kind == SYN_VISIT_ATTRIBUTE {
+        dhoro bodlano list_head: songkhya = 1;
+        jodi i > 0 {
+          jodi visit.kind(i - 1) == SYN_VISIT_ATTRIBUTE {
+            jodi visit.depth(i - 1) == depth { list_head = 0; }
+          }
+        }
+        jodi list_head == 1 {
+          jodi syn_hooks_has(hooks, SYN_HOOK_ATTRIBUTES) {
+            dhoro fill: songkhya = sy12_ctx_fill_event(ctx, visit, i, SYN_HOOK_ATTRIBUTES);
+            dhoro zc: songkhya = sy_wset(cell, 0, 0);
+            dhoro action: songkhya = sy12_fire(hooks, SYN_HOOK_ATTRIBUTES, ctx, i, cell);
+            jodi action == SYN_HOOK_ERROR {
+              dhoro e: bul = sy8_err(err, "hooks: attributes hook returned error");
+              ferot 0 - 1;
+            }
+            jodi action == SYN_HOOK_STOP { ferot 0; }
+            jodi action == SYN_HOOK_SKIP { attr_prune_depth = depth; pruned = 1; }
+            jodi action == SYN_HOOK_REPLACE {
+              jodi sy_w(ctx, 12) <= 0 {
+                dhoro e2: bul = sy8_err(err, "hooks: replace without replacement text");
+                ferot 0 - 1;
+              }
+              dhoro r: songkhya = sy12_attr_range(visit, i, src_p, src_l, cell);
+              jodi r < 0 {
+                dhoro e3: bul = sy8_err(err, "hooks: attribute list has no source span");
+                ferot 0 - 1;
+              }
+              dhoro p: songkhya = sy12_edit_push(edits, sy_w(cell, 0), sy_w(cell, 1), sy_w(ctx, 11), sy_w(ctx, 12), SYN_HOOK_ATTRIBUTES, i);
+              attr_prune_depth = depth;
+              pruned = 1;
+            }
+            jodi action == SYN_HOOK_REMOVE {
+              dhoro r2: songkhya = sy12_attr_range(visit, i, src_p, src_l, cell);
+              jodi r2 < 0 {
+                dhoro e4: bul = sy8_err(err, "hooks: attribute list has no source span");
+                ferot 0 - 1;
+              }
+              dhoro p2: songkhya = sy12_edit_push(edits, sy_w(cell, 0), sy_w(cell, 1), 0, 0, SYN_HOOK_ATTRIBUTES, i);
+              attr_prune_depth = depth;
+              pruned = 1;
+            }
+          }
+        }
+      }
+    }
+    jodi pruned == 0 {
+      jodi sy12_is_token_kind(kind) == mittha {
+        dhoro fill2: songkhya = sy12_ctx_fill_event(ctx, visit, i, kind);
+        dhoro zc2: songkhya = sy_wset(cell, 0, 0);
+        dhoro action2: songkhya = sy12_fire(hooks, kind, ctx, i, cell);
+        jodi action2 == SYN_HOOK_ERROR {
+          dhoro e5: bul = sy8_err(err, "hooks: node hook returned error");
+          ferot 0 - 1;
+        }
+        jodi action2 == SYN_HOOK_STOP { ferot 0; }
+        jodi action2 == SYN_HOOK_SKIP { skip_depth = depth; }
+        jodi action2 == SYN_HOOK_REPLACE {
+          jodi sy_w(ctx, 12) <= 0 {
+            dhoro e6: bul = sy8_err(err, "hooks: replace without replacement text");
+            ferot 0 - 1;
+          }
+          dhoro r3: songkhya = sy12_event_range(visit, i, src_p, src_l, cell);
+          jodi r3 < 0 {
+            dhoro e7: bul = sy8_err(err, "hooks: node has no source span to replace");
+            ferot 0 - 1;
+          }
+          dhoro p3: songkhya = sy12_edit_push(edits, sy_w(cell, 0), sy_w(cell, 1), sy_w(ctx, 11), sy_w(ctx, 12), kind, i);
+          skip_depth = depth;
+        }
+        jodi action2 == SYN_HOOK_REMOVE {
+          dhoro r4: songkhya = sy12_event_range(visit, i, src_p, src_l, cell);
+          jodi r4 < 0 {
+            dhoro e8: bul = sy8_err(err, "hooks: node has no source span to remove");
+            ferot 0 - 1;
+          }
+          dhoro p4: songkhya = sy12_edit_push(edits, sy_w(cell, 0), sy_w(cell, 1), 0, 0, kind, i);
+          skip_depth = depth;
+        }
+      }
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+// Apply collected edits outermost-first; overlapping
+// inner edits are dropped. Writes result to out, returns
+// edits applied.
+kaj sy12_apply_edits(edits: songkhya, src_p: songkhya, src_l: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro n: songkhya = sy_w(edits, 1);
+  jodi n <= 0 {
+    dhoro z: songkhya = sy_jog_ptr(out, src_p, src_l);
+    ferot 0;
+  }
+  dhoro base: songkhya = sy_w(edits, 0);
+  // insertion sort by start asc, then end desc
+  dhoro bodlano a: songkhya = 1;
+  jotokkhon a < n {
+    dhoro bodlano b: songkhya = a;
+    jotokkhon b > 0 {
+      dhoro r1: songkhya = base + (b - 1) * 6 * 8;
+      dhoro r2: songkhya = base + b * 6 * 8;
+      dhoro bodlano swap: songkhya = 0;
+      jodi sy_w(r2, 0) < sy_w(r1, 0) { swap = 1; }
+      jodi sy_w(r2, 0) == sy_w(r1, 0) {
+        jodi sy_w(r2, 1) > sy_w(r1, 1) { swap = 1; }
+      }
+      jodi swap == 0 { b = 0; }
+      nahole {
+        dhoro bodlano w: songkhya = 0;
+        jotokkhon w < 6 {
+          dhoro tmp: songkhya = sy_w(r1, w);
+          dhoro s1: songkhya = sy_wset(r1, w, sy_w(r2, w));
+          dhoro s2: songkhya = sy_wset(r2, w, tmp);
+          w = w + 1;
+        }
+        b = b - 1;
+      }
+    }
+    a = a + 1;
+  }
+  dhoro bodlano applied: songkhya = 0;
+  dhoro bodlano pos: songkhya = 0;
+  dhoro bodlano covered_until: songkhya = 0 - 1;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = base + i * 6 * 8;
+    jodi sy_w(rec, 0) >= covered_until {
+      jodi sy_w(rec, 0) > pos {
+        dhoro z2: songkhya = sy_jog_ptr(out, src_p + pos, sy_w(rec, 0) - pos);
+      }
+      jodi sy_w(rec, 3) > 0 {
+        dhoro z3: songkhya = sy_jog_ptr(out, sy_w(rec, 2), sy_w(rec, 3));
+        dhoro sp: songkhya = sy_jog(out, " ");
+      }
+      pos = sy_w(rec, 1);
+      covered_until = sy_w(rec, 1);
+      applied = applied + 1;
+    }
+    i = i + 1;
+  }
+  jodi pos < src_l {
+    dhoro z4: songkhya = sy_jog_ptr(out, src_p + pos, src_l - pos);
+  }
+  ferot applied;
+}
+
+// ---- visit-mut / fold: token phase ----
+// state buf (6): 0 hooks_st 1 ctx 2 occurrence 3 edits
+//   4 stopped 5 error
+kaj sy12_tok_walk(hooks: &SynHooks, state: songkhya, stream: songkhya, depth: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(stream, 1) {
+    dhoro rec: songkhya = sy_tok_rec(stream, i);
+    dhoro bodlano handled: songkhya = 0;
+    jodi sy_w(state, 4) == 1 {
+      jodi sy_w(rec, 0) == SYN_TOK_GROUP {
+        dhoro gw: songkhya = sy9_mut_group_whole(state, out, rec);
+      } nahole {
+        dhoro ar: songkhya = sy9_mut_append_rec(out, rec);
+      }
+      handled = 1;
+    }
+    jodi handled == 0 {
+      dhoro kind: songkhya = sy9_tok_visit_kind(rec);
+      dhoro bodlano action: songkhya = SYN_HOOK_KEEP;
+      dhoro bodlano fire: songkhya = 0;
+      jodi syn_hooks_has(hooks, kind) { fire = 1; }
+      jodi syn_hooks_has(hooks, 0) { fire = 1; }
+      jodi fire == 1 {
+        dhoro ctx: songkhya = sy_w(state, 1);
+        dhoro z0: songkhya = sy_wset(ctx, 0, kind);
+        dhoro z1: songkhya = sy_wset(ctx, 1, depth);
+        dhoro z2: songkhya = sy_wset(ctx, 2, sy_w(state, 2));
+        dhoro z3: songkhya = sy_wset(ctx, 3, sy_w(rec, 1));
+        dhoro z4: songkhya = sy_wset(ctx, 4, sy_w(rec, 2));
+        dhoro z5: songkhya = sy_wset(ctx, 5, sy_w(rec, 1));
+        dhoro z6: songkhya = sy_wset(ctx, 6, sy_w(rec, 2));
+        dhoro z7: songkhya = sy_wset(ctx, 7, sy_w(rec, 5));
+        dhoro z8: songkhya = sy_wset(ctx, 8, sy_w(rec, 6));
+        dhoro z9: songkhya = sy_wset(ctx, 9, sy_w(rec, 0));
+        dhoro za: songkhya = sy_wset(ctx, 10, sy_w(rec, 9));
+        dhoro zb: songkhya = sy_wset(ctx, 11, 0);
+        dhoro zc: songkhya = sy_wset(ctx, 12, 0);
+        dhoro cell: songkhya = sy_buf(1);
+        dhoro occ: songkhya = sy_w(state, 2);
+        action = sy12_fire(hooks, kind, ctx, occ, cell);
+        jodi action == SYN_HOOK_ERROR {
+          dhoro ze: songkhya = sy_wset(state, 5, 1);
+          ferot 0 - 1;
+        }
+        jodi action == SYN_HOOK_STOP {
+          dhoro zs: songkhya = sy_wset(state, 4, 1);
+          jodi sy_w(rec, 0) == SYN_TOK_GROUP {
+            dhoro gw2: songkhya = sy9_mut_group_whole(state, out, rec);
+          } nahole {
+            dhoro ar2: songkhya = sy9_mut_append_rec(out, rec);
+          }
+          handled = 1;
+        }
+        jodi action == SYN_HOOK_REMOVE {
+          dhoro zd: songkhya = sy_wset(state, 3, sy_w(state, 3) + 1);
+          handled = 1;
+        }
+        jodi action == SYN_HOOK_REPLACE {
+          jodi sy_w(ctx, 12) <= 0 {
+            dhoro ze2: songkhya = sy_wset(state, 5, 1);
+            ferot 0 - 1;
+          }
+          dhoro ap: songkhya = sy9_mut_append(out, sy_w(ctx, 11), sy_w(ctx, 12));
+          dhoro zd2: songkhya = sy_wset(state, 3, sy_w(state, 3) + 1);
+          handled = 1;
+        }
+      }
+      dhoro zo: songkhya = sy_wset(state, 2, sy_w(state, 2) + 1);
+      jodi handled == 0 {
+        jodi sy_w(rec, 0) == SYN_TOK_GROUP {
+          jodi action == SYN_HOOK_SKIP {
+            dhoro gw3: songkhya = sy9_mut_group_whole(state, out, rec);
+          } nahole {
+            dhoro sp: songkhya = sy9_mut_space(out);
+            dhoro delim: songkhya = sy_w(rec, 9);
+            jodi delim == SYN_DELIM_PAREN { dhoro o1: songkhya = sy_jog(out, "("); }
+            jodi delim == SYN_DELIM_BRACKET { dhoro o2: songkhya = sy_jog(out, "["); }
+            jodi delim == SYN_DELIM_BRACE { dhoro o3: songkhya = sy_jog(out, "{"); }
+            dhoro rw: songkhya = sy12_tok_walk(hooks, state, sy_w(rec, 10), depth + 1, out);
+            jodi rw < 0 { ferot 0 - 1; }
+            jodi delim == SYN_DELIM_PAREN { dhoro c1: songkhya = sy_jog(out, ")"); }
+            jodi delim == SYN_DELIM_BRACKET { dhoro c2: songkhya = sy_jog(out, "]"); }
+            jodi delim == SYN_DELIM_BRACE { dhoro c3: songkhya = sy_jog(out, "}"); }
+          }
+        } nahole {
+          dhoro ar3: songkhya = sy9_mut_append_rec(out, rec);
+        }
+      }
+    }
+    i = i + 1;
+  }
+  ferot i;
+}
+// shared mut/fold flow: node phase edits, then token
+// phase, then reprint+reparse. reparse_mode is the
+// sy7_fold_finish mode. Returns total edits, or -1.
+kaj sy12_mut_text(hooks: &SynHooks, visit: &SynVisit, src_p: songkhya, src_l: songkhya, reparse_mode: songkhya, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  dhoro zstop: songkhya = sy_wset(hooks.st, 5, 0);
+  dhoro edits: songkhya = sy_buf(3);
+  dhoro np: songkhya = sy12_node_phase(hooks, visit, src_p, src_l, edits, err);
+  jodi np < 0 { ferot 0 - 1; }
+  dhoro bodlano text1: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano text1);
+  dhoro node_edits: songkhya = sy12_apply_edits(edits, src_p, src_l, &bodlano text1);
+  dhoro bodlano t1p: songkhya = 0;
+  onirapod { t1p = nijlekha_tottho_thikana(&text1); }
+  dhoro t1l: songkhya = nijlekha_doirgho(&text1);
+  dhoro stream: songkhya = sy7_tokenize(t1p, t1l);
+  jodi stream == 0 {
+    dhoro f: songkhya = nijlekha_mukto(&bodlano text1);
+    ferot sy7_fold_fail(err, "hooks: transformed source does not tokenize");
+  }
+  dhoro state: songkhya = sy_buf(6);
+  dhoro z0: songkhya = sy_wset(state, 0, hooks.st);
+  dhoro z1: songkhya = sy_wset(state, 1, sy12_ctx_new(sy_w(hooks.st, 0)));
+  jodi sy_w(hooks.st, 5) == 1 {
+    dhoro zs: songkhya = sy_wset(state, 4, 1);
+  }
+  dhoro bodlano text2: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano text2);
+  dhoro rw: songkhya = sy12_tok_walk(hooks, state, stream, 0, &bodlano text2);
+  dhoro f1: songkhya = nijlekha_mukto(&bodlano text1);
+  jodi rw < 0 {
+    dhoro f2: songkhya = nijlekha_mukto(&bodlano text2);
+    ferot sy7_fold_fail(err, "hooks: token hook returned error or replace without replacement");
+  }
+  dhoro bodlano t2p: songkhya = 0;
+  onirapod { t2p = nijlekha_tottho_thikana(&text2); }
+  dhoro ok: bul = sy7_fold_finish(t2p, nijlekha_doirgho(&text2), reparse_mode, out, err);
+  dhoro f3: songkhya = nijlekha_mukto(&bodlano text2);
+  jodi ok == mittha { ferot 0 - 1; }
+  err.st = 0;
+  dhoro total: songkhya = node_edits + sy_w(state, 3);
+  dhoro ze: songkhya = sy_wset(hooks.st, 4, sy_w(hooks.st, 4) + total);
+  ferot total;
+}
+kaj sy12_mut_check(hooks: &SynHooks, want_mode: songkhya, err: &bodlano SynError) -> bul {
+  jodi hooks.st == 0 {
+    dhoro e: bul = sy8_err(err, "hooks: empty handle");
+    ferot mittha;
+  }
+  jodi sy_w(hooks.st, 0) != want_mode {
+    dhoro e2: bul = sy8_err(err, "hooks: mode does not match entry point");
+    ferot mittha;
+  }
+  ferot sotto;
+}
+kaj sy12_mut_file(hooks: &SynHooks, file: &SynFile, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi file.st == 0 {
+    ferot sy7_fold_fail(err, "hooks: empty file handle");
+  }
+  jodi sy_w(file.st, 9) <= 0 {
+    err.st = 0;
+    ferot 0;
+  }
+  dhoro bodlano vis: SynVisit = syn_visit_file(file);
+  ferot sy12_mut_text(hooks, &vis, sy_w(file.st, 8), sy_w(file.st, 9), 0, out, err);
+}
+// Node entry: canonical print, reparse so event spans
+// match the printed source, then the shared flow.
+// visit_mode: 1 type 2 path 5 expr 6 pat (sy7_reparse).
+kaj sy12_mut_node(hooks: &SynHooks, node: songkhya, visit_mode: songkhya, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi node == 0 {
+    ferot sy7_fold_fail(err, "hooks: empty handle");
+  }
+  dhoro bodlano src: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano src);
+  dhoro a: songkhya = sy_node_print(node, &bodlano src);
+  dhoro bodlano sp: songkhya = 0;
+  onirapod { sp = nijlekha_tottho_thikana(&src); }
+  dhoro sl: songkhya = nijlekha_doirgho(&src);
+  dhoro fresh: songkhya = sy7_reparse(sp, sl, visit_mode);
+  dhoro v: songkhya = sy7_new();
+  jodi fresh != 0 {
+    jodi visit_mode == 5 { dhoro r: songkhya = sy7_expr(v, 0, fresh, 0); }
+    jodi visit_mode == 6 { dhoro r2: songkhya = sy7_pat(v, 0, fresh); }
+    jodi visit_mode == 1 { dhoro r3: songkhya = sy7_type(v, 0, fresh); }
+    jodi visit_mode == 2 { dhoro r4: songkhya = sy7_path(v, 0, fresh); }
+  }
+  dhoro bodlano vis: SynVisit = SynVisit { st: v };
+  dhoro result: songkhya = sy12_mut_text(hooks, &vis, sp, sl, visit_mode, out, err);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano src);
+  ferot result;
+}
+kaj sy12_mut_derive(hooks: &SynHooks, input: &SynDeriveInput, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi input.st == 0 {
+    ferot sy7_fold_fail(err, "hooks: empty handle");
+  }
+  dhoro bodlano src: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano src);
+  dhoro a: songkhya = sy6_print_derive(input.st, &bodlano src);
+  dhoro bodlano sp: songkhya = 0;
+  onirapod { sp = nijlekha_tottho_thikana(&src); }
+  dhoro sl: songkhya = nijlekha_doirgho(&src);
+  dhoro stream: songkhya = sy7_tokenize(sp, sl);
+  dhoro v: songkhya = sy7_new();
+  jodi stream != 0 {
+    dhoro p: songkhya = sy_sub_parser(stream, 0);
+    dhoro fresh: songkhya = sy6_parse_derive(p);
+    jodi fresh != 0 {
+      dhoro r: songkhya = sy7_derive(v, 0, fresh);
+    }
+  }
+  dhoro bodlano vis: SynVisit = SynVisit { st: v };
+  dhoro result: songkhya = sy12_mut_text(hooks, &vis, sp, sl, 11, out, err);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano src);
+  ferot result;
+}
+kaj sy12_mut_meta(hooks: &SynHooks, meta: &SynMeta, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi meta.st == 0 {
+    ferot sy7_fold_fail(err, "hooks: empty handle");
+  }
+  // No meta visit stream exists; node phase is empty and
+  // token-kind hooks still fire. Documented deviation.
+  dhoro bodlano vis: SynVisit = SynVisit { st: sy7_new() };
+  ferot sy12_mut_text(hooks, &vis, sy_w(meta.st, 5), sy_w(meta.st, 6), 12, out, err);
+}
+// ---- public visit-mut entry points ----
+kaj syn_hooks_visit_mut_file(hooks: &SynHooks, file: &SynFile, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_file(hooks, file, out, err);
+}
+kaj syn_hooks_visit_mut_expr(hooks: &SynHooks, expr: &SynExpr, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, expr.st, 5, out, err);
+}
+kaj syn_hooks_visit_mut_pat(hooks: &SynHooks, pat: &SynPat, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, pat.st, 6, out, err);
+}
+kaj syn_hooks_visit_mut_type(hooks: &SynHooks, ty: &SynType, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, ty.st, 1, out, err);
+}
+kaj syn_hooks_visit_mut_path(hooks: &SynHooks, path: &SynPath, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, path.st, 2, out, err);
+}
+kaj syn_hooks_visit_mut_derive_input(hooks: &SynHooks, input: &SynDeriveInput, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_derive(hooks, input, out, err);
+}
+kaj syn_hooks_visit_mut_meta(hooks: &SynHooks, meta: &SynMeta, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_VISIT_MUT, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_meta(hooks, meta, out, err);
+}
+// ---- public fold entry points ----
+kaj syn_hooks_fold_file(hooks: &SynHooks, file: &SynFile, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_file(hooks, file, out, err);
+}
+kaj syn_hooks_fold_expr(hooks: &SynHooks, expr: &SynExpr, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, expr.st, 5, out, err);
+}
+kaj syn_hooks_fold_pat(hooks: &SynHooks, pat: &SynPat, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, pat.st, 6, out, err);
+}
+kaj syn_hooks_fold_type(hooks: &SynHooks, ty: &SynType, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, ty.st, 1, out, err);
+}
+kaj syn_hooks_fold_path(hooks: &SynHooks, path: &SynPath, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_node(hooks, path.st, 2, out, err);
+}
+kaj syn_hooks_fold_derive_input(hooks: &SynHooks, input: &SynDeriveInput, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_derive(hooks, input, out, err);
+}
+kaj syn_hooks_fold_meta(hooks: &SynHooks, meta: &SynMeta, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  jodi sy12_mut_check(hooks, SYN_HOOKS_FOLD, err) == mittha { ferot 0 - 1; }
+  ferot sy12_mut_meta(hooks, meta, out, err);
+}
+kaj syn_hooks_fold_bodlao_expr(hooks: &SynHooks, expr: &SynExpr, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  ferot syn_hooks_fold_expr(hooks, expr, out, err);
+}
+কাজ সিন_হুক_ফোল্ড_এক্সপ্র(hooks: &SynHooks, expr: &SynExpr, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
+  ferot syn_hooks_fold_expr(hooks, expr, out, err);
+}

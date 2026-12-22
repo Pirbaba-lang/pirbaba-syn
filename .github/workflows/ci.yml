@@ -145,6 +145,12 @@ jobs:
           PIRBABA_DUMP: tools/dump/syn-dump
           QUOTE_OUT: /tmp/quote-out
         run: sh scripts/quote_compare.sh
+      - name: Differential hook cases (per-node registry, Step 12)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          HOOK_OUT: /tmp/hook-out
+        run: sh scripts/hook_compare.sh
       - name: Upload diff/fuzz dumps on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -156,6 +162,7 @@ jobs:
             /tmp/fuzz-out/grammar/manifest.tsv
             /tmp/fuzz-out/mutation/manifest.tsv
             /tmp/quote-out
+            /tmp/hook-out
           if-no-files-found: ignore
 
   # SY1 probe (not a required gate): does the ORIGINAL

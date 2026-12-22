@@ -465,3 +465,12 @@ demo/cases: alloc/io/string) and method trims
 (per-kind bind methods folded into bind_as/
 bind_list_as). Not re-filed as new; CL36 already with
 the creator chat.
+
+## Step 12 (2026-12-22): per-node hook registry
+
+No new compiler/stdlib problems. The registry is a plain
+word-buffer table (192 kind slots x code+env) with free
+functions only: impl-method count 475 before and after,
+so the inherited CL36 cap was not approached. SY1 split
+workaround kept deferred; SY2 define-callee-first kept
+(fix not in 0.13.1). Inherited CL1/CL36/CL45 unchanged.

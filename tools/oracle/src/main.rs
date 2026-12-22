@@ -3034,10 +3034,249 @@ fn quote_cases() -> String {
     out
 }
 
+
+// Step 12 per-node hook differential cases: real syn
+// Visit / VisitMut / Fold impls overriding selected
+// per-node methods. The Pirbaba dump prints the same lines
+// from the SynHooks registry; scripts/hook_compare.sh diffs
+// them byte for byte. Result text is space-stripped on both
+// sides (token spacing normalization, docs/DIFF.md).
+fn hook_strip(s: String) -> String {
+    s.chars().filter(|c| *c != ' ').collect()
+}
+
+fn hook_cases() -> String {
+    let mut out = String::new();
+    // visit: count expr_binary + item_fn
+    {
+        #[derive(Default)]
+        struct V {
+            binary: usize,
+            item_fn: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for V {
+            fn visit_expr_binary(&mut self, node: &'ast ExprBinary) {
+                self.binary += 1;
+                visit::visit_expr_binary(self, node);
+            }
+            fn visit_item_fn(&mut self, node: &'ast ItemFn) {
+                self.item_fn += 1;
+                visit::visit_item_fn(self, node);
+            }
+        }
+        let file: File = syn::parse_str("fn f() { x + 1 } fn g() { y * 2 }").unwrap();
+        let mut v = V::default();
+        visit::Visit::visit_file(&mut v, &file);
+        let _ = writeln!(out, "HOOK visit-binary-count {}", v.binary);
+        let _ = writeln!(out, "HOOK visit-item-fn-count {}", v.item_fn);
+    }
+    // visit: skip expr subtree, count remaining idents
+    {
+        #[derive(Default)]
+        struct V {
+            ident: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for V {
+            fn visit_expr(&mut self, _node: &'ast Expr) {}
+            fn visit_ident(&mut self, _node: &'ast Ident) {
+                self.ident += 1;
+            }
+        }
+        let file: File = syn::parse_str("fn f() { x + 1 } fn g() { y }").unwrap();
+        let mut v = V::default();
+        visit::Visit::visit_file(&mut v, &file);
+        let _ = writeln!(out, "HOOK visit-ident-skip-expr {}", v.ident);
+    }
+    // visit: attribute + meta_list counts
+    {
+        #[derive(Default)]
+        struct V {
+            attribute: usize,
+            meta_list: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for V {
+            fn visit_attribute(&mut self, node: &'ast Attribute) {
+                self.attribute += 1;
+                visit::visit_attribute(self, node);
+            }
+            fn visit_meta_list(&mut self, node: &'ast MetaList) {
+                self.meta_list += 1;
+                visit::visit_meta_list(self, node);
+            }
+        }
+        let file: File = syn::parse_str("#[derive(Debug, Clone)] struct S;").unwrap();
+        let mut v = V::default();
+        visit::Visit::visit_file(&mut v, &file);
+        let _ = writeln!(out, "HOOK visit-attribute-count {}", v.attribute);
+        let _ = writeln!(out, "HOOK visit-meta-list-count {}", v.meta_list);
+    }
+    // visit: lifetime count
+    {
+        #[derive(Default)]
+        struct V {
+            lifetime: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for V {
+            fn visit_lifetime(&mut self, _node: &'ast Lifetime) {
+                self.lifetime += 1;
+            }
+        }
+        let file: File = syn::parse_str("fn f<'a>(x: &'a str) -> &'a str { x }").unwrap();
+        let mut v = V::default();
+        visit::Visit::visit_file(&mut v, &file);
+        let _ = writeln!(out, "HOOK visit-lifetime-count {}", v.lifetime);
+    }
+    // visit: nested binary, recurse vs skip
+    {
+        #[derive(Default)]
+        struct VR {
+            binary: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for VR {
+            fn visit_expr_binary(&mut self, node: &'ast ExprBinary) {
+                self.binary += 1;
+                visit::visit_expr_binary(self, node);
+            }
+        }
+        #[derive(Default)]
+        struct VS {
+            binary: usize,
+        }
+        impl<'ast> visit::Visit<'ast> for VS {
+            fn visit_expr_binary(&mut self, _node: &'ast ExprBinary) {
+                self.binary += 1;
+            }
+        }
+        let expr: Expr = syn::parse_str("a + b * c").unwrap();
+        let mut vr = VR::default();
+        visit::Visit::visit_expr(&mut vr, &expr);
+        let _ = writeln!(out, "HOOK visit-binary-nested {}", vr.binary);
+        let mut vs = VS::default();
+        visit::Visit::visit_expr(&mut vs, &expr);
+        let _ = writeln!(out, "HOOK visit-binary-skip-nested {}", vs.binary);
+    }
+    // visit_mut: ident rename
+    {
+        struct M;
+        impl visit_mut::VisitMut for M {
+            fn visit_ident_mut(&mut self, node: &mut Ident) {
+                if node == "x" {
+                    *node = Ident::new("y", node.span());
+                }
+            }
+        }
+        let mut expr: Expr = syn::parse_str("x + x * 2").unwrap();
+        visit_mut::VisitMut::visit_expr_mut(&mut M, &mut expr);
+        let _ = writeln!(out, "HOOK mut-ident-rename {}", hook_strip(expr.to_token_stream().to_string()));
+    }
+    // visit_mut: attributes clear
+    {
+        struct M;
+        impl visit_mut::VisitMut for M {
+            fn visit_attributes_mut(&mut self, node: &mut Vec<Attribute>) {
+                node.clear();
+            }
+        }
+        let mut file: File = syn::parse_str("#[inline] fn f() {}").unwrap();
+        visit_mut::VisitMut::visit_file_mut(&mut M, &mut file);
+        let _ = writeln!(out, "HOOK mut-attributes-remove {}", hook_strip(file.to_token_stream().to_string()));
+    }
+    // visit_mut: expr_binary replace
+    {
+        struct M;
+        impl visit_mut::VisitMut for M {
+            fn visit_expr_binary_mut(&mut self, node: &mut ExprBinary) {
+                let _ = node;
+            }
+            fn visit_expr_mut(&mut self, node: &mut Expr) {
+                if matches!(node, Expr::Binary(_)) {
+                    *node = syn::parse_quote!(z);
+                    return;
+                }
+                visit_mut::visit_expr_mut(self, node);
+            }
+        }
+        let mut file: File = syn::parse_str("fn f() -> i32 { a + b }").unwrap();
+        visit_mut::VisitMut::visit_file_mut(&mut M, &mut file);
+        let _ = writeln!(out, "HOOK mut-binary-replace {}", hook_strip(file.to_token_stream().to_string()));
+    }
+    // visit_mut: lifetime rename
+    {
+        struct M;
+        impl visit_mut::VisitMut for M {
+            fn visit_lifetime_mut(&mut self, node: &mut Lifetime) {
+                if node.ident == "a" {
+                    node.ident = Ident::new("b", node.ident.span());
+                }
+            }
+        }
+        let mut ty: Type = syn::parse_str("&'a str").unwrap();
+        visit_mut::VisitMut::visit_type_mut(&mut M, &mut ty);
+        let _ = writeln!(out, "HOOK mut-lifetime-rename {}", hook_strip(ty.to_token_stream().to_string()));
+    }
+    // fold: lit_int transform
+    {
+        struct F;
+        impl fold::Fold for F {
+            fn fold_lit_int(&mut self, _node: LitInt) -> LitInt {
+                syn::parse_quote!(42)
+            }
+        }
+        let expr: Expr = syn::parse_str("x * 2 + 3").unwrap();
+        let folded = fold::Fold::fold_expr(&mut F, expr);
+        let _ = writeln!(out, "HOOK fold-lit-int {}", hook_strip(folded.to_token_stream().to_string()));
+    }
+    // fold: expr_call transform
+    {
+        struct F;
+        impl fold::Fold for F {
+            fn fold_expr_call(&mut self, _node: ExprCall) -> ExprCall {
+                syn::parse_quote!(g())
+            }
+        }
+        let expr: Expr = syn::parse_str("f(x) + y").unwrap();
+        let folded = fold::Fold::fold_expr(&mut F, expr);
+        let _ = writeln!(out, "HOOK fold-expr-call {}", hook_strip(folded.to_token_stream().to_string()));
+    }
+    // fold: ident rename in type
+    {
+        struct F;
+        impl fold::Fold for F {
+            fn fold_ident(&mut self, node: Ident) -> Ident {
+                if node == "x" {
+                    Ident::new("y", node.span())
+                } else {
+                    node
+                }
+            }
+        }
+        let ty: Type = syn::parse_str("Vec<x>").unwrap();
+        let folded = fold::Fold::fold_type(&mut F, ty);
+        let _ = writeln!(out, "HOOK fold-ident-rename {}", hook_strip(folded.to_token_stream().to_string()));
+    }
+    // fold: attributes clear
+    {
+        struct F;
+        impl fold::Fold for F {
+            fn fold_attributes(&mut self, _node: Vec<Attribute>) -> Vec<Attribute> {
+                Vec::new()
+            }
+        }
+        let file: File = syn::parse_str("#[inline] fn f() {}").unwrap();
+        let folded = fold::Fold::fold_file(&mut F, file);
+        let _ = writeln!(out, "HOOK fold-attributes-remove {}", hook_strip(folded.to_token_stream().to_string()));
+    }
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 2 && args[1] == "--quote-cases" {
         print!("{}", quote_cases());
+        return;
+    }
+    if args.len() == 2 && args[1] == "--hook-cases" {
+        print!("{}", hook_cases());
         return;
     }
     if args.len() != 2 {

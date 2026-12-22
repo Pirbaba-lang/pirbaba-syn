@@ -177,6 +177,32 @@ kaj step11_demo(err: &bodlano SynError) -> songkhya {
   dhoro q5: songkhya = chhapao_line("");
   ferot 0;
 }
+// Step 12: per-node hook registry.
+kaj demo_hook_keep(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  ferot SYN_HOOK_KEEP;
+}
+kaj demo_hook_lit(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
+  dhoro r: bul = syn_hook_ctx_replace(ctx, "42");
+  ferot SYN_HOOK_REPLACE;
+}
+kaj step12_demo(err: &bodlano SynError) -> songkhya {
+  dhoro bodlano file: SynFile = syn_parse_file("fn f() { x + 1 } fn g() { y * 2 }", err);
+  dhoro bodlano vh: SynHooks = syn_hooks_visit_new();
+  dhoro on1: bul = syn_hooks_on_name(&vh, "visit_expr_binary", demo_hook_keep);
+  dhoro run1: songkhya = syn_hooks_visit_file(&vh, &file, err);
+  dhoro bodlano fh: SynHooks = syn_hooks_fold_new();
+  dhoro on2: bul = syn_hooks_on_name(&fh, "fold_lit_int", demo_hook_lit);
+  dhoro bodlano expr: SynExpr = syn_parse_expr("x * 2", err);
+  dhoro bodlano text: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano text);
+  dhoro edits: songkhya = syn_hooks_fold_expr(&fh, &expr, &bodlano text, err);
+  dhoro q1: songkhya = chhapao("step12: binary=");
+  dhoro q2: songkhya = print_num(syn_hooks_fired(&vh));
+  dhoro q3: songkhya = chhapao(" fold=");
+  dhoro q4: songkhya = nijlekha_chhapao(&text);
+  dhoro q5: songkhya = chhapao_line("");
+  ferot 0;
+}
 kaj mul() -> songkhya {
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano file: SynFile = syn_parse_file("use std::fmt::Debug;\n/// A point in 2D.\n#[derive(Debug)]\npub struct Point { pub x: f64, pub y: f64 }\nimpl Point { pub fn len(&self) -> f64 { 0.0 } }\npub enum Shape { Circle(f64), None }\n", &bodlano err);
@@ -263,6 +289,7 @@ kaj mul() -> songkhya {
   dhoro md: songkhya = meta_demo(&bodlano err);
   dhoro sd: songkhya = step9_demo(&bodlano err);
   dhoro sd11: songkhya = step11_demo(&bodlano err);
+  dhoro sd12: songkhya = step12_demo(&bodlano err);
   jodi vf != 0 { ferot vf; }
   ferot 0;
 }

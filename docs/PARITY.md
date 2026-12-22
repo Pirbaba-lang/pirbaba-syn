@@ -64,7 +64,7 @@ lines, oracle 2,047 lines of Rust).
 | Stmt/Block | `Stmt`, `Block`, `Local` | PARTIAL | All 4 `Stmt` variants (local with let-else + type ascription, item, expr with semi flag, macro: brace, or paren/bracket with semi) + `Block`; item statements print token-spaced text; inner block attrs counted, not kept |
 | DeriveInput | `DeriveInput`, `Data`, `Fields`, `Variant`, `split_for_impl` | PARTIAL | `syn_parse_derive_input` (struct/enum/union only, upstream data rules) + `SynItem::derive_input()`; data/fields kind, semi token, field/variant attrs/vis/types/defaults/discriminants, derive-path extraction, canonical print, split impl/ty/turbofish/where; attr records are path/tokens/meta, not structured `Meta`; see Step 6 deviations |
 | Punctuated | `Punctuated<T,P>` | PARTIAL | Indexed access over params/args/bounds/elems/predicates; no iterator protocol, trailing punct not exposed |
-| visit / visit-mut / fold | generated traversal traits (189 `visit_*`, 190 `visit_*_mut`, 191 `fold_*` methods) | PARTIAL | Step 7 event stream (187/189 kinds emitted; Frontmatter + TypeGroup/ExprGroup cannot arise from source, upstream included). Step 9 hooks: `syn_visit_each` (early stop + subtree pruning) and `syn_visit_prune` over the event stream with a `kaj(ctx, index, kind)` callback; visit-mut/fold token callback walk (`syn_visit_mut_*`, `syn_fold_hook_*` for file/expr/pat/type/path/derive_input/meta; keep/skip-group/replace/remove/stop/error, ctx classified by visit kind, reprint+reparse) + lifetime rename + meta ident rename. Deviation: one hook with kind in ctx, not 189 per-node methods; token-level mutation, macro tokens walked (upstream fold/visit_mut do not descend). Differential VISITMUT counts/hash vs real `syn::visit_mut` exact on corpus |
+| visit / visit-mut / fold | generated traversal traits (189 `visit_*`, 190 `visit_*_mut`, 191 `fold_*` methods) | PARTIAL | Step 7 event stream (187/189 kinds emitted; Frontmatter + TypeGroup/ExprGroup cannot arise from source, upstream included). Step 9 hooks: `syn_visit_each` (early stop + subtree pruning) and `syn_visit_prune` over the event stream with a `kaj(ctx, index, kind)` callback; visit-mut/fold token callback walk (`syn_visit_mut_*`, `syn_fold_hook_*` for file/expr/pat/type/path/derive_input/meta; keep/skip-group/replace/remove/stop/error, ctx classified by visit kind, reprint+reparse) + lifetime rename + meta ident rename. Step 12 per-node hook registry (SynHooks): one callback per kind id or upstream method name, registrable visit 189/189, visit_mut 190/190, fold 191/191, zero new impl methods; deviations: registry vs trait methods, source-range edit surgery, node hooks before token hooks, Vec never fires, macro tokens walked. Differential VISITMUT counts/hash vs real `syn::visit_mut` exact on corpus |
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
 | parse_quote / custom_keyword / custom_punctuation | macros | PARTIAL | Step 11 runtime equivalents: `SynQuote` template handle (#name placeholders, repetition `#(#items),*`/`;*`/`*`/`+`/`?`, typed scalar+list bindings, render + parse as expr/type/pat/path/generics/bound/stmt/block/lit/meta/attribute/use-tree/derive-input/file/item, spanned error shift) and `SynCustomKeyword`/`SynCustomPunctuation` over a `SynParseInput` cursor (exact-ident peek, Joint punct peek, upstream `expected` messages, partial operator consumption). Deviations: parse failure is a positioned SynError, never upstream parse_quote! panic; binding values are token text; nested repetition rejected; spans template-relative |
 | meta structured parsing | `Meta` helpers, `parse_args`, `LitStr::parse` | PARTIAL | Step 8: `syn_parse_meta`/`syn_parse_attribute`, `list_count`/`list_item` (Punctuated<Meta, Comma> shape), `parse_args_expr/type/lit/path` + path-list, `require_path_only/list/name_value` (upstream messages), `syn_lit_parse_expr/type/path/meta`; Step 9 `SynMetaIter` (next/remaining/reset, early stop) + `syn_meta_parse_nested` callback (stop/error actions, recurse for nested lists); no user `Parse` impls |
@@ -472,11 +472,46 @@ Remaining PARTIAL/MISSING: per-node fold/visit-mut hooks
 extra-traits; feature flags; strict accept/reject parity
 not claimed.
 
-## Step 12 candidates (user gate)
+## Step 12: per-node hook registry
+
+Package 0.12.0, Pirbaba 0.13.1. The last big PARTIAL —
+one hook with kind in ctx instead of upstream's per-node
+trait methods — is replaced by a registry table
+(`SynHooks`): one raw callback per kind id, registered
+by `SYN_VISIT_*` constant or upstream method name
+(`visit_expr_binary` / `visit_ident_mut` /
+`fold_lit_int` / bare suffix), with the kind<->name
+table exposed (`syn_hook_method_name`,
+`syn_hook_kind_from_name`, `lit_cstr`/`qself`
+spellings). Zero new impl methods (475 before and
+after; CL36 budget untouched) — every entry point is a
+free function. Registrable coverage: visit 189/189,
+visit_mut 190/190 (189 + Attributes), fold 191/191
+(189 + Attributes + Vec). Emitted from source: 187 node
+kinds (Frontmatter + Group kinds cannot arise, upstream
+included) plus Attributes synthesised once per
+consecutive attribute list in mut/fold mode; Vec is
+registrable but never fires. Semantics: pre-order
+firing where upstream's method would be entered, KEEP
+recurses, SKIP does not descend, STOP/ERROR extensions,
+same-kind re-register replaces, wrapper+variant both
+fire. Visit runs over the event stream; visit-mut/fold
+run node phase (source-range REPLACE/REMOVE edits,
+outermost wins) then token phase (Ident/Lifetime/Lit
+kinds/TokenStream/doc/punctuation), reprint+reparse,
+edits counted. Deviations: registry table vs trait
+methods; source-range surgery (subtree extent + one
+closing delimiter) vs AST substitution; node hooks
+before token hooks; meta entry token-phase only; macro
+tokens walked. Differential: 16 hook cases vs real syn
+per-node overrides (`--hook-cases`,
+`scripts/hook_compare.sh`, no allowlist).
+
+## Step 13 candidates (user gate)
 
 1. 1.0 readiness audit (honest DONE/PARTIAL/MISSING
    against a 1.0 bar, API freeze list, docs/API.md
    completeness, fresh-install consumer proof).
 2. Freeze + registry publish/signing (needs the
    user's explicit gate; signing seed is his).
-3. Per-node fold/visit-mut hooks.
+3. SY2 re-pin when the fix release lands.

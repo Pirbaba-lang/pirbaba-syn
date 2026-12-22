@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.12.0 — Step 12: per-node hook registry (2026-12-22)
+
+- `SynHooks` registry table: upstream's per-node
+  traversal methods (Visit 189, VisitMut 190, Fold 191)
+  as one callback per kind id, registered by
+  `SYN_VISIT_*` constant (1..189), `SYN_HOOK_ATTRIBUTES`
+  (190, mut/fold), `SYN_HOOK_VEC` (191, fold), catch-all
+  0, or upstream method name (`visit_expr_binary`,
+  `visit_ident_mut`, `fold_lit_int`, bare suffix) via
+  `syn_hooks_on` / `syn_hooks_on_name`; kind<->name
+  table exposed (`syn_hook_method_name`,
+  `syn_hook_kind_from_name`). Same-kind re-register
+  replaces; off/has/count/clear/fired/edits accessors.
+  Zero new impl methods (475 before and after, CL36).
+- Visit dispatch over the event stream
+  (`syn_hooks_run_visit`, `syn_hooks_visit_file/expr`):
+  pre-order firing, SKIP prunes, STOP/ERROR extensions.
+- Visit-mut/fold dispatch
+  (`syn_hooks_visit_mut_*`, `syn_hooks_fold_*` for
+  file/expr/pat/type/path/derive_input/meta): node phase
+  over the event stream with source-range REPLACE/REMOVE
+  edits (outermost wins, Attributes hook once per
+  attribute list), then token phase for
+  Ident/Lifetime/Lit kinds/TokenStream/doc/punctuation;
+  reprint+reparse validation, edits counted.
+  Deviations: registry vs trait methods, source-range
+  surgery vs AST substitution, node hooks before token
+  hooks, Vec registrable but never fires, meta entry
+  token-phase only, macro tokens walked.
+- Differential: 16 hook cases vs real syn per-node
+  overrides (`--hook-cases` on both dumpers,
+  `scripts/hook_compare.sh`, no allowlist) in the CI
+  differential job; corpus/fuzz/quote gates unchanged.
+- +48 in-binary cases (1134 -> 1182), demo step12 line
+  (run_tests 17 -> 18 checks).
+
 ## 0.11.0 — Step 11: parse_quote / custom tokens (2026-12-22)
 
 - `SynQuote` template handle, the runtime equivalent of
