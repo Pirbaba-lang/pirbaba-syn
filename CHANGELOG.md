@@ -30,7 +30,21 @@
   `run_tests.sh` 14 -> 15 checks. SY2 workaround kept
   (fix not in 0.13.1); SY1 split workaround kept
   (safe-but-deferred, see 0.7.1).
-- Verdict: pending CI (filled in by the docs commit).
+- Verdict (CI run 51083668424, commit fa8a299, all
+  three jobs green, Pirbaba 0.13.1): in-binary cases
+  PASS 994/994 (932 + 62), `run_tests.sh` 15/15,
+  differential exact 96 / allowlisted 0 / divergent 0
+  (corpus 96 files / 38,508 lines / 1,241,187 bytes,
+  META subtree included), SY1 probe builds-and-runs
+  exit 0. Library 14,549 lines. Fix rounds were ours:
+  moved-handle returns, doc attr-form detection
+  (`#[doc(hidden)]` is Meta::List, not a doc comment —
+  14 divergent files, all that class), one test
+  expectation (doc body has no leading space).
+  `#[doc = "..."]` literal form is unit-tested but not
+  in the corpus snippet: proc-macro2 tokenizes it as a
+  doc token, our lexer does not (token-layer
+  deviation, documented).
 
 ## 0.7.1 — Pirbaba 0.13.1 re-pin slice (2026-12-22)
 

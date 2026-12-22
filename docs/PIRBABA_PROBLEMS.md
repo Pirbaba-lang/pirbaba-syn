@@ -388,3 +388,21 @@ Inherited CL1/CL36/CL45 unchanged.
 - Workaround: define the callee before the caller in
   the impl block. In place for `SynVisit`
   (`text()` before `name()`).
+
+## Step 8
+
+Meta structured parsing on Pirbaba 0.13.1 (re-pinned
+before this step; SY1 fix release). No new
+compiler/stdlib problems. SY2 workaround kept
+(define-callee-first; fix in flight on pirbaba-lang
+main, not in 0.13.1). SY1 split workaround kept
+(safe-but-deferred; original unsplit shape proven
+builds-and-runs on 0.13.1 in the re-pin slice).
+Own bugs fixed in-step: moved-handle returns in the
+LitStr::parse fns, doc attr-form detection
+(`#[doc(hidden)]` / `#[doc(html_root_url = ...)]` are
+Meta::List, not doc comments). CI green run
+51083668424, commit fa8a299, all three jobs: cases
+PASS 994/994, run_tests 15/15, differential exact 96 /
+allowlisted 0 / divergent 0 (META subtree, corpus 96
+files). Inherited CL1/CL36/CL45 unchanged.

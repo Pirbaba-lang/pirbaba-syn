@@ -368,3 +368,24 @@ function, 40-branch else-if chain) instead of the
 earlier sequential-if synthetic probe. Differential
 corpus and counts are unchanged by the re-pin; the
 verdict is recorded in the CHANGELOG 0.7.1 entry.
+
+## Step 8 META subtree
+
+Every ATTR now carries a META subtree after its spec
+children: `META <Path|List|NameValue> delim=<paren|
+bracket|brace|none> style=<outer|inner>`, then for
+lists the nested items recursively (`META_ITEM <path>
+<kind> delim=<...>`, name-value items with a
+`META_VALUE <ExprKind>` child), parsed as
+Punctuated<Meta, Comma> on both sides
+(`META_ITEMS_ERROR` on failure). Corpus snippet 29
+(meta shapes: qualified/leading-colon attr paths,
+bracket/brace delimiters, cfg_attr nesting, repr
+align, empty list, trailing comma, unsafe) joins the
+corpus: 96 files. Measured (CI run 51083668424,
+Pirbaba 0.13.1): exact 96 / allowlisted 0 /
+divergent 0. Normalization note: `#[doc = "..."]`
+literal form is not in the corpus — proc-macro2
+tokenizes it as a doc token, the Pirbaba lexer emits
+`#` + bracket group (token-layer deviation); the meta
+layer handles it and it is unit-tested.
