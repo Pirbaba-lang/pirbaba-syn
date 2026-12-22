@@ -2035,19 +2035,17 @@ kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
   }
   ferot 0;
 }
-// Step 3 wrapper: also keep the structured Expr (node 6)
-// for const arguments / defaults when the captured range
-// parses as exactly one expression.
+// Step 3 wrapper: also keep the structured Expr (node
+// word 23, the spare word) for const arguments / defaults
+// when the captured range parses as exactly one
+// expression. child1 stays the type node (const param
+// type / assoc value), so it must not be overwritten.
 kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
   dhoro start: songkhya = sy_w(p, 1);
   dhoro r: songkhya = sy_parse_const_arg_text_inner(p, node);
   jodi r == 1 {
-    // assoc-const binding nodes (kind 35) keep child1 free:
-    // SynPath::arg_type reads it as a type node there
-    jodi sy_w(node, 0) != 35 {
-      dhoro ce: songkhya = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
-      jodi ce != 0 { dhoro z6: songkhya = sy_wset(node, 6, ce); }
-    }
+    dhoro ce: songkhya = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
+    jodi ce != 0 { dhoro z23: songkhya = sy_wset(node, 23, ce); }
   }
   ferot r;
 }
@@ -3366,6 +3364,10 @@ kaj sy_split_members(item: songkhya, child: songkhya, mode: songkhya) -> songkhy
   // angle depth so commas inside generic arguments
   // (HashMap<K, V> fields) do not split members
   dhoro bodlano angle: songkhya = 0;
+  // variant mode (3): after `=` the discriminant is an
+  // expression, so `<<`/`>>`/`<`/`>` are operators, not
+  // generic angles (turbofish `::<...>` still counts)
+  dhoro bodlano eq_seen: songkhya = 0;
   jotokkhon i <= n {
     dhoro bodlano at_end: songkhya = 0;
     jodi i == n { at_end = 1; }
@@ -3376,11 +3378,27 @@ kaj sy_split_members(item: songkhya, child: songkhya, mode: songkhya) -> songkhy
         jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ",") {
           jodi angle == 0 { is_comma = 1; }
         }
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "<") { angle = angle + 1; }
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "<<") { angle = angle + 2; }
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ">") { angle = angle - 1; }
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ">>") { angle = angle - 2; }
-        jodi angle < 0 { angle = 0; }
+        jodi mode == 3 {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "=") {
+            jodi angle == 0 { eq_seen = 1; }
+          }
+        }
+        dhoro bodlano count_angle: songkhya = 1;
+        jodi eq_seen == 1 {
+          count_angle = 0;
+          jodi i > start {
+            dhoro prev: songkhya = sy_tok_rec(child, i - 1);
+            jodi sy_eq_lekha(sy_w(prev, 1), sy_w(prev, 2), "::") { count_angle = 1; }
+          }
+          jodi angle > 0 { count_angle = 1; }
+        }
+        jodi count_angle == 1 {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "<") { angle = angle + 1; }
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "<<") { angle = angle + 2; }
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ">") { angle = angle - 1; }
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ">>") { angle = angle - 2; }
+          jodi angle < 0 { angle = 0; }
+        }
       }
     }
     jodi at_end == 1 { is_comma = 1; }
@@ -3392,6 +3410,8 @@ kaj sy_split_members(item: songkhya, child: songkhya, mode: songkhya) -> songkhy
         }
       }
       start = i + 1;
+      eq_seen = 0;
+      angle = 0;
     }
     i = i + 1;
   }
@@ -4797,6 +4817,13 @@ bastobayon SynPath {
     jodi sy_w(arg, 0) == 32 { ferot SynType { st: sy_w(arg, 6) }; }
     jodi sy_w(arg, 0) == 34 { ferot SynType { st: sy_w(arg, 6) }; }
     ferot SynType { st: 0 };
+  }
+  // const generic argument as structured Expr (Step 3)
+  kaj arg_expr(&ami, i: songkhya, j: songkhya) -> SynExpr {
+    dhoro seg: songkhya = sy_node_at(ami.st, i);
+    dhoro arg: songkhya = sy_node_at(seg, j);
+    jodi arg == 0 { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(arg, 23) };
   }
   kaj arg_bound_count(&ami, i: songkhya, j: songkhya) -> songkhya {
     dhoro seg: songkhya = sy_node_at(ami.st, i);

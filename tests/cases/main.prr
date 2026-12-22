@@ -494,7 +494,7 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("ty array", ty_print("[u8; 3]", &bodlano err, &bodlano out), SYN_TYPE_ARRAY);
   total = total + 1; pass = pass + eq_text("ty array print", &out, "[u8; 3]");
   total = total + 1; pass = pass + eq_num("ty array expr len", ty_print("[u8; {1 + 2}]", &bodlano err, &bodlano out), SYN_TYPE_ARRAY);
-  total = total + 1; pass = pass + eq_text("ty array len print", &out, "[u8; {1 + 2}]");
+  total = total + 1; pass = pass + eq_text("ty array len print", &out, "[u8; { 1 + 2 }]");
   total = total + 1; pass = pass + eq_num("ty tuple unit", ty_print("()", &bodlano err, &bodlano out), SYN_TYPE_TUPLE);
   total = total + 1; pass = pass + eq_text("ty unit print", &out, "()");
   total = total + 1; pass = pass + eq_num("ty tuple one", ty_print("(A,)", &bodlano err, &bodlano out), SYN_TYPE_TUPLE);
@@ -1062,6 +1062,10 @@ kaj mul() -> songkhya {
   dhoro zi23: songkhya = nijlekha_khali(&bodlano out);
   dhoro arrp: songkhya = arrty.to_string(&bodlano out);
   total = total + 1; pass = pass + eq_text("array len print", &out, "[u8; N + 1]");
+  dhoro bodlano cgty: SynType = syn_parse_type("Foo<{1 + 2}>", &bodlano err);
+  dhoro bodlano cgpath: SynPath = cgty.path();
+  dhoro bodlano cgexpr: SynExpr = cgpath.arg_expr(0, 0);
+  total = total + 1; pass = pass + eq_num("const generic arg expr", cgexpr.kind(), SYN_EXPR_BLOCK);
 
   // ---- Step 3: trilingual entry points + kind names ----
   dhoro bodlano ebl: SynExpr = syn_expr_parse_koro("a + b", &bodlano err);
