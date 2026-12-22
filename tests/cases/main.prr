@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-7. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-8. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -707,6 +707,164 @@ kaj fold_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   z = nijlekha_khali(out);
   pass = pass + eq_num("fold invalid name count", syn_fold_rename_ident_expr(&e2, "x", "not a name", out, err), 0 - 1);
   pass = pass + eq_num("fold invalid name err", gt_num(err.kind(), 0), 1);
+  ferot pass;
+}
+// Step 8 meta cases 1: parse/kind/path/delim/nested (21)
+kaj meta_cases1(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano m1: SynMeta = syn_parse_meta("inline", err);
+  pass = pass + eq_num("meta path kind", m1.kind(), SYN_META_PATH);
+  z = nijlekha_khali(out); ok = m1.path_text(out);
+  pass = pass + eq_text("meta path text", out, "inline");
+  pass = pass + eq_num("meta path delim", m1.delimiter(), SYN_DELIM_NONE);
+  dhoro bodlano m2: SynMeta = syn_parse_meta("derive(Debug, Clone, serde::Serialize)", err);
+  pass = pass + eq_num("meta list kind", m2.kind(), SYN_META_LIST);
+  pass = pass + eq_num("meta list delim", m2.delimiter(), SYN_DELIM_PAREN);
+  pass = pass + eq_num("meta list count", m2.list_count(err), 3);
+  dhoro bodlano it2: SynMeta = m2.list_item(2, err);
+  z = nijlekha_khali(out); ok = it2.path_text(out);
+  pass = pass + eq_text("meta item path", out, "serde::Serialize");
+  pass = pass + eq_num("meta parse_args paths", m2.parse_args_path_count(err), 3);
+  z = nijlekha_khali(out); ok = m2.parse_args_path_at(1, out, err);
+  pass = pass + eq_text("meta parse_args path 1", out, "Clone");
+  dhoro bodlano m3: SynMeta = syn_parse_meta("cfg_attr(feature = \"x\", derive(Debug))", err);
+  pass = pass + eq_num("meta cfg_attr count", m3.list_count(err), 2);
+  dhoro bodlano c0: SynMeta = m3.list_item(0, err);
+  pass = pass + eq_num("meta cfg cond kind", c0.kind(), SYN_META_NAME_VALUE);
+  dhoro bodlano clit: SynLit = c0.value_lit(err);
+  z = nijlekha_khali(out); ok = clit.value_string(out, err);
+  pass = pass + eq_text("meta cfg feature", out, "x");
+  dhoro bodlano c1: SynMeta = m3.list_item(1, err);
+  pass = pass + eq_num("meta cfg gated count", c1.list_count(err), 1);
+  dhoro bodlano m4: SynMeta = syn_parse_meta("doc = \"hello\"", err);
+  pass = pass + eq_num("meta doc kind", m4.kind(), SYN_META_NAME_VALUE);
+  dhoro bodlano dex: SynExpr = m4.value_expr(err);
+  pass = pass + eq_num("meta doc value expr", dex.kind(), SYN_EXPR_LIT);
+  dhoro bodlano m5: SynMeta = syn_parse_meta("x = 1 + 2", err);
+  dhoro bodlano xex: SynExpr = m5.value_expr(err);
+  pass = pass + eq_num("meta nv binary", xex.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano m6: SynMeta = syn_parse_meta("foo[bar]", err);
+  pass = pass + eq_num("meta bracket delim", m6.delimiter(), SYN_DELIM_BRACKET);
+  dhoro bodlano m7: SynMeta = syn_parse_meta("foo{bar}", err);
+  pass = pass + eq_num("meta brace delim", m7.delimiter(), SYN_DELIM_BRACE);
+  dhoro bodlano m8: SynMeta = syn_parse_meta("::foo::bar(baz)", err);
+  z = nijlekha_khali(out); ok = m8.path_text(out);
+  pass = pass + eq_text("meta leading colon path", out, "::foo::bar");
+  dhoro bodlano p8: SynPath = m8.path();
+  pass = pass + eq_num("meta path segments", p8.segment_count(), 2);
+  dhoro bodlano m9: SynMeta = syn_parse_meta("unsafe(no_mangle)", err);
+  z = nijlekha_khali(out); ok = m9.path_text(out);
+  pass = pass + eq_text("meta unsafe path", out, "unsafe");
+  ferot pass;
+}
+// Step 8 meta cases 2: require/parse_args/errors/attr (22)
+kaj meta_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano m1: SynMeta = syn_parse_meta("inline", err);
+  pass = pass + eq_num("meta require path ok", bul_num(m1.require_path_only(err)), 1);
+  pass = pass + eq_num("meta require list err", bul_num(m1.require_list(err)), 0);
+  dhoro bodlano ex1: SynExpr = m1.parse_args_expr(err);
+  pass = pass + eq_num("meta parse_args path err", bul_num(ex1.is_empty()), 1);
+  dhoro bodlano m2: SynMeta = syn_parse_meta("must_use = \"use it\"", err);
+  pass = pass + eq_num("meta require nv ok", bul_num(m2.require_name_value(err)), 1);
+  dhoro bodlano ex2: SynExpr = m2.parse_args_expr(err);
+  pass = pass + eq_num("meta parse_args nv err", bul_num(ex2.is_empty()), 1);
+  dhoro bodlano m3: SynMeta = syn_parse_meta("align(4)", err);
+  dhoro bodlano lit3: SynLit = m3.parse_args_lit(err);
+  z = nijlekha_khali(out); ok = lit3.text(out);
+  pass = pass + eq_text("meta parse_args lit", out, "4");
+  dhoro bodlano m4: SynMeta = syn_parse_meta("foo(Vec<u8>)", err);
+  dhoro bodlano ty4: SynType = m4.parse_args_type(err);
+  pass = pass + eq_num("meta parse_args type", ty4.kind(), SYN_TYPE_PATH);
+  dhoro bodlano m5: SynMeta = syn_parse_meta("foo(a + b)", err);
+  dhoro bodlano ex5: SynExpr = m5.parse_args_expr(err);
+  pass = pass + eq_num("meta parse_args expr", ex5.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano m6: SynMeta = syn_parse_meta("foo(std::fmt::Debug)", err);
+  dhoro bodlano p6: SynPath = m6.parse_args_path(err);
+  pass = pass + eq_num("meta parse_args path segs", p6.segment_count(), 3);
+  dhoro bodlano m7: SynMeta = syn_parse_meta("repr(C, align(4))", err);
+  pass = pass + eq_num("meta repr count", m7.list_count(err), 2);
+  pass = pass + eq_num("meta repr not paths", m7.parse_args_path_count(err), 0 - 1);
+  dhoro bodlano m8: SynMeta = syn_parse_meta("foo()", err);
+  pass = pass + eq_num("meta empty list", m8.list_count(err), 0);
+  dhoro bodlano m9: SynMeta = syn_parse_meta("foo(a,)", err);
+  pass = pass + eq_num("meta trailing comma", m9.list_count(err), 1);
+  dhoro bodlano m10: SynMeta = syn_parse_meta("foo(a,,b)", err);
+  pass = pass + eq_num("meta empty segment err", m10.list_count(err), 0 - 1);
+  dhoro bodlano m11: SynMeta = syn_parse_meta("foo bar", err);
+  pass = pass + eq_num("meta trailing err", bul_num(m11.is_empty()), 1);
+  dhoro bodlano m12: SynMeta = syn_parse_meta("foo = ", err);
+  pass = pass + eq_num("meta nv empty err", bul_num(m12.is_empty()), 1);
+  dhoro bodlano a1: SynAttribute = syn_parse_attribute("#[derive(Debug)]", err);
+  pass = pass + eq_num("attr style outer", a1.style(), SYN_ATTR_OUTER);
+  dhoro bodlano am1: SynMeta = a1.meta();
+  pass = pass + eq_num("attr meta list", am1.kind(), SYN_META_LIST);
+  dhoro bodlano a2: SynAttribute = syn_parse_attribute("#![allow(dead_code)]", err);
+  pass = pass + eq_num("attr style inner", a2.style(), SYN_ATTR_INNER);
+  z = nijlekha_khali(out); z = a1.to_string(out);
+  pass = pass + eq_text("attr print", out, "#[derive (Debug)]");
+  dhoro bodlano m13: SynMeta = syn_parse_meta("derive(Debug)", err);
+  pass = pass + eq_num("meta selector paths", syn_meta_parse_args(&m13, SYN_PARSE_AS_PATH_LIST, err), 1);
+  pass = pass + eq_num("meta selector meta list", syn_meta_parse_args(&m13, SYN_PARSE_AS_META_LIST, err), 1);
+  ferot pass;
+}
+// Step 8 meta cases 3: integration + LitStr::parse (19)
+kaj meta_cases3(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano file: SynFile = syn_parse_file("#![allow(unused)]\n/// Doc line.\n#[derive(Debug, Clone)]\npub struct S { #[serde(skip)] pub x: i32 }\n", err);
+  pass = pass + eq_num("meta file ok", err.kind(), 0);
+  dhoro bodlano fa: SynMeta = file.attr(0);
+  pass = pass + eq_num("meta file inner", bul_num(fa.is_inner()), 1);
+  z = nijlekha_khali(out); ok = fa.path_text(out);
+  pass = pass + eq_text("meta file attr path", out, "allow");
+  dhoro bodlano item: SynItem = file.item(0);
+  dhoro bodlano doc: SynMeta = item.attr(0);
+  pass = pass + eq_num("meta doc comment flag", bul_num(doc.is_doc_comment()), 1);
+  dhoro bodlano dlit: SynLit = doc.value_lit(err);
+  z = nijlekha_khali(out); ok = dlit.value_string(out, err);
+  pass = pass + eq_text("meta doc value", out, " Doc line.");
+  dhoro bodlano der: SynMeta = item.attr(1);
+  pass = pass + eq_num("meta item derive count", der.list_count(err), 2);
+  dhoro bodlano di: SynDeriveInput = item.derive_input();
+  dhoro bodlano fattr: SynMeta = di.field_attr(0, 0);
+  z = nijlekha_khali(out); ok = fattr.path_text(out);
+  pass = pass + eq_text("meta field attr path", out, "serde");
+  pass = pass + eq_num("meta field attr items", fattr.list_count(err), 1);
+  dhoro bodlano gen: SynGenerics = syn_parse_generics("<#[may_dangle] T>", err);
+  pass = pass + eq_num("meta param attr count", gen.param_attr_count(0), 1);
+  dhoro bodlano pattr: SynMeta = gen.param_attr(0, 0);
+  z = nijlekha_khali(out); ok = pattr.path_text(out);
+  pass = pass + eq_text("meta param attr path", out, "may_dangle");
+  dhoro bodlano ty: SynType = syn_parse_type("#[cfg(x)] u8", err);
+  pass = pass + eq_num("meta type attr count", ty.attr_count(), 1);
+  dhoro bodlano tattr: SynMeta = ty.attr(0);
+  z = nijlekha_khali(out); ok = tattr.path_text(out);
+  pass = pass + eq_text("meta type attr path", out, "cfg");
+  dhoro bodlano lit1: SynLit = syn_parse_lit("\"a::b::c\"", err);
+  dhoro bodlano lp: SynPath = syn_lit_parse_path(&lit1, err);
+  pass = pass + eq_num("lit parse path segs", lp.segment_count(), 3);
+  dhoro bodlano lit2: SynLit = syn_parse_lit("\"Vec<u8>\"", err);
+  dhoro bodlano lty: SynType = syn_lit_parse_type(&lit2, err);
+  pass = pass + eq_num("lit parse type", lty.kind(), SYN_TYPE_PATH);
+  dhoro bodlano lit3: SynLit = syn_parse_lit("\"x + 1\"", err);
+  dhoro bodlano lex: SynExpr = syn_lit_parse_expr(&lit3, err);
+  pass = pass + eq_num("lit parse expr", lex.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano lit4: SynLit = syn_parse_lit("\"derive(Debug)\"", err);
+  dhoro bodlano lm: SynMeta = syn_lit_parse_meta(&lit4, err);
+  pass = pass + eq_num("lit parse meta", lm.kind(), SYN_META_LIST);
+  dhoro bodlano lit5: SynLit = syn_parse_lit("\"x\"foo", err);
+  dhoro bodlano lp5: SynPath = syn_lit_parse_path(&lit5, err);
+  pass = pass + eq_num("lit parse suffix err", bul_num(lp5.is_empty()), 1);
+  dhoro bodlano lit6: SynLit = syn_parse_lit("5", err);
+  dhoro bodlano lex6: SynExpr = syn_lit_parse_expr(&lit6, err);
+  pass = pass + eq_num("lit parse non-str err", bul_num(lex6.is_empty()), 1);
+  pass = pass + eq_num("lit parse selector", syn_lit_parse_as(&lit1, SYN_PARSE_AS_PATH, err), 1);
   ferot pass;
 }
 kaj mul() -> songkhya {
@@ -1934,6 +2092,9 @@ kaj mul() -> songkhya {
   total = total + 26; pass = pass + visit_cases3(&bodlano err, &bodlano out);
   total = total + 12; pass = pass + fold_cases1(&bodlano err, &bodlano out);
   total = total + 10; pass = pass + fold_cases2(&bodlano err, &bodlano out);
+  total = total + 21; pass = pass + meta_cases1(&bodlano err, &bodlano out);
+  total = total + 22; pass = pass + meta_cases2(&bodlano err, &bodlano out);
+  total = total + 19; pass = pass + meta_cases3(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

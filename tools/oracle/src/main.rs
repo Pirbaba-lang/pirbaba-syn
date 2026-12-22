@@ -231,9 +231,126 @@ fn path_canonical(path: &Path) -> String {
     s
 }
 
+fn meta_kind_name(meta: &Meta) -> &'static str {
+    match meta {
+        Meta::Path(_) => "Path",
+        Meta::List(_) => "List",
+        Meta::NameValue(_) => "NameValue",
+    }
+}
+
+fn meta_delim_name(meta: &Meta) -> &'static str {
+    match meta {
+        Meta::List(list) => match &list.delimiter {
+            MacroDelimiter::Paren(_) => "paren",
+            MacroDelimiter::Bracket(_) => "bracket",
+            MacroDelimiter::Brace(_) => "brace",
+        },
+        _ => "none",
+    }
+}
+
+fn expr_kind_name(e: &Expr) -> &'static str {
+    match e {
+        Expr::Array(_) => "Array",
+        Expr::Assign(_) => "Assign",
+        Expr::Async(_) => "Async",
+        Expr::Await(_) => "Await",
+        Expr::Binary(_) => "Binary",
+        Expr::Block(_) => "Block",
+        Expr::Break(_) => "Break",
+        Expr::Call(_) => "Call",
+        Expr::Cast(_) => "Cast",
+        Expr::Closure(_) => "Closure",
+        Expr::Const(_) => "Const",
+        Expr::Continue(_) => "Continue",
+        Expr::Field(_) => "Field",
+        Expr::ForLoop(_) => "ForLoop",
+        Expr::Group(_) => "Group",
+        Expr::If(_) => "If",
+        Expr::Index(_) => "Index",
+        Expr::Infer(_) => "Infer",
+        Expr::Let(_) => "Let",
+        Expr::Lit(_) => "Lit",
+        Expr::Loop(_) => "Loop",
+        Expr::Macro(_) => "Macro",
+        Expr::Match(_) => "Match",
+        Expr::MethodCall(_) => "MethodCall",
+        Expr::Paren(_) => "Paren",
+        Expr::Path(_) => "Path",
+        Expr::Range(_) => "Range",
+        Expr::RawAddr(_) => "RawAddr",
+        Expr::Reference(_) => "Reference",
+        Expr::Repeat(_) => "Repeat",
+        Expr::Return(_) => "Return",
+        Expr::Struct(_) => "Struct",
+        Expr::Try(_) => "Try",
+        Expr::TryBlock(_) => "TryBlock",
+        Expr::Tuple(_) => "Tuple",
+        Expr::Unary(_) => "Unary",
+        Expr::Unsafe(_) => "Unsafe",
+        Expr::Verbatim(_) => "Verbatim",
+        Expr::While(_) => "While",
+        Expr::Yield(_) => "Yield",
+        _ => "Verbatim",
+    }
+}
+
+// Step 8 META subtree: structured Meta under each ATTR.
+// Nested list items via Punctuated<Meta, Comma> (the
+// parse_args shape); parse failure is META_ITEMS_ERROR.
+fn dump_meta_item(out: &mut Out, depth: usize, meta: &Meta) {
+    out.line(
+        depth,
+        &format!(
+            "META_ITEM {} {} delim={}",
+            path_canonical(meta.path()),
+            meta_kind_name(meta),
+            meta_delim_name(meta)
+        ),
+    );
+    match meta {
+        Meta::List(list) => dump_meta_items(out, depth + 1, list),
+        Meta::NameValue(nv) => {
+            out.line(depth + 1, &format!("META_VALUE {}", expr_kind_name(&nv.value)));
+        }
+        Meta::Path(_) => {}
+    }
+}
+
+fn dump_meta_items(out: &mut Out, depth: usize, list: &MetaList) {
+    match list.parse_args_with(punctuated::Punctuated::<Meta, Token![,]>::parse_terminated) {
+        Ok(items) => {
+            for item in items.iter() {
+                dump_meta_item(out, depth, item);
+            }
+        }
+        Err(_) => out.line(depth, "META_ITEMS_ERROR"),
+    }
+}
+
+fn dump_meta_subtree(out: &mut Out, depth: usize, attr: &Attribute) {
+    let style = match &attr.style {
+        AttrStyle::Inner(_) => "inner",
+        AttrStyle::Outer => "outer",
+    };
+    out.line(
+        depth + 1,
+        &format!(
+            "META {} delim={} style={}",
+            meta_kind_name(&attr.meta),
+            meta_delim_name(&attr.meta),
+            style
+        ),
+    );
+    if let Meta::List(list) = &attr.meta {
+        dump_meta_items(out, depth + 2, list);
+    }
+}
+
 fn dump_attr(out: &mut Out, depth: usize, attr: &Attribute) {
-    // AttrStyle (inner/outer) is not dumped (spec); file attrs are
-    // inner, item/member attrs outer, by position.
+    // Step 8: AttrStyle + delimiter + nested meta structure
+    // are dumped in the META subtree after the spec children.
     let (kind, path) = match &attr.meta {
         Meta::Path(p) => ("Path", p),
         Meta::List(l) => ("List", &l.path),
@@ -243,7 +360,7 @@ fn dump_attr(out: &mut Out, depth: usize, attr: &Attribute) {
     match &attr.meta {
         Meta::Path(_) => {}
         Meta::List(list) => {
-            // Delimiter not dumped (spec); token lines only.
+            // Token lines; delimiter in META subtree.
             dump_tokens(out, depth + 1, &list.tokens);
         }
         Meta::NameValue(nv) => {
@@ -255,12 +372,15 @@ fn dump_attr(out: &mut Out, depth: usize, attr: &Attribute) {
                     let value = s.value();
                     let trimmed = value.trim_matches(|c| c == ' ' || c == '\t');
                     out.line(depth + 1, &format!("DOCVAL {}", hex(trimmed.as_bytes())));
-                    return;
+                } else {
+                    dump_expr(out, depth + 1, &nv.value);
                 }
+            } else {
+                dump_expr(out, depth + 1, &nv.value);
             }
-            dump_expr(out, depth + 1, &nv.value);
         }
     }
+    dump_meta_subtree(out, depth, attr);
 }
 
 fn dump_attrs(out: &mut Out, depth: usize, attrs: &[Attribute]) {

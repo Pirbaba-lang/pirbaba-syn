@@ -349,7 +349,7 @@ kaj dump_dfield(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, i:
     dhoro apok: bul = di.field_attr_path(i, j, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = di.field_attr_tokens(i, j, &bodlano atok);
-    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.field_attr_meta(i, j), item_code, item_env);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.field_attr_meta(i, j), mittha, item_code, item_env);
     j = j + 1;
   }
   dhoro bodlano ty: SynType = di.field_type_node(i);
@@ -380,7 +380,7 @@ kaj dump_dvfield(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, i
     dhoro apok: bul = di.variant_field_attr_path(i, j, k, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = di.variant_field_attr_tokens(i, j, k, &bodlano atok);
-    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_field_attr_meta(i, j, k), item_code, item_env);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_field_attr_meta(i, j, k), mittha, item_code, item_env);
     k = k + 1;
   }
   dhoro bodlano ty: SynType = di.variant_field_type_node(i, j);
@@ -414,7 +414,7 @@ kaj dump_dvariant(out: &bodlano nijlekha, depth: songkhya, di: &SynDeriveInput, 
     dhoro apok: bul = di.variant_attr_path(i, j, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = di.variant_attr_tokens(i, j, &bodlano atok);
-    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_attr_meta(i, j), item_code, item_env);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, di.variant_attr_meta(i, j), mittha, item_code, item_env);
     j = j + 1;
   }
   dhoro bodlano j2: songkhya = 0;
@@ -469,7 +469,7 @@ kaj dump_derive(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, item_co
     dhoro apok: bul = di.attr_path(ai, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = di.attr_tokens(ai, &bodlano atok);
-    dhoro a1: songkhya = dump_attr(out, d + 1, &apath, &atok, di.attr_meta(ai), item_code, item_env);
+    dhoro a1: songkhya = dump_attr(out, d + 1, &apath, &atok, di.attr_meta(ai), mittha, item_code, item_env);
     ai = ai + 1;
   }
   dhoro bodlano pi: songkhya = 0;
@@ -524,7 +524,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     dhoro apok: bul = item.attr_path(ai, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = item.attr_tokens(ai, &bodlano atok);
-    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, item.attr_meta(ai), item_code, item_env);
+    dhoro a1: songkhya = dump_attr(out, depth + 1, &apath, &atok, item.attr_meta(ai), item.attr_inner(ai), item_code, item_env);
     ai = ai + 1;
   }
   dhoro bodlano gen: SynGenerics = item.generics_node();
@@ -939,7 +939,7 @@ kaj mul() -> songkhya {
     dhoro apok: bul = file.attr_path(ai, &bodlano apath);
     dhoro bodlano atok: nijlekha = notun();
     dhoro atok2: bul = file.attr_tokens(ai, &bodlano atok);
-    dhoro o15: songkhya = dump_attr(&bodlano out, 1, &apath, &atok, file.attr_meta(ai), item_code, item_env);
+    dhoro o15: songkhya = dump_attr(&bodlano out, 1, &apath, &atok, file.attr_meta(ai), file.attr_inner(ai), item_code, item_env);
     ai = ai + 1;
   }
   dhoro o16: songkhya = ln(&bodlano out, 0);

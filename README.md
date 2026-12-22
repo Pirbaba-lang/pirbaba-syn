@@ -10,13 +10,14 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 7 done (package 0.7.0, requires Pirbaba >= 0.13) —
+**Status: Step 8 done (package 0.8.0, requires Pirbaba >= 0.13.1) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
 structured UseTree + differential harness vs real syn +
 DeriveInput / split_for_impl + visit event stream +
-fold rename/replace subset.**
+fold rename/replace subset + structured Meta/Attribute
+parsing (parse_args, nested meta, LitStr::parse).**
 This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.8.0 — Step 8: Meta structured parsing (2026-12-22)
+
+- Structured `SynMeta` / `SynAttribute` (syn
+  `src/attr.rs` + `src/meta.rs`): `syn_parse_meta`,
+  `syn_parse_attribute` (exactly one `#[...]`/`#![...]`;
+  upstream has no `Parse` impl for `Attribute`),
+  kind/path/delimiter/style, nested meta list
+  (`list_count`/`list_item`, Punctuated<Meta, Comma>
+  shape), name-value `value_expr` (full Expr, syn 3) /
+  `value_lit`, `require_path_only/list/name_value`
+  (upstream messages), `parse_args_expr/type/lit/path`
+  + path-list + `syn_meta_parse_args(SYN_PARSE_AS_*)`.
+  No closure `parse_nested_meta` — materialized list
+  instead (documented deviation).
+- `syn_lit_parse_expr/type/path/meta` +
+  `syn_lit_parse_as` (LitStr::parse; suffix error after
+  parse like upstream; inner spans relative to value).
+- Integration: `attr(i)`/`attribute(i)`/`attr_inner(i)`
+  on file/item/DeriveInput, member/field/variant/
+  variant-field meta, node `attr(i)` on
+  type/expr/pat/stmt/block, generic `param_attr`.
+  Derive-path extraction unchanged (behaviour
+  identical).
+- Differential: META subtree under every ATTR (kind,
+  delimiter, style, nested META_ITEM tree, META_VALUE
+  expr kind) + corpus snippet 29 (meta shapes).
+- +62 in-binary cases (932 -> 994), demo `meta:` line,
+  `run_tests.sh` 14 -> 15 checks. SY2 workaround kept
+  (fix not in 0.13.1); SY1 split workaround kept
+  (safe-but-deferred, see 0.7.1).
+- Verdict: pending CI (filled in by the docs commit).
+
 ## 0.7.1 — Pirbaba 0.13.1 re-pin slice (2026-12-22)
 
 - CI floor/pin moved Pirbaba 0.13.0 -> **0.13.1**

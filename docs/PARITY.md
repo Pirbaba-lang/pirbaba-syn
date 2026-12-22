@@ -7,7 +7,7 @@ layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
 see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl +
 visit event stream + fold rename/replace subset**.
-Package 0.7.1,
+Package 0.8.0,
 requires Pirbaba >= 0.13.1 (Step 7 proven on pinned
 released Pirbaba 0.13.0, run 51057387456; CI then
 re-pinned to 0.13.1 in a labelled slice — 0.13.1 ships
@@ -40,7 +40,7 @@ lines, oracle 2,047 lines of Rust).
 | Printing | `quote::ToTokens`, `TokenStream: Display` | PARTIAL | Token-level printing + canonical Type/Path/Generics/bound (Step 2), Expr/Pat/Stmt/Block (Step 3) and DeriveInput (Step 6) printing, spacing normalized; general item-level printing MISSING (item statements print token-spaced text) |
 | Parse entry | `parse_file`, `parse_str`, `Parser`, `Parse` trait | PARTIAL | `syn_parse_file`, `syn_tokenize`, `syn_parse_type/path/generics/bound`, `syn_parse_expr/pat/stmt/block` (Step 3), `syn_parse_lit/use_tree` (Step 4), `syn_parse_derive_input` (Step 6); no user `Parse` impls, no peek/lookahead API |
 | File | `File { shebang, frontmatter, attrs, items }` | PARTIAL | Shebang/attrs/items done; syn-3 frontmatter MISSING |
-| Attributes | `Attribute`, `Meta` (Path/List/NameValue) | PARTIAL | Outer/inner, doc comments, meta classification, path + raw tokens; records retained on items, fields, variants, members and generic params (Step 6), still counted-only on most other nodes; structured `Meta` parsing MISSING |
+| Attributes | `Attribute`, `Meta` (Path/List/NameValue) | PARTIAL | Outer/inner, doc comments, structured `SynMeta`/`SynAttribute` handles (Step 8): kind/path/delimiter/style, nested meta list, name-value expr, require_*, parse_args selectors; records retained on items, fields, variants, members, generic params and nodes (attr(i) accessors); spans inside attrs approximate |
 | Visibility | `Visibility` (Public/Restricted/Inherited) | DONE | `pub`, `pub(crate)` etc. with restricted-path text |
 | Item: Use | `ItemUse`, `UseTree` (5) | DONE | Structured UseTree (Path/Name/Rename/Glob/Group, leading `::`, `self` in groups) + canonical print + flatten helper; detail text is the canonical print; raw capture fallback retained |
 | Item: Fn | `ItemFn`, `Signature` | PARTIAL | Name, structured generics/where, structured inputs (receiver + typed args with structured `Pat` nodes, Step 3) + count, structured return type, const/async/unsafe/extern flags, structured body `Block` (Step 3, raw fallback) |
@@ -67,7 +67,7 @@ lines, oracle 2,047 lines of Rust).
 | visit / visit-mut / fold | generated traversal traits (189 `visit_*` methods) | PARTIAL | Step 7: `syn_visit_*` entry points materialize the upstream pre-order walk as a flat `SynVisit` event stream (`count/kind/depth/name/text/line/col/count_kind/is_empty`, `SYN_VISIT_*` kinds, `syn_visit_kind_name`) instead of trait callbacks (deviation: no overridable per-node hooks, no early exit/pruning); macro tokens not parsed, like upstream. Fold subset only: token-level `syn_fold_rename_ident_*` (file/expr/pat/type/path/derive_input) + `syn_fold_replace_lit_expr` over the canonical printed form (deviation: upstream `Fold` rebuilds node by node and does not descend into macro tokens; whole-token matches only here). visit-mut MISSING; no other fold entry points |
 | clone/extra-traits | `Clone`, `Debug`/`Eq`/`Hash` impls | MISSING | Handles are copyable addresses; no deep clone/eq |
 | parse_quote / custom_keyword / custom_punctuation | macros | MISSING | — |
-| meta structured parsing | `Meta` helpers, `parse_args` | MISSING | Raw attribute tokens only |
+| meta structured parsing | `Meta` helpers, `parse_args`, `LitStr::parse` | PARTIAL | Step 8: `syn_parse_meta`/`syn_parse_attribute`, `list_count`/`list_item` (Punctuated<Meta, Comma> shape), `parse_args_expr/type/lit/path` + path-list, `require_path_only/list/name_value` (upstream messages), `syn_lit_parse_expr/type/path/meta`; no closure `parse_nested_meta` (materialized list instead), no user `Parse` impls |
 | Feature flags | derive/full/parsing/printing/visit/... | MISSING | One configuration: items + tokens + type/path/generics + expr/stmt/pat + lit values/use tree + derive input |
 | syn-3 surface | frontmatter, `Safety`, `gen fn`, contracts | MISSING | `gen fn` falls to verbatim |
 
@@ -353,13 +353,49 @@ occur). Regression: `run_tests.sh` 14/14, in-binary
 cases PASS 932/932 (846 + 86); SY1 probe
 builds-and-runs, exit 0. Library 13,736 lines.
 
-## Step 8 candidates (user gate)
+## Step 8 — Meta structured parsing
+
+Structured `SynMeta` / `SynAttribute` handles close the
+attr-record deviation: `syn_parse_meta` /
+`syn_parse_attribute` (standalone; upstream has no
+`Parse` impl for `Attribute`, ours parses exactly one
+`#[...]`/`#![...]`), kind/path (canonical, leading `::`
+kept)/delimiter (`SYN_DELIM_*`)/style
+(`SYN_ATTR_OUTER/INNER`), nested meta list
+(`list_count`/`list_item`, Punctuated<Meta, Comma>
+shape — derive/cfg_attr/repr contents), name-value
+`value_expr` (full Expr, syn 3) / `value_lit`,
+`require_path_only/list/name_value` with upstream
+messages, `parse_args_expr/type/lit/path` +
+`parse_args_path_count/at` + generic
+`syn_meta_parse_args(selector)` (`SYN_PARSE_AS_*`), and
+`syn_lit_parse_expr/type/path/meta` (LitStr::parse;
+suffix error after parse like upstream, inner spans
+relative to the value text). Integration: `attr(i)` /
+`attribute(i)` / `attr_inner(i)` on SynFile/SynItem/
+SynDeriveInput, `member_attr`, `field_attr`,
+`variant_attr`, `variant_field_attr`, node `attr(i)` on
+SynType/Expr/Pat/Stmt/Block, `param_attr_count/param_attr`
+on SynGenerics. Derive-path extraction still scans the
+derive list token text (behaviour identical; structured
+equivalent is `attr(i).parse_args_path_*`).
+Differential harness gained a META subtree under every
+ATTR (kind, delimiter, style, nested META_ITEM tree,
+META_VALUE expr kind) plus corpus snippet 29 (meta
+shapes). Deviations: handles materialize by re-parsing
+record text, so spans inside attributes are approximate;
+no closure-based `parse_nested_meta`/`syn::meta::parser`
+(materialized list instead); permissive records
+(`#[foo bar]`) keep record shape and dump META_ERROR
+(real syn rejects the file outright).
+
+## Step 9 candidates (user gate)
 
 1. ~~visit / fold traversal~~ done in Step 7 as the
    event-stream + token-level fold subset above;
    visit-mut / full `Fold` hooks remain open.
-2. Meta structured parsing (`Meta` helpers, `parse_args`,
-   `LitStr::parse`).
+2. ~~Meta structured parsing~~ done in Step 8 above;
+   closure `parse_nested_meta` remains open.
 3. Corpus widening / differential fuzzing (more snippets,
    generated cases, closing the Step 5 dump gaps above
    with real accessors).
@@ -369,4 +405,4 @@ builds-and-runs, exit 0. Library 13,736 lines.
    Re-pin to the SY1 fix release when it ships (fix is
    on pirbaba-lang main `24eac849`; released 0.13.0
    still has the bug, workaround stays until then).
-5. Freeze at 0.7.0 / registry publish + signing.
+5. Freeze at 0.8.0 / registry publish + signing.

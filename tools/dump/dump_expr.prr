@@ -1090,7 +1090,101 @@ kaj dump_block(out: &bodlano nijlekha, depth: songkhya, blk: &SynBlock, item_cod
 // the WHOLE attribute content ("derive (Debug , Clone)",
 // "doc = \"x\""), except doc comments whose tokens are the
 // comment body. Normalize/strip accordingly.
-kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, item_code: songkhya, item_env: songkhya) -> songkhya {
+// Step 8 META subtree: structured Meta under each ATTR,
+// mirroring the oracle. Nested list items via the lib
+// list_count/list_item (Punctuated<Meta, Comma> shape).
+kaj dump_meta_kind_name(out: &bodlano nijlekha, kind: songkhya) -> songkhya {
+  jodi kind == SYN_META_LIST { ferot add(out, "List"); }
+  jodi kind == SYN_META_NAME_VALUE { ferot add(out, "NameValue"); }
+  ferot add(out, "Path");
+}
+kaj dump_meta_delim_name(out: &bodlano nijlekha, delim: songkhya) -> songkhya {
+  jodi delim == SYN_DELIM_PAREN { ferot add(out, "paren"); }
+  jodi delim == SYN_DELIM_BRACKET { ferot add(out, "bracket"); }
+  jodi delim == SYN_DELIM_BRACE { ferot add(out, "brace"); }
+  ferot add(out, "none");
+}
+kaj dump_meta_item(out: &bodlano nijlekha, depth: songkhya, m: &SynMeta) -> songkhya {
+  dhoro bodlano ptext: nijlekha = notun();
+  dhoro pok: bul = m.path_text(&bodlano ptext);
+  dhoro a: songkhya = begin2d(out, depth, "META_ITEM ", &ptext, " ");
+  dhoro b: songkhya = dump_meta_kind_name(out, m.kind());
+  dhoro c: songkhya = add(out, " delim=");
+  dhoro d: songkhya = dump_meta_delim_name(out, m.delimiter());
+  dhoro e: songkhya = nl(out);
+  jodi m.kind() == SYN_META_LIST {
+    dhoro bodlano err: SynError = syn_error_notun();
+    dhoro n: songkhya = m.list_count(&bodlano err);
+    jodi n < 0 {
+      dhoro f: songkhya = line1(out, depth + 1, "META_ITEMS_ERROR");
+    } nahole {
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < n {
+        dhoro bodlano item: SynMeta = m.list_item(i, &bodlano err);
+        dhoro g: songkhya = dump_meta_item(out, depth + 1, &item);
+        i = i + 1;
+      }
+    }
+  }
+  jodi m.kind() == SYN_META_NAME_VALUE {
+    dhoro bodlano err2: SynError = syn_error_notun();
+    dhoro bodlano ex: SynExpr = m.value_expr(&bodlano err2);
+    dhoro bodlano kname: nijlekha = notun();
+    dhoro kok: bul = syn_expr_kind_name(ex.kind(), &bodlano kname);
+    dhoro h: songkhya = begin2d(out, depth + 1, "META_VALUE ", &kname, "");
+    dhoro h2: songkhya = nl(out);
+  }
+  ferot 0;
+}
+kaj dump_meta_subtree(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, inner: bul) -> songkhya {
+  // doc-comment form: tokens are the body, not meta text
+  dhoro bodlano is_doc_comment: songkhya = 0;
+  jodi lekha_mil(path, "doc") {
+    jodi starts_lit(tokens, 0, "doc =") == mittha { is_doc_comment = 1; }
+  }
+  dhoro a: songkhya = begin1(out, depth + 1, "META ");
+  jodi is_doc_comment == 1 {
+    dhoro b: songkhya = add(out, "NameValue delim=none style=");
+    jodi inner { dhoro c: songkhya = add(out, "inner"); }
+    nahole { dhoro c2: songkhya = add(out, "outer"); }
+    dhoro e: songkhya = nl(out);
+    ferot 0;
+  }
+  dhoro tview: &lekha = nijlekha_lekha(tokens);
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano m: SynMeta = syn_parse_meta(tview, &bodlano err);
+  jodi m.is_empty() {
+    dhoro b2: songkhya = dump_meta_kind_name(out, meta);
+    dhoro c3: songkhya = add(out, " delim=none style=");
+    jodi inner { dhoro d: songkhya = add(out, "inner"); }
+    nahole { dhoro d2: songkhya = add(out, "outer"); }
+    dhoro e2: songkhya = nl(out);
+    dhoro f: songkhya = line1(out, depth + 2, "META_ERROR");
+    ferot 0;
+  }
+  dhoro b3: songkhya = dump_meta_kind_name(out, m.kind());
+  dhoro c4: songkhya = add(out, " delim=");
+  dhoro d3: songkhya = dump_meta_delim_name(out, m.delimiter());
+  dhoro c5: songkhya = add(out, " style=");
+  jodi inner { dhoro d4: songkhya = add(out, "inner"); }
+  nahole { dhoro d5: songkhya = add(out, "outer"); }
+  dhoro e3: songkhya = nl(out);
+  jodi m.kind() == SYN_META_LIST {
+    dhoro n: songkhya = m.list_count(&bodlano err);
+    jodi n < 0 {
+      dhoro f2: songkhya = line1(out, depth + 2, "META_ITEMS_ERROR");
+    } nahole {
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < n {
+        dhoro bodlano item: SynMeta = m.list_item(i, &bodlano err);
+        dhoro g: songkhya = dump_meta_item(out, depth + 2, &item);
+        i = i + 1;
+      }
+    }
+  }
+  ferot 0;
+}
+kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, inner: bul, item_code: songkhya, item_env: songkhya) -> songkhya {
   dhoro bodlano norm: nijlekha = notun();
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < nijlekha_doirgho(path) {
@@ -1098,6 +1192,17 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
       dhoro nb: songkhya = addbyte(&bodlano norm, nijlekha_bait_e(path, i));
     }
     i = i + 1;
+  }
+  // header path from structured meta when it parses
+  // (record path loses a leading ::)
+  jodi lekha_mil(&norm, "doc") == mittha {
+    dhoro tview0: &lekha = nijlekha_lekha(tokens);
+    dhoro bodlano err0: SynError = syn_error_notun();
+    dhoro bodlano m0: SynMeta = syn_parse_meta(tview0, &bodlano err0);
+    jodi m0.is_empty() == mittha {
+      dhoro z0: songkhya = nijlekha_khali(&bodlano norm);
+      dhoro pok0: bul = m0.path_text(&bodlano norm);
+    }
   }
   dhoro a: songkhya = begin2d(out, depth, "ATTR ", &norm, " ");
   jodi meta == SYN_META_LIST {
@@ -1189,6 +1294,7 @@ kaj dump_attr(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: 
       }
     }
   }
+  dhoro ms: songkhya = dump_meta_subtree(out, depth, path, tokens, meta, inner);
   ferot 0;
 }
 

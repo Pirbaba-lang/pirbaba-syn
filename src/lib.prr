@@ -125,6 +125,17 @@ sthir SYN_VIS_RESTRICTED: songkhya = 2;
 sthir SYN_META_PATH: songkhya = 1;
 sthir SYN_META_LIST: songkhya = 2;
 sthir SYN_META_NAME_VALUE: songkhya = 3;
+// ---- AttrStyle (syn) ----
+sthir SYN_ATTR_OUTER: songkhya = 0;
+sthir SYN_ATTR_INNER: songkhya = 1;
+// ---- parse_args / LitStr::parse selectors (Step 8) ----
+sthir SYN_PARSE_AS_EXPR: songkhya = 1;
+sthir SYN_PARSE_AS_TYPE: songkhya = 2;
+sthir SYN_PARSE_AS_PATH: songkhya = 3;
+sthir SYN_PARSE_AS_META: songkhya = 4;
+sthir SYN_PARSE_AS_LIT: songkhya = 5;
+sthir SYN_PARSE_AS_PATH_LIST: songkhya = 6;
+sthir SYN_PARSE_AS_META_LIST: songkhya = 7;
 
 // ---- member kinds (fields / variants / impl+trait items) ----
 sthir SYN_MEMBER_FIELD: songkhya = 1;
@@ -400,6 +411,8 @@ kathamo SynBlock { gopon st: songkhya }
 kathamo SynLit { gopon st: songkhya }
 kathamo SynUseTree { gopon st: songkhya }
 kathamo SynDeriveInput { gopon st: songkhya }
+kathamo SynMeta { gopon st: songkhya }
+kathamo SynAttribute { gopon st: songkhya }
 
 // Buffer layouts (words):
 // TokenStream: 0 toks_p 1 toks_n 2 toks_cap 3 src_p 4 src_l
@@ -4682,6 +4695,17 @@ bastobayon SynFile {
     jodi rec == 0 { ferot 0; }
     ferot sy_w(rec, 5);
   }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_meta_at(ami.st, 5, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
+  kaj attr_inner(&ami, i: songkhya) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 5, i);
+    jodi rec == 0 { ferot mittha; }
+    jodi sy_w(rec, 0) == 1 { ferot sotto; }
+    ferot mittha;
+  }
 }
 bastobayon SynItem {
   kaj kind(&ami) -> songkhya { ferot sy_w(ami.st, 0); }
@@ -4986,6 +5010,23 @@ bastobayon SynItem {
     jodi arec == 0 { ferot 0; }
     ferot sy_w(arec, 5);
   }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_meta_at(ami.st, 6, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
+  kaj attr_inner(&ami, i: songkhya) -> bul {
+    dhoro rec: songkhya = sy_attr_rec(ami.st, 6, i);
+    jodi rec == 0 { ferot mittha; }
+    jodi sy_w(rec, 0) == 1 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj member_attr(&ami, i: songkhya, j: songkhya) -> SynMeta {
+    jodi i < 0 { ferot SynMeta { st: 0 }; }
+    jodi i >= sy_w(ami.st, 25) { ferot SynMeta { st: 0 }; }
+    dhoro rec: songkhya = sy_w(ami.st, 24) + i * 24 * 8;
+    ferot sy8_meta_at(rec, 16, j);
+  }
   kaj variant_fields_kind(&ami, i: songkhya) -> songkhya {
     jodi i < 0 { ferot 0; }
     jodi i >= sy_w(ami.st, 25) { ferot 0; }
@@ -5183,6 +5224,11 @@ bastobayon SynType {
   kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
   kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
   kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_node_attr(ami.st, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
     ferot sy_node_print(ami.st, out);
   }
@@ -5403,6 +5449,15 @@ bastobayon SynGenerics {
     jodi param == 0 { ferot mittha; }
     dhoro z: songkhya = sy_jog_ptr(out, sy_w(param, 1), sy_w(param, 2));
     ferot sotto;
+  }
+  kaj param_attr_count(&ami, i: songkhya) -> songkhya {
+    dhoro param: songkhya = sy_node_at(ami.st, i);
+    jodi param == 0 { ferot 0; }
+    ferot sy_w(param, 22);
+  }
+  kaj param_attr(&ami, i: songkhya, j: songkhya) -> SynMeta {
+    dhoro param: songkhya = sy_node_at(ami.st, i);
+    ferot sy8_node_attr(param, j);
   }
   kaj param_text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
     dhoro param: songkhya = sy_node_at(ami.st, i);
@@ -8174,6 +8229,11 @@ bastobayon SynExpr {
   kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
   kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
   kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_node_attr(ami.st, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
     ferot sy_node_print(ami.st, out);
   }
@@ -8323,6 +8383,11 @@ bastobayon SynPat {
   kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
   kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
   kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_node_attr(ami.st, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
     ferot sy_node_print(ami.st, out);
   }
@@ -8417,6 +8482,11 @@ bastobayon SynStmt {
   kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
   kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
   kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_node_attr(ami.st, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
     ferot sy_node_print(ami.st, out);
   }
@@ -8453,6 +8523,11 @@ bastobayon SynStmt {
 bastobayon SynBlock {
   kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
   kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_node_attr(ami.st, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
     ferot sy_node_print(ami.st, out);
   }
@@ -10707,6 +10782,11 @@ bastobayon SynDeriveInput {
   kaj attr_meta(&ami, i: songkhya) -> songkhya {
     ferot sy6_attr_meta(ami.st, 6, i);
   }
+  kaj attr(&ami, i: songkhya) -> SynMeta { ferot sy8_meta_at(ami.st, 6, i); }
+  kaj attribute(&ami, i: songkhya) -> SynAttribute {
+    dhoro m: SynMeta = ami.attr(i);
+    ferot SynAttribute { st: m.st };
+  }
   kaj derive_count(&ami) -> songkhya {
     jodi ami.st == 0 { ferot 0; }
     dhoro bodlano tmp: nijlekha = nijlekha_notun();
@@ -10795,6 +10875,11 @@ bastobayon SynDeriveInput {
   kaj field_attr_meta(&ami, i: songkhya, j: songkhya) -> songkhya {
     ferot sy6_attr_meta(sy6_field_rec(ami.st, i), 16, j);
   }
+  kaj field_attr(&ami, i: songkhya, j: songkhya) -> SynMeta {
+    dhoro mem: songkhya = sy6_field_rec(ami.st, i);
+    jodi mem == 0 { ferot SynMeta { st: 0 }; }
+    ferot sy8_meta_at(mem, 16, j);
+  }
   kaj field_has_default(&ami, i: songkhya) -> bul {
     dhoro rec: songkhya = sy6_field_rec(ami.st, i);
     jodi rec == 0 { ferot mittha; }
@@ -10836,6 +10921,11 @@ bastobayon SynDeriveInput {
   }
   kaj variant_attr_meta(&ami, i: songkhya, j: songkhya) -> songkhya {
     ferot sy6_attr_meta(sy6_variant_rec(ami.st, i), 16, j);
+  }
+  kaj variant_attr(&ami, i: songkhya, j: songkhya) -> SynMeta {
+    dhoro mem: songkhya = sy6_variant_rec(ami.st, i);
+    jodi mem == 0 { ferot SynMeta { st: 0 }; }
+    ferot sy8_meta_at(mem, 16, j);
   }
   kaj variant_discriminant_expr(&ami, i: songkhya) -> SynExpr {
     dhoro rec: songkhya = sy6_variant_rec(ami.st, i);
@@ -10882,6 +10972,11 @@ bastobayon SynDeriveInput {
   }
   kaj variant_field_attr_meta(&ami, i: songkhya, j: songkhya, k: songkhya) -> songkhya {
     ferot sy6_attr_meta(sy6_vfield_rec(ami.st, i, j), 16, k);
+  }
+  kaj variant_field_attr(&ami, i: songkhya, j: songkhya, k: songkhya) -> SynMeta {
+    dhoro mem: songkhya = sy6_vfield_rec(ami.st, i, j);
+    jodi mem == 0 { ferot SynMeta { st: 0 }; }
+    ferot sy8_meta_at(mem, 16, k);
   }
   kaj variant_field_has_default(&ami, i: songkhya, j: songkhya) -> bul {
     dhoro rec: songkhya = sy6_vfield_rec(ami.st, i, j);
@@ -13733,4 +13828,704 @@ kaj syn_fold_lit_bodlao_expr(expr: &SynExpr, old_repr: &lekha, new_repr: &lekha,
 }
 কাজ সিন_ফোল্ড_নাম_বদলাও_ফাইল(file: &SynFile, old: &lekha, new: &lekha, out: &bodlano nijlekha, err: &bodlano SynError) -> songkhya {
   ferot syn_fold_rename_ident_file(file, old, new, out, err);
+}
+
+// ================= Step 8: structured Meta / Attribute =================
+// syn src/attr.rs + src/meta.rs + LitStr::parse (lit.rs).
+// Meta = Path / List(MetaList) / NameValue(MetaNameValue);
+// MetaList { path, delimiter: MacroDelimiter, tokens };
+// MetaNameValue { path, eq_token, value: Expr } (full expr
+// in syn 3, not lit-only). Attribute { style, meta }.
+// Deviation: handles are materialized from the attr record
+// text (path/tokens/meta kind) by re-parsing; spans inside
+// an attribute are approximate (line/col of the meta start
+// when parsed standalone, 0 when recovered from a record).
+// SynMeta buf (16): 0 kind 1 inner 2 delim 3 path_p
+//   4 path_l (canonical, no spaces) 5 text_p 6 text_l
+//   (whole meta, token-spaced) 7 inner_p 8 inner_l (list
+//   inner tokens / name-value value text, token-spaced)
+//   9 doc-comment flag 10 line 11 col 12 byte 13..15 spare
+kaj sy8_err(err: &bodlano SynError, msg: &lekha) -> bul {
+  err.st = sy_err_make(SYN_ERR_EXPECTED_TOKEN, msg, 1, 1, 0);
+  ferot mittha;
+}
+kaj sy8_meta_buf(kind: songkhya, inner: songkhya, delim: songkhya) -> songkhya {
+  dhoro buf: songkhya = sy_buf(16);
+  dhoro z0: songkhya = sy_wset(buf, 0, kind);
+  dhoro z1: songkhya = sy_wset(buf, 1, inner);
+  dhoro z2: songkhya = sy_wset(buf, 2, delim);
+  ferot buf;
+}
+// parse one Meta from token range [a,b) of stream; 0 + err
+kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodlano SynError) -> songkhya {
+  dhoro bodlano i: songkhya = a;
+  dhoro bodlano path: nijlekha = nijlekha_notun();
+  dhoro ps: songkhya = nijlekha_shuru(&bodlano path);
+  jodi i < b {
+    dhoro rec0: songkhya = sy_tok_rec(stream, i);
+    jodi sy_eq_lekha(sy_w(rec0, 1), sy_w(rec0, 2), "::") {
+      dhoro j0: songkhya = sy_jog(&bodlano path, "::");
+      i = i + 1;
+    }
+  }
+  dhoro bodlano segs: songkhya = 0;
+  jotokkhon i < b {
+    dhoro rec: songkhya = sy_tok_rec(stream, i);
+    jodi sy_w(rec, 0) != SYN_TOK_IDENT { thamo; }
+    jodi segs > 0 { dhoro j1: songkhya = sy_jog(&bodlano path, "::"); }
+    dhoro j2: songkhya = sy_jog_ptr(&bodlano path, sy_w(rec, 1), sy_w(rec, 2));
+    segs = segs + 1;
+    i = i + 1;
+    jodi i < b {
+      dhoro rec2: songkhya = sy_tok_rec(stream, i);
+      jodi sy_eq_lekha(sy_w(rec2, 1), sy_w(rec2, 2), "::") {
+        // :: followed by ident continues; ::< is turbofish,
+        // not a meta path (upstream parse_mod_style stops)
+        dhoro bodlano cont: songkhya = 0;
+        jodi i + 1 < b {
+          dhoro rec3: songkhya = sy_tok_rec(stream, i + 1);
+          jodi sy_w(rec3, 0) == SYN_TOK_IDENT { cont = 1; }
+        }
+        jodi cont == 1 { i = i + 1; } nahole { thamo; }
+      } nahole { thamo; }
+    }
+  }
+  jodi segs == 0 {
+    dhoro pf: songkhya = nijlekha_mukto(&bodlano path);
+    dhoro e: bul = sy8_err(err, "expected nested attribute");
+    ferot 0;
+  }
+  dhoro bodlano kind: songkhya = SYN_META_PATH;
+  dhoro bodlano delim: songkhya = SYN_DELIM_NONE;
+  dhoro tmp: songkhya = sy_buf(4);
+  dhoro bodlano inner_lo: songkhya = 0;
+  dhoro bodlano inner_hi: songkhya = 0;
+  dhoro bodlano inner_stream: songkhya = stream;
+  jodi i < b {
+    dhoro rec4: songkhya = sy_tok_rec(stream, i);
+    jodi sy_w(rec4, 0) == SYN_TOK_GROUP {
+      kind = SYN_META_LIST;
+      delim = sy_w(rec4, 9);
+      inner_stream = sy_w(rec4, 10);
+      inner_lo = 0;
+      inner_hi = sy_w(inner_stream, 1);
+      i = i + 1;
+    } nahole jodi sy_eq_lekha(sy_w(rec4, 1), sy_w(rec4, 2), "=") {
+      kind = SYN_META_NAME_VALUE;
+      inner_lo = i + 1;
+      inner_hi = b;
+      i = b;
+      jodi inner_lo >= inner_hi {
+        dhoro pf2: songkhya = nijlekha_mukto(&bodlano path);
+        dhoro e2: bul = sy8_err(err, "expected expression");
+        ferot 0;
+      }
+    }
+  }
+  jodi i != b {
+    dhoro pf3: songkhya = nijlekha_mukto(&bodlano path);
+    dhoro e3: bul = sy8_err(err, "unexpected token");
+    ferot 0;
+  }
+  dhoro buf: songkhya = sy8_meta_buf(kind, 0, delim);
+  dhoro plen: songkhya = nijlekha_doirgho(&path);
+  dhoro bodlano pptr: songkhya = 0;
+  onirapod { pptr = nijlekha_tottho_thikana(&path); }
+  dhoro z3: songkhya = sy_set_text(buf, 3, 4, pptr, plen);
+  dhoro pf4: songkhya = nijlekha_mukto(&bodlano path);
+  dhoro rt: songkhya = sy_range_text(stream, a, b, tmp, 0, 1);
+  dhoro z5: songkhya = sy_set_text(buf, 5, 6, sy_w(tmp, 0), sy_w(tmp, 1));
+  jodi kind != SYN_META_PATH {
+    dhoro rt2: songkhya = sy_range_text(inner_stream, inner_lo, inner_hi, tmp, 2, 3);
+    dhoro z7: songkhya = sy_set_text(buf, 7, 8, sy_w(tmp, 2), sy_w(tmp, 3));
+  }
+  dhoro first: songkhya = sy_tok_rec(stream, a);
+  jodi first != 0 {
+    dhoro zl: songkhya = sy_wset(buf, 10, sy_w(first, 5));
+    dhoro zc: songkhya = sy_wset(buf, 11, sy_w(first, 6));
+    dhoro zb: songkhya = sy_wset(buf, 12, sy_w(first, 3));
+  }
+  err.st = 0;
+  ferot buf;
+}
+kaj sy8_parse_meta_ptr(p: songkhya, l: songkhya, err: &bodlano SynError) -> songkhya {
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(sy_dup(p, l), l, err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot 0;
+  }
+  ferot sy8_parse_meta_range(stream, 0, sy_w(stream, 1), err);
+}
+// syn::parse_str::<Meta> equivalent; trailing tokens error
+kaj syn_parse_meta(src: &lekha, err: &bodlano SynError) -> SynMeta {
+  ferot SynMeta { st: sy8_parse_meta_ptr(sy_lekha_ptr(src), src.doirgho(), err) };
+}
+kaj syn_meta_parse_koro(src: &lekha, err: &bodlano SynError) -> SynMeta {
+  ferot syn_parse_meta(src, err);
+}
+কাজ সিন_মেটা_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynMeta {
+  ferot syn_parse_meta(src, err);
+}
+// "#[meta]" / "#![meta]" -> SynAttribute (upstream has no
+// Parse impl for Attribute; this is the parse_outer shape
+// for exactly one attribute, documented deviation)
+kaj syn_parse_attribute(src: &lekha, err: &bodlano SynError) -> SynAttribute {
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(sy_dup_lekha(src), src.doirgho(), err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot SynAttribute { st: 0 };
+  }
+  dhoro n: songkhya = sy_w(stream, 1);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano inner: songkhya = 0;
+  jodi n > 0 {
+    dhoro r0: songkhya = sy_tok_rec(stream, 0);
+    jodi sy_eq_lekha(sy_w(r0, 1), sy_w(r0, 2), "#") { i = 1; }
+  }
+  jodi i == 0 {
+    dhoro e: bul = sy8_err(err, "expected `#`");
+    ferot SynAttribute { st: 0 };
+  }
+  jodi i < n {
+    dhoro r1: songkhya = sy_tok_rec(stream, i);
+    jodi sy_eq_lekha(sy_w(r1, 1), sy_w(r1, 2), "!") {
+      inner = 1;
+      i = i + 1;
+    }
+  }
+  jodi i >= n {
+    dhoro e2: bul = sy8_err(err, "expected attribute");
+    ferot SynAttribute { st: 0 };
+  }
+  dhoro grec: songkhya = sy_tok_rec(stream, i);
+  jodi sy_w(grec, 0) != SYN_TOK_GROUP {
+    dhoro e3: bul = sy8_err(err, "expected attribute");
+    ferot SynAttribute { st: 0 };
+  }
+  jodi sy_w(grec, 9) != SYN_DELIM_BRACKET {
+    dhoro e4: bul = sy8_err(err, "expected attribute");
+    ferot SynAttribute { st: 0 };
+  }
+  jodi i + 1 != n {
+    dhoro e5: bul = sy8_err(err, "unexpected token");
+    ferot SynAttribute { st: 0 };
+  }
+  dhoro child: songkhya = sy_w(grec, 10);
+  dhoro buf: songkhya = sy8_parse_meta_range(child, 0, sy_w(child, 1), err);
+  jodi buf == 0 { ferot SynAttribute { st: 0 }; }
+  dhoro zi: songkhya = sy_wset(buf, 1, inner);
+  ferot SynAttribute { st: buf };
+}
+kaj syn_attribute_parse_koro(src: &lekha, err: &bodlano SynError) -> SynAttribute {
+  ferot syn_parse_attribute(src, err);
+}
+কাজ সিন_অ্যাট্রিবিউট_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynAttribute {
+  ferot syn_parse_attribute(src, err);
+}
+// doc-comment body -> quoted string literal text
+kaj sy8_quote_doc(body_p: songkhya, body_l: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = sy_jog(out, "\"");
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < body_l {
+    dhoro c: songkhya = sy_b(body_p, i);
+    jodi c == 34 { dhoro e1: songkhya = sy_jog(out, "\\\""); }
+    nahole jodi c == 92 { dhoro e2: songkhya = sy_jog(out, "\\\\"); }
+    nahole jodi c == 10 { dhoro e3: songkhya = sy_jog(out, "\\n"); }
+    nahole jodi c == 13 { dhoro e4: songkhya = sy_jog(out, "\\r"); }
+    nahole jodi c == 9 { dhoro e5: songkhya = sy_jog(out, "\\t"); }
+    nahole { dhoro ok: bul = bait_jog(out, c); }
+    i = i + 1;
+  }
+  dhoro b: songkhya = sy_jog(out, "\"");
+  ferot nijlekha_doirgho(out);
+}
+// attr record -> SynMeta buf (re-parse tokens text)
+kaj sy8_meta_from_rec(rec: songkhya) -> songkhya {
+  jodi rec == 0 { ferot 0; }
+  dhoro inner: songkhya = sy_w(rec, 0);
+  dhoro path_p: songkhya = sy_w(rec, 1);
+  dhoro path_l: songkhya = sy_w(rec, 2);
+  dhoro tok_p: songkhya = sy_w(rec, 3);
+  dhoro tok_l: songkhya = sy_w(rec, 4);
+  jodi sy_eq_lekha(path_p, path_l, "doc") {
+    // comment form: tokens = body only (no "doc =")
+    dhoro bodlano is_form: songkhya = 0;
+    jodi tok_l >= 5 {
+      jodi sy_b(tok_p, 0) == 100 {
+        jodi sy_b(tok_p, 3) == 32 { is_form = 1; }
+      }
+    }
+    jodi is_form == 0 {
+      dhoro buf: songkhya = sy8_meta_buf(SYN_META_NAME_VALUE, inner, SYN_DELIM_NONE);
+      dhoro z3: songkhya = sy_set_text(buf, 3, 4, path_p, path_l);
+      dhoro bodlano q: nijlekha = nijlekha_notun();
+      dhoro qs: songkhya = nijlekha_shuru(&bodlano q);
+      dhoro ql: songkhya = sy8_quote_doc(tok_p, tok_l, &bodlano q);
+      dhoro bodlano qptr: songkhya = 0;
+      onirapod { qptr = nijlekha_tottho_thikana(&q); }
+      dhoro z7: songkhya = sy_set_text(buf, 7, 8, qptr, ql);
+      dhoro bodlano whole: nijlekha = nijlekha_notun();
+      dhoro ws: songkhya = nijlekha_shuru(&bodlano whole);
+      dhoro w1: songkhya = sy_jog(&bodlano whole, "doc = ");
+      dhoro w2: songkhya = sy_jog_ptr(&bodlano whole, qptr, ql);
+      dhoro wl: songkhya = nijlekha_doirgho(&whole);
+      dhoro bodlano wptr: songkhya = 0;
+      onirapod { wptr = nijlekha_tottho_thikana(&whole); }
+      dhoro z5: songkhya = sy_set_text(buf, 5, 6, wptr, wl);
+      dhoro z9: songkhya = sy_wset(buf, 9, 1);
+      dhoro qf: songkhya = nijlekha_mukto(&bodlano q);
+      dhoro wf: songkhya = nijlekha_mukto(&bodlano whole);
+      ferot buf;
+    }
+  }
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro buf2: songkhya = sy8_parse_meta_ptr(tok_p, tok_l, &bodlano err);
+  jodi buf2 != 0 {
+    dhoro zi: songkhya = sy_wset(buf2, 1, inner);
+    ferot buf2;
+  }
+  // permissive record (e.g. #[foo bar]): keep record shape
+  dhoro buf3: songkhya = sy8_meta_buf(sy_w(rec, 5), inner, SYN_DELIM_NONE);
+  dhoro z3b: songkhya = sy_set_text(buf3, 3, 4, path_p, path_l);
+  dhoro z5b: songkhya = sy_set_text(buf3, 5, 6, tok_p, tok_l);
+  ferot buf3;
+}
+kaj sy8_meta_at(base: songkhya, off: songkhya, i: songkhya) -> SynMeta {
+  ferot SynMeta { st: sy8_meta_from_rec(sy_attr_rec(base, off, i)) };
+}
+kaj sy8_node_attr(node: songkhya, i: songkhya) -> SynMeta {
+  jodi node == 0 { ferot SynMeta { st: 0 }; }
+  jodi sy_w(node, 22) == 0 { ferot SynMeta { st: 0 }; }
+  dhoro holder: songkhya = sy_w(node, 23);
+  jodi holder == 0 { ferot SynMeta { st: 0 }; }
+  ferot sy8_meta_at(holder, 6, i);
+}
+// split list inner tokens on top-level commas; returns
+// segment count, or -1 + err. Segments are token ranges;
+// sy8_meta_segment re-parses segment i.
+kaj sy8_list_segments(meta: songkhya, err: &bodlano SynError) -> songkhya {
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(sy_dup(sy_w(meta, 7), sy_w(meta, 8)), sy_w(meta, 8), err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot 0 - 1;
+  }
+  dhoro n: songkhya = sy_w(stream, 1);
+  jodi n == 0 { err.st = 0; ferot 0; }
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano seg_lo: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= n {
+    dhoro bodlano is_comma: songkhya = 0;
+    jodi i < n {
+      dhoro rec: songkhya = sy_tok_rec(stream, i);
+      jodi sy_w(rec, 0) == SYN_TOK_PUNCT {
+        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ",") { is_comma = 1; }
+      }
+    }
+    jodi i == n { is_comma = 1; }
+    jodi is_comma == 1 {
+      jodi seg_lo == i {
+        // empty segment: only trailing comma is allowed
+        jodi i != n {
+          dhoro e: bul = sy8_err(err, "expected nested attribute");
+          ferot 0 - 1;
+        }
+      } nahole {
+        dhoro seg: songkhya = sy8_parse_meta_range(stream, seg_lo, i, err);
+        jodi seg == 0 { ferot 0 - 1; }
+        count = count + 1;
+      }
+      seg_lo = i + 1;
+    }
+    i = i + 1;
+  }
+  err.st = 0;
+  ferot count;
+}
+kaj sy8_list_segment(meta: songkhya, want: songkhya, err: &bodlano SynError) -> songkhya {
+  dhoro err_cell: songkhya = sy_buf(1);
+  dhoro stream: songkhya = sy_tokenize_buf(sy_dup(sy_w(meta, 7), sy_w(meta, 8)), sy_w(meta, 8), err_cell);
+  jodi stream == 0 {
+    err.st = sy_w(err_cell, 0);
+    ferot 0;
+  }
+  dhoro n: songkhya = sy_w(stream, 1);
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano seg_lo: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= n {
+    dhoro bodlano is_comma: songkhya = 0;
+    jodi i < n {
+      dhoro rec: songkhya = sy_tok_rec(stream, i);
+      jodi sy_w(rec, 0) == SYN_TOK_PUNCT {
+        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), ",") { is_comma = 1; }
+      }
+    }
+    jodi i == n { is_comma = 1; }
+    jodi is_comma == 1 {
+      jodi seg_lo < i {
+        jodi count == want {
+          ferot sy8_parse_meta_range(stream, seg_lo, i, err);
+        }
+        count = count + 1;
+      }
+      seg_lo = i + 1;
+    }
+    i = i + 1;
+  }
+  dhoro e: bul = sy8_err(err, "index out of range");
+  ferot 0;
+}
+bastobayon SynMeta {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj kind(&ami) -> songkhya { ferot sy_w(ami.st, 0); }
+  kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
+  kaj is_path(&ami) -> bul { jodi ami.kind() == SYN_META_PATH { ferot sotto; } ferot mittha; }
+  kaj is_list(&ami) -> bul { jodi ami.kind() == SYN_META_LIST { ferot sotto; } ferot mittha; }
+  kaj is_name_value(&ami) -> bul { jodi ami.kind() == SYN_META_NAME_VALUE { ferot sotto; } ferot mittha; }
+  kaj is_inner(&ami) -> bul { jodi sy_w(ami.st, 1) == 1 { ferot sotto; } ferot mittha; }
+  kaj is_doc_comment(&ami) -> bul { jodi sy_w(ami.st, 9) == 1 { ferot sotto; } ferot mittha; }
+  kaj delimiter(&ami) -> songkhya { ferot sy_w(ami.st, 2); }
+  kaj line(&ami) -> songkhya { ferot sy_w(ami.st, 10); }
+  kaj col(&ami) -> songkhya { ferot sy_w(ami.st, 11); }
+  // canonical path text, no spaces (leading :: kept)
+  kaj path_text(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 3), sy_w(ami.st, 4));
+    ferot sotto;
+  }
+  kaj path(&ami) -> SynPath {
+    jodi ami.st == 0 { ferot SynPath { st: 0 }; }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 3), sy_w(ami.st, 4));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro bodlano err: SynError = syn_error_notun();
+    dhoro p: SynPath = syn_parse_path(view, &bodlano err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot p;
+  }
+  // list: inner token text; name-value: value text
+  kaj tokens_text(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    ferot sotto;
+  }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    ferot sy_jog_ptr(out, sy_w(ami.st, 5), sy_w(ami.st, 6));
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya { ferot ami.to_string(out); }
+  // Meta::require_path_only / require_list /
+  // require_name_value, upstream messages
+  kaj require_path_only(&ami, err: &bodlano SynError) -> bul {
+    jodi ami.kind() == SYN_META_PATH { err.st = 0; ferot sotto; }
+    ferot sy8_err(err, "unexpected token in attribute");
+  }
+  kaj require_list(&ami, err: &bodlano SynError) -> bul {
+    jodi ami.kind() == SYN_META_LIST { err.st = 0; ferot sotto; }
+    jodi ami.kind() == SYN_META_NAME_VALUE { ferot sy8_err(err, "expected `(`"); }
+    ferot sy8_err(err, "expected attribute arguments in parentheses");
+  }
+  kaj require_name_value(&ami, err: &bodlano SynError) -> bul {
+    jodi ami.kind() == SYN_META_NAME_VALUE { err.st = 0; ferot sotto; }
+    jodi ami.kind() == SYN_META_LIST { ferot sy8_err(err, "expected `=`"); }
+    ferot sy8_err(err, "expected a value for this attribute");
+  }
+  // nested meta list (Punctuated<Meta, Comma> shape):
+  // derive/cfg_attr/repr contents; -1 on error
+  kaj list_count(&ami, err: &bodlano SynError) -> songkhya {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = ami.require_list(err);
+      ferot 0 - 1;
+    }
+    ferot sy8_list_segments(ami.st, err);
+  }
+  kaj list_item(&ami, i: songkhya, err: &bodlano SynError) -> SynMeta {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = ami.require_list(err);
+      ferot SynMeta { st: 0 };
+    }
+    ferot SynMeta { st: sy8_list_segment(ami.st, i, err) };
+  }
+  // MetaNameValue value as Expr (full expr, syn 3)
+  kaj value_expr(&ami, err: &bodlano SynError) -> SynExpr {
+    jodi ami.kind() != SYN_META_NAME_VALUE {
+      dhoro e: bul = ami.require_name_value(err);
+      ferot SynExpr { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro ex: SynExpr = syn_parse_expr(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot ex;
+  }
+  kaj value_lit(&ami, err: &bodlano SynError) -> SynLit {
+    jodi ami.kind() != SYN_META_NAME_VALUE {
+      dhoro e: bul = ami.require_name_value(err);
+      ferot SynLit { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro lit: SynLit = syn_parse_lit(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot lit;
+  }
+  // Attribute::parse_args equivalents (kind selector):
+  // list contents parsed as one expr/type/lit/path, or
+  // as a path list / meta list. Path/name-value attrs
+  // error with upstream messages.
+  kaj parse_args_expr(&ami, err: &bodlano SynError) -> SynExpr {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = sy8_parse_args_kind_err(ami.st, err);
+      ferot SynExpr { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro ex: SynExpr = syn_parse_expr(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot ex;
+  }
+  kaj parse_args_type(&ami, err: &bodlano SynError) -> SynType {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = sy8_parse_args_kind_err(ami.st, err);
+      ferot SynType { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro ty: SynType = syn_parse_type(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot ty;
+  }
+  kaj parse_args_lit(&ami, err: &bodlano SynError) -> SynLit {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = sy8_parse_args_kind_err(ami.st, err);
+      ferot SynLit { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro lit: SynLit = syn_parse_lit(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot lit;
+  }
+  kaj parse_args_path(&ami, err: &bodlano SynError) -> SynPath {
+    jodi ami.kind() != SYN_META_LIST {
+      dhoro e: bul = sy8_parse_args_kind_err(ami.st, err);
+      ferot SynPath { st: 0 };
+    }
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro z: songkhya = sy_jog_ptr(&bodlano tmp, sy_w(ami.st, 7), sy_w(ami.st, 8));
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro p: SynPath = syn_parse_path(view, err);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot p;
+  }
+  // parse_args_with(Punctuated<Path, Comma>): count, or
+  // -1 when any item is not a bare path
+  kaj parse_args_path_count(&ami, err: &bodlano SynError) -> songkhya {
+    dhoro n: songkhya = ami.list_count(err);
+    jodi n < 0 { ferot 0 - 1; }
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro item: SynMeta = ami.list_item(i, err);
+      jodi item.kind() != SYN_META_PATH {
+        dhoro e: bul = sy8_err(err, "expected path");
+        ferot 0 - 1;
+      }
+      i = i + 1;
+    }
+    err.st = 0;
+    ferot n;
+  }
+  kaj parse_args_path_at(&ami, i: songkhya, out: &bodlano nijlekha, err: &bodlano SynError) -> bul {
+    dhoro item: SynMeta = ami.list_item(i, err);
+    jodi item.is_empty() { ferot mittha; }
+    jodi item.kind() != SYN_META_PATH {
+      ferot sy8_err(err, "expected path");
+    }
+    err.st = 0;
+    ferot item.path_text(out);
+  }
+}
+kaj sy8_parse_args_kind_err(meta: songkhya, err: &bodlano SynError) -> bul {
+  jodi sy_w(meta, 0) == SYN_META_NAME_VALUE {
+    ferot sy8_err(err, "expected parentheses: #[path(...)]");
+  }
+  ferot sy8_err(err, "expected attribute arguments in parentheses: #[path(...)]");
+}
+// generic parse_args selector: 1 ok / count for lists,
+// -1 on error (err set)
+kaj syn_meta_parse_args(meta: &SynMeta, selector: songkhya, err: &bodlano SynError) -> songkhya {
+  jodi selector == SYN_PARSE_AS_PATH_LIST { ferot meta.parse_args_path_count(err); }
+  jodi selector == SYN_PARSE_AS_META_LIST { ferot meta.list_count(err); }
+  jodi selector == SYN_PARSE_AS_EXPR {
+    dhoro ex: SynExpr = meta.parse_args_expr(err);
+    jodi ex.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_TYPE {
+    dhoro ty: SynType = meta.parse_args_type(err);
+    jodi ty.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_LIT {
+    dhoro lit: SynLit = meta.parse_args_lit(err);
+    jodi lit.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_PATH {
+    dhoro p: SynPath = meta.parse_args_path(err);
+    jodi p.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  dhoro e: bul = sy8_err(err, "unknown parse_args selector");
+  ferot 0 - 1;
+}
+bastobayon SynAttribute {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj is_inner(&ami) -> bul { jodi sy_w(ami.st, 1) == 1 { ferot sotto; } ferot mittha; }
+  // AttrStyle: SYN_ATTR_OUTER / SYN_ATTR_INNER
+  kaj style(&ami) -> songkhya {
+    jodi sy_w(ami.st, 1) == 1 { ferot SYN_ATTR_INNER; }
+    ferot SYN_ATTR_OUTER;
+  }
+  kaj meta(&ami) -> SynMeta { ferot SynMeta { st: ami.st }; }
+  kaj path_text(&ami, out: &bodlano nijlekha) -> bul {
+    dhoro m: SynMeta = ami.meta();
+    ferot m.path_text(out);
+  }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    dhoro a: songkhya = sy_jog(out, "#");
+    jodi ami.is_inner() { dhoro b: songkhya = sy_jog(out, "!"); }
+    dhoro c: songkhya = sy_jog(out, "[");
+    dhoro d: songkhya = sy_jog_ptr(out, sy_w(ami.st, 5), sy_w(ami.st, 6));
+    dhoro e: songkhya = sy_jog(out, "]");
+    ferot nijlekha_doirgho(out);
+  }
+}
+// LitStr::parse equivalents: unescaped value parsed as
+// code; all spans collapse to the literal (upstream
+// respans every token to the LitStr span; here inner
+// positions are relative to the value text, documented).
+kaj sy8_lit_value_text(lit: &SynLit, out: &bodlano nijlekha, err: &bodlano SynError) -> bul {
+  jodi lit.kind() != SYN_LIT_STR {
+    jodi lit.kind() != SYN_LIT_RAW_STR {
+      ferot sy8_err(err, "expected string literal");
+    }
+  }
+  ferot lit.value_string(out, err);
+}
+kaj sy8_lit_suffix_check(lit: &SynLit, err: &bodlano SynError) -> bul {
+  dhoro bodlano suf: nijlekha = nijlekha_notun();
+  dhoro ss: songkhya = nijlekha_shuru(&bodlano suf);
+  dhoro ok: bul = lit.suffix(&bodlano suf, err);
+  dhoro sl: songkhya = nijlekha_doirgho(&suf);
+  dhoro sf: songkhya = nijlekha_mukto(&bodlano suf);
+  jodi ok == mittha { ferot mittha; }
+  jodi sl > 0 {
+    ferot sy8_err(err, "unexpected suffix on string literal");
+  }
+  err.st = 0;
+  ferot sotto;
+}
+kaj syn_lit_parse_expr(lit: &SynLit, err: &bodlano SynError) -> SynExpr {
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano val);
+  jodi sy8_lit_value_text(lit, &bodlano val, err) == mittha {
+    dhoro vf: songkhya = nijlekha_mukto(&bodlano val);
+    ferot SynExpr { st: 0 };
+  }
+  dhoro view: &lekha = nijlekha_lekha(&val);
+  dhoro ex: SynExpr = syn_parse_expr(view, err);
+  dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
+  jodi ex.is_empty() { ferot ex; }
+  jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynExpr { st: 0 }; }
+  ferot ex;
+}
+kaj syn_lit_parse_type(lit: &SynLit, err: &bodlano SynError) -> SynType {
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano val);
+  jodi sy8_lit_value_text(lit, &bodlano val, err) == mittha {
+    dhoro vf: songkhya = nijlekha_mukto(&bodlano val);
+    ferot SynType { st: 0 };
+  }
+  dhoro view: &lekha = nijlekha_lekha(&val);
+  dhoro ty: SynType = syn_parse_type(view, err);
+  dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
+  jodi ty.is_empty() { ferot ty; }
+  jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynType { st: 0 }; }
+  ferot ty;
+}
+kaj syn_lit_parse_path(lit: &SynLit, err: &bodlano SynError) -> SynPath {
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano val);
+  jodi sy8_lit_value_text(lit, &bodlano val, err) == mittha {
+    dhoro vf: songkhya = nijlekha_mukto(&bodlano val);
+    ferot SynPath { st: 0 };
+  }
+  dhoro view: &lekha = nijlekha_lekha(&val);
+  dhoro p: SynPath = syn_parse_path(view, err);
+  dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
+  jodi p.is_empty() { ferot p; }
+  jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynPath { st: 0 }; }
+  ferot p;
+}
+kaj syn_lit_parse_meta(lit: &SynLit, err: &bodlano SynError) -> SynMeta {
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano val);
+  jodi sy8_lit_value_text(lit, &bodlano val, err) == mittha {
+    dhoro vf: songkhya = nijlekha_mukto(&bodlano val);
+    ferot SynMeta { st: 0 };
+  }
+  dhoro view: &lekha = nijlekha_lekha(&val);
+  dhoro m: SynMeta = syn_parse_meta(view, err);
+  dhoro vf2: songkhya = nijlekha_mukto(&bodlano val);
+  jodi m.is_empty() { ferot m; }
+  jodi sy8_lit_suffix_check(lit, err) == mittha { ferot SynMeta { st: 0 }; }
+  ferot m;
+}
+kaj syn_lit_parse_as(lit: &SynLit, selector: songkhya, err: &bodlano SynError) -> songkhya {
+  jodi selector == SYN_PARSE_AS_EXPR {
+    dhoro ex: SynExpr = syn_lit_parse_expr(lit, err);
+    jodi ex.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_TYPE {
+    dhoro ty: SynType = syn_lit_parse_type(lit, err);
+    jodi ty.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_PATH {
+    dhoro p: SynPath = syn_lit_parse_path(lit, err);
+    jodi p.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  jodi selector == SYN_PARSE_AS_META {
+    dhoro m: SynMeta = syn_lit_parse_meta(lit, err);
+    jodi m.is_empty() { ferot 0 - 1; }
+    ferot 1;
+  }
+  dhoro e: bul = sy8_err(err, "unknown parse selector");
+  ferot 0 - 1;
+}
+kaj syn_lit_parse_koro_expr(lit: &SynLit, err: &bodlano SynError) -> SynExpr {
+  ferot syn_lit_parse_expr(lit, err);
+}
+কাজ সিন_লিট_পার্স_করো_এক্সপ্র(lit: &SynLit, err: &bodlano SynError) -> SynExpr {
+  ferot syn_lit_parse_expr(lit, err);
 }

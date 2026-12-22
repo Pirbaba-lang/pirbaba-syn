@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 7 (0.7.0)
+# API — pirbaba-syn Step 8 (0.8.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -407,3 +407,44 @@ are `SYN_*` in English, with Banglish
 (`token_porichoy`, ...) and Bangla (`টোকেন_পরিচয়`, ...)
 aliases for the token kinds. Type names stay English —
 Pirbaba has no type alias (pirbaba-clap CL1).
+
+## Attributes / Meta (Step 8)
+
+- `syn_parse_meta(src, err) -> SynMeta` — `parse_str::<Meta>`
+  (Banglish `syn_meta_parse_koro`, Bangla
+  `সিন_মেটা_পার্স_করো`); trailing tokens are an error.
+  `syn_parse_attribute(src, err) -> SynAttribute` parses
+  exactly one `#[...]` / `#![...]` (upstream has no
+  `Parse` impl for `Attribute`).
+- `SynMeta`: `kind()` (`SYN_META_PATH/LIST/NAME_VALUE`),
+  `is_path/is_list/is_name_value`, `is_inner`,
+  `is_doc_comment`, `delimiter()` (`SYN_DELIM_*`),
+  `path_text(out)` (canonical, leading `::` kept),
+  `path() -> SynPath`, `tokens_text(out)` (list inner /
+  name-value value text), `to_string(out)`.
+- Nested meta: `list_count(err)` / `list_item(i, err)`
+  (Punctuated<Meta, Comma> shape; empty list = 0,
+  trailing comma ok, empty segment = error).
+- Name-value: `value_expr(err)` (full Expr, syn 3),
+  `value_lit(err)`.
+- `require_path_only/list/name_value(err) -> bul` —
+  upstream messages.
+- parse_args: `parse_args_expr/type/lit/path(err)`,
+  `parse_args_path_count(err)` / `parse_args_path_at(i,
+  out, err)`, generic `syn_meta_parse_args(&meta,
+  SYN_PARSE_AS_*, err)`. Path/name-value attrs error
+  with upstream messages.
+- `SynAttribute`: `style()` (`SYN_ATTR_OUTER/INNER`),
+  `is_inner`, `meta()`, `path_text(out)`, `to_string(out)`.
+- Integration: `attr(i) -> SynMeta`, `attribute(i)`,
+  `attr_inner(i)` on SynFile/SynItem/SynDeriveInput;
+  `member_attr(i, j)`, `field_attr(i, j)`,
+  `variant_attr(i, j)`, `variant_field_attr(i, j, k)`;
+  node `attr(i)` on SynType/SynExpr/SynPat/SynStmt/
+  SynBlock; `param_attr_count(i)` / `param_attr(i, j)`
+  on SynGenerics.
+- `syn_lit_parse_expr/type/path/meta(&lit, err)` +
+  `syn_lit_parse_as(&lit, SYN_PARSE_AS_*, err)` —
+  LitStr::parse equivalents (string/raw-string lits
+  only; suffix errors after a successful parse, like
+  upstream; inner spans relative to the value text).
