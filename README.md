@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 5 (package 0.5.0, requires Pirbaba >= 0.12) —
+**Status: Step 5 done (package 0.5.0, requires Pirbaba >= 0.12) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
@@ -116,7 +116,16 @@ both layers' cores:
   real API gap, now fixed: inline `mod` inner items were
   only reachable as lossy members; `SynItem::inner_count()`
   / `inner_item(i)` return them as full `SynItem` trees.
-  DIFF-RESULTS-PENDING
+  Measured (CI run 51036679086, commit 74844ab, both jobs
+  green): corpus 91 files / 37,952 lines / 1,229,229 bytes
+  (24 snippets + top-level `src/*.rs` of syn 3.0.10 /
+  quote 1.0.47 / proc-macro2 1.0.107, fetched in CI);
+  **exact 91, allowlisted 0, divergent 0** — byte-identical
+  canonical dumps on this corpus, under the normalizations
+  documented in [docs/DIFF.md](docs/DIFF.md) (allowlist
+  empty). That is exact-match on this corpus only, not a
+  claim of full syn parity. Regression: `run_tests.sh`
+  11/11, in-binary cases PASS 757/757.
 
 ## Quickstart (English)
 

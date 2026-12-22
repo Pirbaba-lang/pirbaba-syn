@@ -155,6 +155,31 @@ compared exactly.
   static.crates.io. This is the hard test: real code, not snippets
   written to pass.
 
+## Measured results (Step 5 close)
+
+CI run 51036679086, commit 74844ab, both jobs green:
+
+- Corpus: 91 files, 37,952 lines, 1,229,229 bytes
+  (24 snippet files + top-level `src/*.rs` of syn 3.0.10 /
+  quote 1.0.47 / proc-macro2 1.0.107, fetched in CI).
+- **Exact 91, allowlisted 0, divergent 0.** The allowlist
+  is empty.
+- Progression: first full compare exact 24 / divergent 67
+  (run 51033137049) -> fix batch 1 exact 67 / divergent 24
+  (51034606427) -> fix batch 2 exact 91 / divergent 0.
+- Regression: `run_tests.sh` 11/11, in-binary cases
+  PASS 757/757.
+
+Scope, honestly: exact-match on this corpus only, under
+the normalizations above. Fields covered by a lossy
+encoding (predicate text, GAT generics, expr/pat qself
+position, method turbofish arguments, member
+flags/attrs/inputs, macro `name() {}` form) are compared
+only in that encoded form, not proven equal in full;
+`DeriveInput`, visit/fold, structured meta parsing and
+`LitStr::parse` remain missing (see
+[PARITY.md](PARITY.md)).
+
 ## How to run
 
 CI runs everything. Locally (with both binaries built):

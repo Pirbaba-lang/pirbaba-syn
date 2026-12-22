@@ -18,13 +18,48 @@
   method turbofish args, ...), the spec encodes the lossy
   form both sides can emit and the gap is listed in
   `docs/PARITY.md` — nothing is silently faked.
-  DIFF-RESULTS-PENDING
+  Measured (CI run 51036679086, commit 74844ab, both jobs
+  green): corpus 91 files / 37,952 lines / 1,229,229 bytes
+  (24 snippet files + top-level `src/*.rs` of syn 3.0.10 /
+  quote 1.0.47 / proc-macro2 1.0.107 fetched in CI);
+  exact 91, allowlisted 0, divergent 0. Exact-match on
+  this corpus only, under the canonical dump
+  normalizations in `docs/DIFF.md`; allowlist empty.
+  Progression: first full compare exact 24 / divergent 67
+  (run 51033137049) -> fix batch 1 exact 67 / divergent 24
+  (51034606427) -> fix batch 2 exact 91 / divergent 0.
+- Genuine pirbaba-syn bugs found by the harness and fixed
+  in the two batches: FLAT indent (dump tool), statement
+  macro paren/bracket shape, empty-statement verbatim
+  text, let-else `EXPR Block` wrapper (dump tool), qself
+  leading colon, trait-alias dead branch, float trailing
+  dot (`2.` plus body cascade), member mut/ref/subpattern
+  printer, item macro invocation shape (dump tool),
+  doc-token range text newline (`syntax_tree!` truncation,
+  16 files), keyword+`!` macro misparse (21 files),
+  block-expression statement-boundary continuation, and
+  trailer call/index on block expressions (tt.rs match
+  body + fallback for-loop). +61 regression cases
+  (696 -> 757; batch 1 +31, batch 2 +30).
 - `SynItem::inner_count()` / `inner_item(i)`: inline body
   sub-items (mod inner items; impl/trait/foreign share the
   parse) as full `SynItem` trees, instead of only the lossy
   member conversion. Found by the harness (mod trees could
   not be dumped recursively); +3 in-binary cases
   (693 -> 696).
+- Regression at Step 5 close: `run_tests.sh` 11/11,
+  in-binary cases PASS 757/757 (696 at Step 5 start + 31
+  batch 1 + 30 batch 2). Library 9,643 lines
+  (`src/lib.prr`); dump tools 402 + 1,194 + 710 lines;
+  oracle 1,901 lines of Rust.
+- Pirbaba problem SY1 (compiler segfault on the large
+  `dump_expr` function, Pirbaba 0.12.0): bisected and
+  worked around by splitting `dump_expr`/`dump_pat` into
+  sub-functions, with the raw code/env callback for the
+  stmt->item cycle (`kaj` parameters are move-only and
+  `&kaj` types are rejected). Workaround verified by the
+  green CI run above; SY1 itself stays open for the
+  Pirbaba creator — see `docs/PIRBABA_PROBLEMS.md`.
 
 ## 0.4.0 — Step 4 (2026-12-22)
 

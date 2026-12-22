@@ -61,7 +61,23 @@ expectation (`\u{41_42}` is one codepoint, U+4142).
 
 ## Step 5
 
-DIFF-RESULTS-PENDING
+Differential harness vs real syn 3.0.10 (canonical dump
+spec v1, byte-identical required; spec and normalizations
+in `docs/DIFF.md`). Measured at Step 5 close (CI run
+51036679086, commit 74844ab, both jobs green): corpus
+91 files / 37,952 lines / 1,229,229 bytes (24 snippet
+files + top-level `src/*.rs` of syn 3.0.10 / quote 1.0.47
+/ proc-macro2 1.0.107 fetched in CI); exact 91,
+allowlisted 0, divergent 0 (allowlist empty).
+Progression: exact 24 / divergent 67 (51033137049) ->
+67 / 24 (51034606427) -> 91 / 0. Regression:
+`run_tests.sh` 11/11, in-binary cases PASS 757/757
+(696 + 31 + 30). Exact-match on this corpus only, under
+the documented dump normalizations — not full parity.
+One new compiler problem this step: SY1 below. The rest
+of the step's fix rounds were genuine pirbaba-syn bugs
+found by the harness (listed in `CHANGELOG.md` 0.5.0 and
+`docs/PARITY.md`), not compiler problems.
 
 ### SY1: compiler segfault building large consumer
 
@@ -213,3 +229,25 @@ DIFF-RESULTS-PENDING
   are identical: header first, then children from
   exactly one sub-function. dump_expr.prr is now
   1,192 lines. CI verdict pending.
+- Final status (Step 5 close): the split workaround is
+  verified — CI run 51036679086 (commit 74844ab) is
+  green on both jobs, with the differential compare at
+  exact 91 / allowlisted 0 / divergent 0 and regression
+  at `run_tests.sh` 11/11, cases PASS 757/757. Final
+  dump sizes: dump_core.prr 402 lines, dump_expr.prr
+  1,194, main.prr 710 (oracle 1,901 lines of Rust,
+  library 9,643 lines). The workaround in full: split
+  the large `dump_expr` (and `dump_pat`) into
+  sub-functions, and break the stmt->item cycle with the
+  raw code/env callback (`kaj_code`/`kaj_poribesh` +
+  `thikana_dako4` inside `onirapod`), because a `kaj`
+  function-pointer parameter is move-only on 0.12.0 and
+  a `&kaj(...)` parameter type is rejected.
+- **SY1 remains OPEN for the Pirbaba creator.** The
+  workaround unblocks this repo; it does not fix the
+  compiler. Still owed upstream: no segfault (a
+  positioned diagnostic at worst) when compiling a
+  large function like the original `dump_expr`, and
+  ideally Rust-like `kaj` semantics (Copy function
+  pointers, `&kaj` accepted) so the raw code/env
+  callback is unnecessary.

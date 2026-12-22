@@ -17,7 +17,8 @@ Scale check (measured at Step 1): upstream syn is ~51,809
 LOC in `src/` (~28,722 hand-written + ~23,087 generated
 trait impls), plus proc-macro2's lexer underneath. This
 library covers the slice below in one file, `src/lib.prr`
-(~9,500 lines after Step 4).
+(9,643 lines after Step 5; dump tools 402 + 1,194 + 710
+lines, oracle 1,901 lines of Rust).
 
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|
@@ -141,11 +142,60 @@ library covers the slice below in one file, `src/lib.prr`
 ## Step 5 differential harness
 
 Canonical dump spec v1 (`tools/oracle` real syn 3.0.10 vs
-`tools/dump` Pirbaba, byte-identical required) over 24
-corpus snippets + the real syn/quote/proc-macro2 crate
-sources in CI. Spec, normalizations, allowlist policy:
-[DIFF.md](DIFF.md). Measured results:
-DIFF-RESULTS-PENDING
+`tools/dump` Pirbaba, byte-identical required). Spec,
+normalizations, allowlist policy: [DIFF.md](DIFF.md).
+
+Measured results (CI run 51036679086, commit 74844ab,
+both jobs green):
+
+- Corpus: 91 files, 37,952 lines, 1,229,229 bytes —
+  24 hand-written snippet files
+  (`tools/corpus/snippets/`) plus the top-level
+  `src/*.rs` of the published syn 3.0.10 / quote 1.0.47 /
+  proc-macro2 1.0.107 crates, fetched in CI and never
+  committed.
+- **Exact 91, allowlisted 0, divergent 0.** The allowlist
+  (`tools/allowlist.txt`) is empty; no deviation is
+  excused.
+- Progression: first full compare exact 24 / divergent 67
+  (run 51033137049) -> fix batch 1 exact 67 / divergent 24
+  (51034606427) -> fix batch 2 exact 91 / divergent 0
+  (51036679086).
+- Regression held throughout: `run_tests.sh` 11/11,
+  in-binary cases PASS 757/757 (696 at Step 5 start + 31
+  batch-1 + 30 batch-2 regression cases).
+
+Honest scope: this is exact-match on this corpus only,
+under the canonical dump normalizations listed in
+[DIFF.md](DIFF.md) — where this library has no accessor
+yet, both sides emit the documented lossy encoding (next
+section), so those fields are not proven equal. It is
+not a claim of full syn parity, and constructs outside
+the corpus are unmeasured by this harness.
+
+Bug classes the harness found and the two fix batches
+closed (genuine pirbaba-syn bugs, not oracle/spec
+issues): FLAT indent (dump tool); statement macro
+paren/bracket shape; empty-statement verbatim text;
+let-else `EXPR Block` wrapper (dump tool); qself leading
+colon; trait-alias dead branch; float trailing dot (`2.`,
+plus body cascade); member mut/ref/subpattern printer;
+item macro invocation shape (dump tool); doc-token range
+text newline (`syntax_tree!` truncation, 16 files);
+keyword+`!` macro misparse (21 files); block-expression
+statement-boundary continuation; trailer call/index on
+block expressions (tt.rs match body + fallback for-loop).
+
+Remaining documented gaps after Step 5: `DeriveInput`
+MISSING; visit / visit-mut / fold MISSING; structured
+meta parsing (`Meta` helpers, `parse_args`) and
+`LitStr::parse` MISSING; the lossy dump encodings below
+(where-predicate text, GAT generics, expr/pat qself
+position, method turbofish arguments, member
+flags/attrs/structured inputs); and the macro
+`name() {}` invocation form (only the last group / whole
+text kept, no delimiter). These are the Step 6
+candidates at the end of this file.
 
 ## Step 5 deviations / gaps (dump-spec lossy encodings)
 
