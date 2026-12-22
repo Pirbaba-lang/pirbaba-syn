@@ -16552,6 +16552,90 @@ kaj sy11_parse_punct(input: songkhya, cp: songkhya, err: &bodlano SynError) -> b
   ferot sotto;
 }
 
+bastobayon SynParseInput {
+  kaj is_empty(&ami) -> bul {
+    jodi ami.st == 0 { ferot sotto; }
+    jodi sy11_in_rec(ami.st) == 0 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj index(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    ferot sy_w(ami.st, 1);
+  }
+  kaj line(&ami) -> songkhya {
+    dhoro rec: songkhya = sy11_in_rec(ami.st);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 5);
+  }
+  kaj col(&ami) -> songkhya {
+    dhoro rec: songkhya = sy11_in_rec(ami.st);
+    jodi rec == 0 { ferot 0; }
+    ferot sy_w(rec, 6) + sy_w(ami.st, 2);
+  }
+  kaj peek_ident(&ami, name: &lekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    jodi sy_w(ami.st, 2) > 0 { ferot mittha; }
+    ferot sy11_ident_text_eq(sy11_in_rec(ami.st), sy_lekha_ptr(name), name.doirgho());
+  }
+  kaj eat_ident(&bodlano ami, name: &lekha) -> bul {
+    jodi ami.peek_ident(name) == mittha { ferot mittha; }
+    dhoro z: songkhya = sy_wset(ami.st, 1, sy_w(ami.st, 1) + 1);
+    ferot sotto;
+  }
+  kaj peek_punct_text(&ami, text: &lekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    jodi text.doirgho() <= 0 { ferot mittha; }
+    dhoro cell: songkhya = sy_buf(2);
+    ferot sy11_match_punct(ami.st, sy_lekha_ptr(text), text.doirgho(), cell);
+  }
+  kaj eat_punct_text(&bodlano ami, text: &lekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    jodi text.doirgho() <= 0 { ferot mittha; }
+    dhoro cell: songkhya = sy_buf(2);
+    jodi sy11_match_punct(ami.st, sy_lekha_ptr(text), text.doirgho(), cell) == mittha {
+      ferot mittha;
+    }
+    dhoro zi: songkhya = sy_wset(ami.st, 1, sy_w(cell, 0));
+    dhoro zo: songkhya = sy_wset(ami.st, 2, sy_w(cell, 1));
+    ferot sotto;
+  }
+  // consume one token tree (or the pending punct suffix)
+  kaj bump(&bodlano ami) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    jodi sy11_in_rec(ami.st) == 0 { ferot mittha; }
+    dhoro zo: songkhya = sy_wset(ami.st, 2, 0);
+    dhoro zi: songkhya = sy_wset(ami.st, 1, sy_w(ami.st, 1) + 1);
+    ferot sotto;
+  }
+  // token-normalized text of everything not yet consumed;
+  // a partially consumed punct token contributes its suffix
+  kaj remaining(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro stream: songkhya = sy_w(ami.st, 0);
+    dhoro n: songkhya = sy_w(stream, 1);
+    dhoro bodlano i: songkhya = sy_w(ami.st, 1);
+    dhoro bodlano first: songkhya = 1;
+    jotokkhon i < n {
+      dhoro rec: songkhya = sy_tok_rec(stream, i);
+      jodi first == 0 { dhoro sp: songkhya = sy_jog(out, " "); }
+      dhoro bodlano partial: songkhya = 0;
+      jodi i == sy_w(ami.st, 1) {
+        jodi sy_w(ami.st, 2) > 0 { partial = 1; }
+      }
+      jodi partial == 1 {
+        dhoro off: songkhya = sy_w(ami.st, 2);
+        dhoro t: songkhya = sy_jog_ptr(out, sy_w(rec, 1) + off, sy_w(rec, 2) - off);
+      }
+      nahole {
+        dhoro one: songkhya = sy11_print_one(rec, out);
+      }
+      first = 0;
+      i = i + 1;
+    }
+    ferot sotto;
+  }
+}
+
 bastobayon SynCustomKeyword {
   kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
   kaj name(&ami, out: &bodlano nijlekha) -> bul {
