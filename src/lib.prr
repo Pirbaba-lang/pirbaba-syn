@@ -13157,8 +13157,18 @@ bastobayon SynVisit {
     jodi i >= ami.count() { ferot 0; }
     ferot sy_w(sy_w(ami.st, 0) + i * 8 * 8, 5);
   }
+  kaj text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    jodi i < 0 { ferot mittha; }
+    jodi i >= ami.count() { ferot mittha; }
+    dhoro rec: songkhya = sy_w(ami.st, 0) + i * 8 * 8;
+    jodi sy_w(rec, 3) <= 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 2), sy_w(rec, 3));
+    ferot sotto;
+  }
   // retained node name (Ident text, item/derive/field
-  // name, ...); kind spelling is syn_visit_kind_name
+  // name, ...); kind spelling is syn_visit_kind_name.
+  // text() must precede name(): Pirbaba method
+  // resolution is order-sensitive within an impl.
   kaj name(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
     jodi i < 0 { ferot mittha; }
     jodi i >= ami.count() { ferot mittha; }
@@ -13168,14 +13178,6 @@ bastobayon SynVisit {
       ferot sotto;
     }
     ferot ami.text(i, out);
-  }
-  kaj text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
-    jodi i < 0 { ferot mittha; }
-    jodi i >= ami.count() { ferot mittha; }
-    dhoro rec: songkhya = sy_w(ami.st, 0) + i * 8 * 8;
-    jodi sy_w(rec, 3) <= 0 { ferot mittha; }
-    dhoro z: songkhya = sy_jog_ptr(out, sy_w(rec, 2), sy_w(rec, 3));
-    ferot sotto;
   }
   kaj count_kind(&ami, kind: songkhya) -> songkhya {
     dhoro bodlano n: songkhya = 0;
