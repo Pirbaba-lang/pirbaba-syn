@@ -1,12 +1,6 @@
 byabohar alloc;
 byabohar io;
-byabohar vec;
 byabohar string;
-byabohar unicode;
-byabohar file;
-byabohar fs;
-byabohar env;
-byabohar process;
 byabohar syn;
 // Demo: parse a small Rust file with pirbaba-syn and list
 // its items (syn::parse_file shape), then tokenize one
@@ -161,9 +155,9 @@ kaj step9_demo(err: &bodlano SynError) -> songkhya {
 // Step 11: parse_quote template + custom keyword/punct.
 kaj step11_demo(err: &bodlano SynError) -> songkhya {
   dhoro bodlano q: SynQuote = syn_quote_new("let #name: #ty = #value;", err);
-  dhoro a1: bul = q.bind_ident("name", "total", err);
-  dhoro a2: bul = q.bind_type("ty", "i32", err);
-  dhoro a3: bul = q.bind_expr("value", "40 + 2", err);
+  dhoro a1: bul = q.bind_as("name", "total", SYN_QUOTE_BIND_IDENT, err);
+  dhoro a2: bul = q.bind_as("ty", "i32", SYN_QUOTE_BIND_TYPE, err);
+  dhoro a3: bul = q.bind_as("value", "40 + 2", SYN_QUOTE_BIND_EXPR, err);
   dhoro bodlano stmt: SynStmt = q.parse_stmt(err);
   dhoro bodlano text: nijlekha = nijlekha_notun();
   dhoro s1: songkhya = nijlekha_shuru(&bodlano text);

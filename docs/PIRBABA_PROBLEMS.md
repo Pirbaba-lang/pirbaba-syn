@@ -453,3 +453,15 @@ repetition expansion is token-level recursion over the
 existing lexer. SY1 split workaround kept deferred;
 SY2 define-callee-first kept (fix not in 0.13.1).
 Inherited CL1/CL36/CL45 unchanged.
+
+Inherited CL36 (~512 impl-method cap, misleading
+trait/impl/method error) worsened in Step 11: first CI
+run 51114561165 red at `input.remaining(...)` /
+`input.eat_punct_text(...)` — the last-registered
+methods — with the library at 492 impl methods plus
+full std imports in consumers. Mitigation in-repo:
+lean imports everywhere (lib: alloc/string/process;
+demo/cases: alloc/io/string) and method trims
+(per-kind bind methods folded into bind_as/
+bind_list_as). Not re-filed as new; CL36 already with
+the creator chat.

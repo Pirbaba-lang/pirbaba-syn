@@ -47,13 +47,7 @@
 // back through nijlekha out-params, like pirbaba-clap.
 // Lean std imports only (clap CL36 method-cap budget).
 byabohar alloc;
-byabohar io;
-byabohar vec;
 byabohar string;
-byabohar unicode;
-byabohar file;
-byabohar fs;
-byabohar env;
 byabohar process;
 
 // ---- token kinds (proc-macro2 TokenTree, plus doc/lifetime) ----
@@ -16067,42 +16061,12 @@ bastobayon SynQuote {
   kaj bind_as(&bodlano ami, name: &lekha, value: &lekha, kind: songkhya, err: &bodlano SynError) -> bul {
     ferot sy11_bind(ami.st, name, value, kind, 0, err);
   }
-  kaj bind_ident(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_IDENT, 0, err);
-  }
-  kaj bind_type(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_TYPE, 0, err);
-  }
-  kaj bind_expr(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_EXPR, 0, err);
-  }
-  kaj bind_lit(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_LIT, 0, err);
-  }
-  kaj bind_path(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_PATH, 0, err);
-  }
   // Append one item to a list binding (repetition source).
   kaj bind_list(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
     ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_TOKEN, 1, err);
   }
   kaj bind_list_as(&bodlano ami, name: &lekha, value: &lekha, kind: songkhya, err: &bodlano SynError) -> bul {
     ferot sy11_bind(ami.st, name, value, kind, 1, err);
-  }
-  kaj bind_list_ident(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_IDENT, 1, err);
-  }
-  kaj bind_list_type(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_TYPE, 1, err);
-  }
-  kaj bind_list_expr(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_EXPR, 1, err);
-  }
-  kaj bind_list_lit(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_LIT, 1, err);
-  }
-  kaj bind_list_path(&bodlano ami, name: &lekha, value: &lekha, err: &bodlano SynError) -> bul {
-    ferot sy11_bind(ami.st, name, value, SYN_QUOTE_BIND_PATH, 1, err);
   }
   // Declare a list binding with zero items (empty
   // repetition source).

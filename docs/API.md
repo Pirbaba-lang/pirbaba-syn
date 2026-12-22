@@ -516,13 +516,14 @@ optional, quantifier `*` / `+` / `?`).
   parse_quote_spanned equivalent (error line/col shifted
   by the base span; node spans stay template-relative).
 - Bindings (values are token text): `bind(name, value,
-  err)`, typed `bind_ident/type/expr/lit/path` (validated
-  by parsing, trailing tokens rejected), generic
-  `bind_as(name, value, SYN_QUOTE_BIND_*, err)`. List
-  bindings for repetition: `bind_list(name, value, err)`
-  appends one item per call, `bind_list_ident/type/expr/
-  lit/path`, `bind_list_as`, and `bind_list_empty(name,
-  err)` declares a zero-item list. Rebinding a scalar
+  err)` and typed `bind_as(name, value,
+  SYN_QUOTE_BIND_IDENT/TYPE/EXPR/LIT/PATH, err)`
+  (validated by parsing, trailing tokens rejected).
+  List bindings for repetition: `bind_list(name, value,
+  err)` appends one item per call, `bind_list_as` is
+  the typed form, and `bind_list_empty(name, err)`
+  declares a zero-item list. (No per-kind bind methods:
+  the CL36 impl-method cap is a hard budget.) Rebinding a scalar
   replaces it; scalar/list name reuse is an error.
 - `render(out, err) -> bul` — quote! equivalent:
   expanded token text appended to `out`. Unfilled
@@ -567,9 +568,7 @@ optional, quantifier `*` / `+` / `?`).
 - Parse input cursor: `syn_parse_input_new(src, err) ->
   SynParseInput` (Banglish `syn_parse_input_notun`,
   Bangla `সিন_পার্স_ইনপুট_নতুন`) with `is_empty()`, `index()`, `line()` /
-  `col()`, `peek_keyword` / `parse_keyword`,
-  `peek_punctuation` / `parse_punctuation`,
-  `peek_ident(name)` / `eat_ident(name)`,
+  `col()`, `peek_ident(name)` / `eat_ident(name)`,
   `peek_punct_text(text)` / `eat_punct_text(text)`,
   `bump()` (one token tree / pending punct char),
   `remaining(out)` (token-normalized).

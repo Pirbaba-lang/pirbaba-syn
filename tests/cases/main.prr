@@ -1,12 +1,6 @@
 byabohar alloc;
 byabohar io;
-byabohar vec;
 byabohar string;
-byabohar unicode;
-byabohar file;
-byabohar fs;
-byabohar env;
-byabohar process;
 byabohar syn;
 // In-binary cases for pirbaba-syn Steps 1-10. Prints PASS n/n,
 // exit 0 only when every case passes.
@@ -1113,9 +1107,9 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano z: songkhya = 0;
   dhoro bodlano q: SynQuote = syn_quote_new("let #name: #ty = #value;", err);
   pass = pass + eq_num("quote new ok", err.kind(), 0);
-  pass = pass + bul_num(q.bind_ident("name", "total", err));
-  pass = pass + bul_num(q.bind_type("ty", "Vec<i32>", err));
-  pass = pass + bul_num(q.bind_expr("value", "vec![1, 2]", err));
+  pass = pass + bul_num(q.bind_as("name", "total", SYN_QUOTE_BIND_IDENT, err));
+  pass = pass + bul_num(q.bind_as("ty", "Vec<i32>", SYN_QUOTE_BIND_TYPE, err));
+  pass = pass + bul_num(q.bind_as("value", "vec![1, 2]", SYN_QUOTE_BIND_EXPR, err));
   dhoro bodlano stmt: SynStmt = q.parse_stmt(err);
   pass = pass + eq_num("quote stmt ok", err.kind(), 0);
   pass = pass + eq_num("quote stmt kind", stmt.kind(), SYN_STMT_LOCAL);
@@ -1125,10 +1119,10 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("quote unused zero", q.unused_count(), 0);
   // repetition with separator, scalar repeated
   dhoro bodlano q2: SynQuote = syn_quote_new("#name(#(#args),*)", err);
-  dhoro b1: bul = q2.bind_ident("name", "sum", err);
-  dhoro b2: bul = q2.bind_list_expr("args", "a + 1", err);
-  dhoro b3: bul = q2.bind_list_expr("args", "b", err);
-  dhoro b4: bul = q2.bind_list_expr("args", "3", err);
+  dhoro b1: bul = q2.bind_as("name", "sum", SYN_QUOTE_BIND_IDENT, err);
+  dhoro b2: bul = q2.bind_list_as("args", "a + 1", SYN_QUOTE_BIND_EXPR, err);
+  dhoro b3: bul = q2.bind_list_as("args", "b", SYN_QUOTE_BIND_EXPR, err);
+  dhoro b4: bul = q2.bind_list_as("args", "3", SYN_QUOTE_BIND_EXPR, err);
   dhoro bodlano call: SynExpr = q2.parse_expr(err);
   pass = pass + eq_num("quote rep expr kind", call.kind(), SYN_EXPR_CALL);
   z = nijlekha_khali(out);
@@ -1136,7 +1130,7 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_text("quote rep print", out, "sum(a + 1, b, 3)");
   // repetition into item fields, semicolon separator
   dhoro bodlano q3: SynQuote = syn_quote_new("struct #name { #(#fields),* }", err);
-  dhoro c1: bul = q3.bind_ident("name", "Pair", err);
+  dhoro c1: bul = q3.bind_as("name", "Pair", SYN_QUOTE_BIND_IDENT, err);
   dhoro c2: bul = q3.bind_list("fields", "pub x: i32", err);
   dhoro c3: bul = q3.bind_list("fields", "y: bool", err);
   dhoro bodlano item: SynItem = q3.parse_item(err);
@@ -1144,26 +1138,26 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("quote item members", item.member_count(), 2);
   // attribute + derive input with repetition
   dhoro bodlano q4: SynQuote = syn_quote_new("#[derive(#(#derives),*)] pub struct #name;", err);
-  dhoro d1: bul = q4.bind_list_path("derives", "Debug", err);
-  dhoro d2: bul = q4.bind_list_path("derives", "serde::Serialize", err);
-  dhoro d3: bul = q4.bind_ident("name", "Cfg", err);
+  dhoro d1: bul = q4.bind_list_as("derives", "Debug", SYN_QUOTE_BIND_PATH, err);
+  dhoro d2: bul = q4.bind_list_as("derives", "serde::Serialize", SYN_QUOTE_BIND_PATH, err);
+  dhoro d3: bul = q4.bind_as("name", "Cfg", SYN_QUOTE_BIND_IDENT, err);
   dhoro bodlano derive: SynDeriveInput = q4.parse_derive_input(err);
   pass = pass + eq_num("quote derive ok", err.kind(), 0);
   pass = pass + eq_num("quote derive count", derive.derive_count(), 2);
   // type / pat / path / generics / bound / meta / lit
   dhoro bodlano q5: SynQuote = syn_quote_new("HashMap<#key, Vec<#value>>", err);
-  dhoro e1: bul = q5.bind_type("key", "String", err);
-  dhoro e2: bul = q5.bind_type("value", "&'a [u8]", err);
+  dhoro e1: bul = q5.bind_as("key", "String", SYN_QUOTE_BIND_TYPE, err);
+  dhoro e2: bul = q5.bind_as("value", "&'a [u8]", SYN_QUOTE_BIND_TYPE, err);
   dhoro bodlano ty: SynType = q5.parse_type(err);
   pass = pass + eq_num("quote type kind", ty.kind(), SYN_TYPE_PATH);
   dhoro bodlano q6: SynQuote = syn_quote_new("Some((#first, #second))", err);
-  dhoro f1: bul = q6.bind_ident("first", "x", err);
-  dhoro f2: bul = q6.bind_ident("second", "y", err);
+  dhoro f1: bul = q6.bind_as("first", "x", SYN_QUOTE_BIND_IDENT, err);
+  dhoro f2: bul = q6.bind_as("second", "y", SYN_QUOTE_BIND_IDENT, err);
   dhoro bodlano pat: SynPat = q6.parse_pat(err);
   pass = pass + eq_num("quote pat kind", pat.kind(), SYN_PAT_TUPLE_STRUCT);
   dhoro bodlano q7: SynQuote = syn_quote_new("<#ty as #tr>::Output", err);
-  dhoro g1: bul = q7.bind_type("ty", "T", err);
-  dhoro g2: bul = q7.bind_path("tr", "std::fmt::Debug", err);
+  dhoro g1: bul = q7.bind_as("ty", "T", SYN_QUOTE_BIND_TYPE, err);
+  dhoro g2: bul = q7.bind_as("tr", "std::fmt::Debug", SYN_QUOTE_BIND_PATH, err);
   dhoro bodlano pth: SynPath = q7.parse_path(err);
   pass = pass + eq_num("quote path ok", err.kind(), 0);
   pass = pass + eq_num("quote path segments", pth.segment_count(), 1);
@@ -1178,11 +1172,11 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano bnd: SynBound = q9.parse_bound(err);
   pass = pass + eq_num("quote bound kind", bnd.kind(), SYN_BOUND_TRAIT);
   dhoro bodlano q10: SynQuote = syn_quote_new("cfg_attr(feature = #feat, derive(Debug))", err);
-  dhoro i1: bul = q10.bind_lit("feat", "\"serde\"", err);
+  dhoro i1: bul = q10.bind_as("feat", "\"serde\"", SYN_QUOTE_BIND_LIT, err);
   dhoro bodlano meta: SynMeta = q10.parse_meta(err);
   pass = pass + eq_num("quote meta kind", meta.kind(), SYN_META_LIST);
   dhoro bodlano q11: SynQuote = syn_quote_new("#value", err);
-  dhoro j1: bul = q11.bind_lit("value", "0xFFu8", err);
+  dhoro j1: bul = q11.bind_as("value", "0xFFu8", SYN_QUOTE_BIND_LIT, err);
   dhoro bodlano lit: SynLit = q11.parse_lit(err);
   pass = pass + eq_num("quote lit parse", lit.parse_i64(err), 255);
   // errors: unfilled, trailing, bad bind, list-as-scalar
@@ -1196,7 +1190,7 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano bad2: SynExpr = q13.parse_expr(err);
   pass = pass + eq_num("quote trailing err", bul_num(err.kind() != 0), 1);
   dhoro bodlano q14: SynQuote = syn_quote_new("#x", err);
-  pass = pass + eq_num("quote bind ident rejects expr", bul_num(q14.bind_ident("x", "a + b", err)), 0);
+  pass = pass + eq_num("quote bind ident rejects expr", bul_num(q14.bind_as("x", "a + b", SYN_QUOTE_BIND_IDENT, err)), 0);
   dhoro k1: bul = q14.bind_list("x", "a", err);
   dhoro bodlano bad3: SynExpr = q14.parse_expr(err);
   pass = pass + eq_num("quote list as scalar err", bul_num(err.kind() != 0), 1);
@@ -1209,7 +1203,7 @@ kaj quote_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("quote spanned err line", err.line(), 10);
   // parse_as canonical print
   dhoro bodlano q16: SynQuote = syn_quote_new("Vec<#elem>", err);
-  dhoro m1: bul = q16.bind_type("elem", "i32", err);
+  dhoro m1: bul = q16.bind_as("elem", "i32", SYN_QUOTE_BIND_TYPE, err);
   pass = pass + eq_num("quote parse_as type kind", syn_parse_quote_as(&q16, SYN_PARSE_AS_TYPE, out, err), SYN_TYPE_PATH);
   pass = pass + eq_text("quote parse_as type print", out, "Vec < i32 >");
   ferot pass;

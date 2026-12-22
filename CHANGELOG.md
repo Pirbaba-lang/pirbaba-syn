@@ -8,8 +8,9 @@
   repetition `#(#items),*` / `;*` / `*` / `+` / `?`
   (one-punct-token separator, scalar repeated per
   iteration, mismatched list lengths rejected). Typed
-  bindings (`bind_ident/type/expr/lit/path`, list forms,
-  `bind_list_empty`) validated by parsing; `render` is
+  bindings (`bind_as`/`bind_list_as` with
+  SYN_QUOTE_BIND_* kinds, `bind_list_empty`) validated
+  by parsing; `render` is
   the quote! equivalent; parse-as covers expr, type,
   pat, path, generics, bound, stmt, block, lit, meta,
   attribute, use-tree, derive-input, file and item
