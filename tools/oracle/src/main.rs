@@ -1434,18 +1434,13 @@ fn dump_sig_inputs(out: &mut Out, depth: usize, sig: &Signature) {
 /// Member fn inputs: pirbaba-syn member conversion keeps only
 /// the canonical input text (no structured receiver/pat), so
 /// each INPUT wraps the FnArg token lines, receiver and typed
-/// uniform. Attrs stripped (counted-not-kept Pirbaba side).
+/// uniform. Attrs included (retained Pirbaba side, Step 14).
 /// Variadic: no INPUT lines, same loss as dump_sig_inputs.
 fn dump_member_sig_inputs(out: &mut Out, depth: usize, sig: &Signature) {
     if sig.variadic.is_none() {
         for input in &sig.inputs {
             out.line(depth, "INPUT");
-            let mut arg = input.clone();
-            match &mut arg {
-                FnArg::Receiver(receiver) => receiver.attrs.clear(),
-                FnArg::Typed(pat_type) => pat_type.attrs.clear(),
-            }
-            dump_tokens(out, depth + 1, &arg.to_token_stream());
+            dump_tokens(out, depth + 1, &input.to_token_stream());
         }
     }
     if let ReturnType::Type(_, ty) = &sig.output {
