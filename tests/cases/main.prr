@@ -1065,7 +1065,10 @@ kaj mul() -> songkhya {
   dhoro bodlano cgty: SynType = syn_parse_type("Foo<{1 + 2}>", &bodlano err);
   dhoro bodlano cgpath: SynPath = cgty.path();
   dhoro bodlano cgexpr: SynExpr = cgpath.arg_expr(0, 0);
-  total = total + 1; pass = pass + eq_num("const generic arg expr", cgexpr.kind(), SYN_EXPR_BLOCK);
+  total = total + 1; pass = pass + eq_num("const generic arg expr kind", cgexpr.kind(), SYN_EXPR_BLOCK);
+  dhoro zi24: songkhya = nijlekha_khali(&bodlano out);
+  dhoro cgp: songkhya = cgexpr.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("const generic arg expr print", &out, "{ 1 + 2 }");
 
   // ---- Step 3: trilingual entry points + kind names ----
   dhoro bodlano ebl: SynExpr = syn_expr_parse_koro("a + b", &bodlano err);
