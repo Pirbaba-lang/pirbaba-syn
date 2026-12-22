@@ -10,9 +10,10 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 2 (package 0.2.0, requires Pirbaba >= 0.12) —
+**Status: Step 3 (package 0.3.0, requires Pirbaba >= 0.12) —
 Rust lexer + TokenStream + AST item subset + structured
-Type / Path / Generics.** This is
+Type / Path / Generics + structured Expr / Stmt / Pat
+(fn bodies as Block AST).** This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
 for the honest DONE / PARTIAL / MISSING matrix and
 [docs/API.md](docs/API.md) for the API reference.
@@ -39,8 +40,7 @@ both layers' cores:
   foreign `extern` blocks, trait alias, verbatim fallback.
   Attributes (outer/inner, Meta path/list/name-value, doc
   comments), visibility (pub / pub(restricted) / inherited),
-  fields/variants/members with names and types. Bodies and
-  initializers are captured as token text, not Expr AST.
+  fields/variants/members with names and types.
 - **Type / Path / Generics (Step 2):** structured nodes with
   parse + canonical printing — every syn `Type` variant
   source syntax can produce (path incl. qualified
@@ -59,6 +59,28 @@ both layers' cores:
   bounds/defaults, type-alias targets, const/static types.
   Standalone entry points `syn_parse_type` / `syn_parse_path`
   / `syn_parse_generics` / `syn_parse_bound`.
+- **Expr / Stmt / Pat (Step 3):** structured expression,
+  statement and pattern AST with canonical printing —
+  precedence-climbing binary/cast/range/assign (syn's
+  precedence table; comparison chaining is an error),
+  closures (move/async/const/`for<>`, typed params, output
+  type), if/else-if with let-chains, match arms with
+  or-patterns and guards, while/for/loop with labels,
+  break/continue/return/yield, async/const/unsafe/try
+  blocks, struct literals with shorthand and `..rest`
+  (forbidden in scrutinee position, like upstream),
+  method calls with turbofish, index/field/await/try
+  trailers, macro expressions; `let` statements with type
+  ascription and let-else, item statements, brace-macro
+  statements, expression statements with semi flag;
+  patterns: ident (`ref`/`mut`/`@`), tuple/tuple-struct/
+  struct/slice/or/range/reference/literal/macro/const-block.
+  Integrated into items: fn bodies are `Block` AST,
+  const/static initializers, enum discriminants, assoc
+  const defaults and array lengths are `Expr` nodes, fn
+  argument patterns are `Pat` nodes — raw-text fallback
+  retained everywhere. Standalone `syn_parse_expr` /
+  `syn_parse_pat` / `syn_parse_stmt` / `syn_parse_block`.
 
 ## Quickstart (English)
 
@@ -95,7 +117,11 @@ Banglish and Bangla entry points mirror the English ones
 `syn_file_parse_koro` / `সিন_ফাইল_পার্স_করো`,
 `syn_type_parse_koro` / `সিন_টাইপ_পার্স_করো`,
 `syn_path_parse_koro` / `সিন_পথ_পার্স_করো`,
-`syn_generics_parse_koro` / `সিন_জেনেরিক্স_পার্স_করো`, plus
+`syn_generics_parse_koro` / `সিন_জেনেরিক্স_পার্স_করো`,
+`syn_expr_parse_koro` / `সিন_এক্সপ্র_পার্স_করো`,
+`syn_pat_parse_koro` / `সিন_প্যাটার্ন_পার্স_করো`,
+`syn_stmt_parse_koro` / `সিন_স্টেটমেন্ট_পার্স_করো`,
+`syn_block_parse_koro` / `সিন_ব্লক_পার্স_করো`, plus
 Banglish method aliases (`doirgho`, `nam`, `dhoron`, ...). Type
 names stay English because Pirbaba has no type alias
 (pirbaba-clap CL1).

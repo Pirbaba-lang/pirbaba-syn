@@ -1,5 +1,5 @@
 // pirbaba-syn — a Pirbaba copy of dtolnay/syn (Rust syntax
-// parser), Step 2. Independent reimplementation for Pirbaba
+// parser), Step 3. Independent reimplementation for Pirbaba
 // dogfooding; no Rust source copied, not affiliated with
 // dtolnay. Upstream reference: syn 3.0.10 @7774c5a (MIT OR
 // Apache-2.0). Note the upstream split: syn itself does not
@@ -15,9 +15,14 @@
 // and (c) Step 2's structured Type / Path / Generics layer
 // (all syn Type variants, path arguments incl. turbofish
 // and Fn-sugar, generic params, bounds, where predicates,
-// precise capturing) integrated into those items. Bodies and
-// initializers are captured as token text, not Expr AST —
-// see docs/PARITY.md for the honest have/partial/missing
+// precise capturing) integrated into those items, and
+// (d) Step 3's structured Expr / Stmt / Pat layer (fn
+// bodies as Block AST, precedence-climbing binary/cast/
+// range/assign, closures, match arms, let-else, patterns)
+// integrated into fn bodies, const/static initializers,
+// enum discriminants and array lengths, raw-text fallback
+// retained. See docs/PARITY.md for the honest
+// have/partial/missing
 // matrix and docs/PIRBABA_PROBLEMS.md for compiler problems
 // hit (SY1...).
 //
@@ -208,6 +213,128 @@ sthir SYN_NFLAG_RECEIVER_REF: songkhya = 4096;
 sthir SYN_NFLAG_RECEIVER_MUT: songkhya = 8192;
 sthir SYN_NFLAG_HAS_LT: songkhya = 16384;
 
+// ---- expr kinds (syn Expr variants, Step 3; upstream
+// order in syn 3.0.10 src/expr.rs, 40 variants) ----
+sthir SYN_EXPR_ARRAY: songkhya = 1;
+sthir SYN_EXPR_ASSIGN: songkhya = 2;
+sthir SYN_EXPR_ASYNC: songkhya = 3;
+sthir SYN_EXPR_AWAIT: songkhya = 4;
+sthir SYN_EXPR_BINARY: songkhya = 5;
+sthir SYN_EXPR_BLOCK: songkhya = 6;
+sthir SYN_EXPR_BREAK: songkhya = 7;
+sthir SYN_EXPR_CALL: songkhya = 8;
+sthir SYN_EXPR_CAST: songkhya = 9;
+sthir SYN_EXPR_CLOSURE: songkhya = 10;
+sthir SYN_EXPR_CONST: songkhya = 11;
+sthir SYN_EXPR_CONTINUE: songkhya = 12;
+sthir SYN_EXPR_FIELD: songkhya = 13;
+sthir SYN_EXPR_FOR_LOOP: songkhya = 14;
+sthir SYN_EXPR_GROUP: songkhya = 15;
+sthir SYN_EXPR_IF: songkhya = 16;
+sthir SYN_EXPR_INDEX: songkhya = 17;
+sthir SYN_EXPR_INFER: songkhya = 18;
+sthir SYN_EXPR_LET: songkhya = 19;
+sthir SYN_EXPR_LIT: songkhya = 20;
+sthir SYN_EXPR_LOOP: songkhya = 21;
+sthir SYN_EXPR_MACRO: songkhya = 22;
+sthir SYN_EXPR_MATCH: songkhya = 23;
+sthir SYN_EXPR_METHOD_CALL: songkhya = 24;
+sthir SYN_EXPR_PAREN: songkhya = 25;
+sthir SYN_EXPR_PATH: songkhya = 26;
+sthir SYN_EXPR_RANGE: songkhya = 27;
+sthir SYN_EXPR_RAW_ADDR: songkhya = 28;
+sthir SYN_EXPR_REFERENCE: songkhya = 29;
+sthir SYN_EXPR_REPEAT: songkhya = 30;
+sthir SYN_EXPR_RETURN: songkhya = 31;
+sthir SYN_EXPR_STRUCT: songkhya = 32;
+sthir SYN_EXPR_TRY: songkhya = 33;
+sthir SYN_EXPR_TRY_BLOCK: songkhya = 34;
+sthir SYN_EXPR_TUPLE: songkhya = 35;
+sthir SYN_EXPR_UNARY: songkhya = 36;
+sthir SYN_EXPR_UNSAFE: songkhya = 37;
+sthir SYN_EXPR_VERBATIM: songkhya = 38;
+sthir SYN_EXPR_WHILE: songkhya = 39;
+sthir SYN_EXPR_YIELD: songkhya = 40;
+
+// ---- pat kinds (syn Pat variants, Step 3; upstream order
+// in syn 3.0.10 src/pat.rs, 18 variants) ----
+sthir SYN_PAT_CONST: songkhya = 1;
+sthir SYN_PAT_GUARD: songkhya = 2;
+sthir SYN_PAT_IDENT: songkhya = 3;
+sthir SYN_PAT_LIT: songkhya = 4;
+sthir SYN_PAT_MACRO: songkhya = 5;
+sthir SYN_PAT_OR: songkhya = 6;
+sthir SYN_PAT_PAREN: songkhya = 7;
+sthir SYN_PAT_PATH: songkhya = 8;
+sthir SYN_PAT_RANGE: songkhya = 9;
+sthir SYN_PAT_REFERENCE: songkhya = 10;
+sthir SYN_PAT_REST: songkhya = 11;
+sthir SYN_PAT_SLICE: songkhya = 12;
+sthir SYN_PAT_STRUCT: songkhya = 13;
+sthir SYN_PAT_TUPLE: songkhya = 14;
+sthir SYN_PAT_TUPLE_STRUCT: songkhya = 15;
+sthir SYN_PAT_TYPE: songkhya = 16;
+sthir SYN_PAT_VERBATIM: songkhya = 17;
+sthir SYN_PAT_WILD: songkhya = 18;
+
+// ---- stmt kinds (syn Stmt variants, Step 3) ----
+sthir SYN_STMT_LOCAL: songkhya = 1;
+sthir SYN_STMT_ITEM: songkhya = 2;
+sthir SYN_STMT_EXPR: songkhya = 3;
+sthir SYN_STMT_MACRO: songkhya = 4;
+
+// ---- binary operators (syn BinOp, 28 variants) ----
+sthir SYN_BINOP_ADD: songkhya = 1;
+sthir SYN_BINOP_SUB: songkhya = 2;
+sthir SYN_BINOP_MUL: songkhya = 3;
+sthir SYN_BINOP_DIV: songkhya = 4;
+sthir SYN_BINOP_REM: songkhya = 5;
+sthir SYN_BINOP_AND: songkhya = 6;
+sthir SYN_BINOP_OR: songkhya = 7;
+sthir SYN_BINOP_BIT_XOR: songkhya = 8;
+sthir SYN_BINOP_BIT_AND: songkhya = 9;
+sthir SYN_BINOP_BIT_OR: songkhya = 10;
+sthir SYN_BINOP_SHL: songkhya = 11;
+sthir SYN_BINOP_SHR: songkhya = 12;
+sthir SYN_BINOP_EQ: songkhya = 13;
+sthir SYN_BINOP_LT: songkhya = 14;
+sthir SYN_BINOP_LE: songkhya = 15;
+sthir SYN_BINOP_NE: songkhya = 16;
+sthir SYN_BINOP_GE: songkhya = 17;
+sthir SYN_BINOP_GT: songkhya = 18;
+sthir SYN_BINOP_ADD_ASSIGN: songkhya = 19;
+sthir SYN_BINOP_SUB_ASSIGN: songkhya = 20;
+sthir SYN_BINOP_MUL_ASSIGN: songkhya = 21;
+sthir SYN_BINOP_DIV_ASSIGN: songkhya = 22;
+sthir SYN_BINOP_REM_ASSIGN: songkhya = 23;
+sthir SYN_BINOP_BIT_XOR_ASSIGN: songkhya = 24;
+sthir SYN_BINOP_BIT_AND_ASSIGN: songkhya = 25;
+sthir SYN_BINOP_BIT_OR_ASSIGN: songkhya = 26;
+sthir SYN_BINOP_SHL_ASSIGN: songkhya = 27;
+sthir SYN_BINOP_SHR_ASSIGN: songkhya = 28;
+
+// ---- unary operators (syn UnOp) ----
+sthir SYN_UNOP_DEREF: songkhya = 1;
+sthir SYN_UNOP_NOT: songkhya = 2;
+sthir SYN_UNOP_NEG: songkhya = 3;
+
+// bool literal (syn Lit::Bool; lexed as ident token)
+sthir SYN_LIT_BOOL: songkhya = 9;
+
+// ---- expr/pat/stmt node flag bits (Step 3; continue the
+// SYN_NFLAG bit space) ----
+sthir SYN_EFLAG_SEMI: songkhya = 32768;
+sthir SYN_EFLAG_HAS_ELSE: songkhya = 65536;
+sthir SYN_EFLAG_REST: songkhya = 131072;
+sthir SYN_EFLAG_SHORTHAND: songkhya = 262144;
+sthir SYN_EFLAG_REF: songkhya = 524288;
+sthir SYN_EFLAG_LEADING_OR: songkhya = 1048576;
+sthir SYN_EFLAG_MOVE: songkhya = 2097152;
+sthir SYN_EFLAG_COMMA: songkhya = 4194304;
+sthir SYN_EFLAG_CLOSED_RANGE: songkhya = 8388608;
+sthir SYN_EFLAG_ASYNC: songkhya = 16777216;
+sthir SYN_EFLAG_CONST: songkhya = 33554432;
+
 // ---- handle types ----
 kathamo TokenStream { gopon st: songkhya }
 kathamo SynFile { gopon st: songkhya }
@@ -217,6 +344,10 @@ kathamo SynType { gopon st: songkhya }
 kathamo SynPath { gopon st: songkhya }
 kathamo SynGenerics { gopon st: songkhya }
 kathamo SynBound { gopon st: songkhya }
+kathamo SynExpr { gopon st: songkhya }
+kathamo SynPat { gopon st: songkhya }
+kathamo SynStmt { gopon st: songkhya }
+kathamo SynBlock { gopon st: songkhya }
 
 // Buffer layouts (words):
 // TokenStream: 0 toks_p 1 toks_n 2 toks_cap 3 src_p 4 src_l
@@ -237,13 +368,17 @@ kathamo SynBound { gopon st: songkhya }
 //   const+static type / type-alias target / impl self type)
 //   30 bounds holder node (trait supertraits / trait alias /
 //   assoc-type bounds) 31 inputs_p 32 inputs_n 33 inputs_cap
-//   (fn arg nodes) 34 type2 node (impl trait type) 35..39 spare
+//   (fn arg nodes) 34 type2 node (impl trait type)
+//   35 body block node (fn, Step 3) 36 expr node (const /
+//   static initializer, Step 3) 37..39 spare
 // attr (6): 0 inner flag 1 path_p 2 path_l 3 tokens_p
 //   4 tokens_l 5 meta kind
 // member (16): 0 kind 1 name_p 2 name_l 3 type_p 4 type_l
 //   5 vis 6 extra_p 7 extra_l 8 type node 9 sub_p 10 sub_n
 //   11 sub_cap (variant named fields / fn inputs of members)
-//   12 generics node 13 where node 14 bounds holder 15 spare
+//   12 generics node 13 where node 14 bounds holder
+//   15 expr/block node (variant discriminant / assoc const
+//   default / member fn body, Step 3)
 // lexer (12): 0 src_p 1 src_l 2 pos 3 line 4 col
 //   5 err_kind 6 err_p 7 err_l 8 err_line 9 err_col
 //   10 err_byte 11 spare
@@ -260,10 +395,13 @@ kathamo SynBound { gopon st: songkhya }
 //   variants, 20 path, 21 segment, 30+GenericArgument,
 //   40+GenericParam, 50+TypeParamBound, 60+WherePredicate,
 //   70 generics, 71 where, 72 bounds holder, 73 bound
-//   lifetimes (for<>), 74 fn arg, 75 receiver, 76 verbatim
-//   generics. arr holds child node pointers (segments /
-//   args / params / bounds / elems / inputs); arr2 holds
-//   assoc-item generic arguments.
+//   lifetimes (for<>), 74 fn arg (child2 = pat node, Step 3),
+//   75 receiver, 76 verbatim generics, 100+SYN_EXPR_*,
+//   200+SYN_PAT_*, 300+SYN_STMT_*, 310 block, 311 match arm,
+//   312 struct field value, 313 struct field pat. arr holds
+//   child node pointers (segments / args / params / bounds /
+//   elems / inputs / stmts / arms / fields); arr2 holds
+//   assoc-item generic arguments / method turbofish args.
 
 shorashori kaj sy_w(buf: songkhya, idx: songkhya) -> songkhya {
   jodi buf == 0 { ferot 0; }
@@ -1828,7 +1966,8 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
     }
     ferot 1;
   }
-  ferot 0;
+  // Step 3 kinds (Expr/Pat/Stmt/Block) print in sy_node_print3
+  ferot sy_node_print3(n, out);
 }
 // printed form of a node into buf pidx/lidx (text fields)
 kaj sy_node_text_into(n: songkhya, buf: songkhya, pidx: songkhya, lidx: songkhya) -> songkhya {
@@ -1854,7 +1993,7 @@ kaj sy_p_attrs_count(p: songkhya) -> songkhya {
 // ident, brace block, or negative literal (upstream
 // const_argument is literal/ident/block; the negative form
 // is a documented permissive deviation). 0 = not a const arg.
-kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
+kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
   dhoro stream: songkhya = sy_w(p, 0);
   dhoro start: songkhya = sy_w(p, 1);
   jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
@@ -1895,6 +2034,22 @@ kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
     ferot 1;
   }
   ferot 0;
+}
+// Step 3 wrapper: also keep the structured Expr (node 6)
+// for const arguments / defaults when the captured range
+// parses as exactly one expression.
+kaj sy_parse_const_arg_text(p: songkhya, node: songkhya) -> songkhya {
+  dhoro start: songkhya = sy_w(p, 1);
+  dhoro r: songkhya = sy_parse_const_arg_text_inner(p, node);
+  jodi r == 1 {
+    // assoc-const binding nodes (kind 35) keep child1 free:
+    // SynPath::arg_type reads it as a type node there
+    jodi sy_w(node, 0) != 35 {
+      dhoro ce: songkhya = sy3_expr_from_range(sy_w(p, 0), start, sy_w(p, 1));
+      jodi ce != 0 { dhoro z6: songkhya = sy_wset(node, 6, ce); }
+    }
+  }
+  ferot r;
 }
 // for<'a, 'b> binder (syn BoundLifetimes); 0 when absent
 kaj sy_parse_bound_lifetimes(p: songkhya) -> songkhya {
@@ -2450,7 +2605,15 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         dhoro node5: songkhya = sy_node_new(SYN_TYPE_ARRAY);
         dhoro z6d: songkhya = sy_wset(node5, 6, elem2);
         dhoro len_start: songkhya = sy_w(sp2, 1);
-        dhoro rt: songkhya = sy_range_text(child2, len_start, sy_w(child2, 1), node5, 3, 4);
+        // Step 3: structured length Expr (child2); printed
+        // form becomes the length text, raw range on failure
+        dhoro len_expr: songkhya = sy3_expr_from_range(child2, len_start, sy_w(child2, 1));
+        jodi len_expr != 0 {
+          dhoro z7d: songkhya = sy_wset(node5, 7, len_expr);
+          dhoro rt0: songkhya = sy_node_text_into(len_expr, node5, 3, 4);
+        } nahole {
+          dhoro rt: songkhya = sy_range_text(child2, len_start, sy_w(child2, 1), node5, 3, 4);
+        }
         dhoro z22g: songkhya = sy_wset(node5, 22, attrs);
         ferot node5;
       }
@@ -2735,10 +2898,28 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
     dhoro z6b: songkhya = sy_wset(bound, 6, path);
     dhoro pr: songkhya = sy_path_paren_args(p, path);
     dhoro push: songkhya = sy_node_push(tobj, bound);
-    jotokkhon sy_p_eat_punct(p, "+") {
+    // Step 3: speculative + bound so cast expressions like
+    // `x as i32 + 1` keep the + as a binary operator when
+    // what follows is not a bound (upstream ambig_ty with
+    // allow_plus = false in cast position)
+    jotokkhon sy_p_is_punct(p, 0, "+") {
+      dhoro save_plus: songkhya = sy_p_save(p);
+      dhoro bp: songkhya = sy_p_bump(p);
       dhoro bound2: songkhya = sy_parse_bound_single(p, 0);
-      jodi bound2 == 0 { ferot 0; }
+      jodi bound2 == 0 {
+        dhoro rp: songkhya = sy_p_restore(p, save_plus);
+        thamo;
+      }
       dhoro push2: songkhya = sy_node_push(tobj, bound2);
+    }
+    jodi lifetimes == 0 {
+      jodi sy_w(tobj, 9) == 1 {
+        // no + bound actually followed: plain path type
+        dhoro node3: songkhya = sy_node_new(SYN_TYPE_PATH);
+        dhoro z6d: songkhya = sy_wset(node3, 6, path);
+        dhoro z22d: songkhya = sy_wset(node3, 22, attrs);
+        ferot node3;
+      }
     }
     dhoro z22b: songkhya = sy_wset(tobj, 22, attrs);
     ferot tobj;
@@ -2962,6 +3143,36 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
           arg = sy_node_new(75);
           dhoro fl3: songkhya = sy_node_flag(arg, SYN_NFLAG_RECEIVER_MUT);
         }
+      }
+    }
+    jodi arg == 0 {
+      // Step 3: pattern argument (pat : Type) structured;
+      // speculative, falls through to the Step 2 logic
+      dhoro save_pat: songkhya = sy_p_save(p);
+      dhoro pat_node: songkhya = sy3_parse_pat(p, 1);
+      dhoro bodlano pat_ok: songkhya = 0;
+      jodi pat_node != 0 {
+        jodi sy_p_is_punct(p, 0, ":") {
+          dhoro bc_pat: songkhya = sy_p_bump(p);
+          dhoro pat_ty: songkhya = sy_parse_type_node(p);
+          jodi pat_ty != 0 {
+            pat_ok = 1;
+            arg = sy_node_new(74);
+            dhoro z6p: songkhya = sy_wset(arg, 6, pat_ty);
+            dhoro z7p: songkhya = sy_wset(arg, 7, pat_node);
+            jodi sy_w(pat_node, 0) == 200 + SYN_PAT_IDENT {
+              dhoro nmp: songkhya = sy_node_name(arg, sy_w(pat_node, 1), sy_w(pat_node, 2));
+              jodi (sy_w(pat_node, 5) & SYN_NFLAG_MUT) != 0 {
+                dhoro flp: songkhya = sy_node_flag(arg, SYN_NFLAG_MUT);
+              }
+            } nahole {
+              dhoro ptp: songkhya = sy_node_text_into(pat_node, arg, 1, 2);
+            }
+          }
+        }
+      }
+      jodi pat_ok == 0 {
+        dhoro rp: songkhya = sy_p_restore(p, save_pat);
       }
     }
     jodi arg == 0 {
@@ -3255,6 +3466,11 @@ kaj sy_member_from_range(item: songkhya, child: songkhya, a: songkhya, b: songkh
     dhoro rt2: songkhya = sy_range_text(child, type_a, type_b, tmp, 2, 3);
     dhoro rt3: songkhya = sy_range_text(child, disc_a, b, tmp, 4, 5);
     dhoro m2: songkhya = sy_member_push(item, SYN_MEMBER_VARIANT, name_p, name_l, sy_w(tmp, 2), sy_w(tmp, 3), vis, sy_w(tmp, 4), sy_w(tmp, 5));
+    // Step 3: structured discriminant Expr (member 15)
+    jodi disc_a < b {
+      dhoro disc_expr: songkhya = sy3_expr_from_range(child, disc_a, b);
+      jodi disc_expr != 0 { dhoro z15: songkhya = sy_wset(m2, 15, disc_expr); }
+    }
     // structured payload: (types) as a tuple node, {fields}
     // as sub-members (member words 9..11)
     jodi type_a < type_b {
@@ -3362,6 +3578,9 @@ kaj sy_items_to_members(item: songkhya, sub: songkhya) -> songkhya {
     dhoro z12: songkhya = sy_wset(m, 12, sy_w(it, 27));
     dhoro z13: songkhya = sy_wset(m, 13, sy_w(it, 28));
     dhoro z14: songkhya = sy_wset(m, 14, sy_w(it, 30));
+    // Step 3: member fn body block / assoc const default
+    jodi sy_w(it, 35) != 0 { dhoro z15: songkhya = sy_wset(m, 15, sy_w(it, 35)); }
+    nahole jodi sy_w(it, 36) != 0 { dhoro z15b: songkhya = sy_wset(m, 15, sy_w(it, 36)); }
     i = i + 1;
   }
   dhoro z: songkhya = sy_wset(item, 13, n);
@@ -3481,6 +3700,13 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro rw: songkhya = sy_parse_where(p, item);
     jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
       dhoro z14: songkhya = sy_wset(item, 14, 1);
+      // Step 3: structured body Block (item 35); on parse
+      // failure the body stays token text only (count2 = 1)
+      dhoro bgrec: songkhya = sy_p_rec(p, 0);
+      jodi sy_w(bgrec, 9) == SYN_DELIM_BRACE {
+        dhoro blk: songkhya = sy3_block_from_child(sy_w(bgrec, 10));
+        jodi blk != 0 { dhoro z35: songkhya = sy_wset(item, 35, blk); }
+      }
       dhoro b6: songkhya = sy_p_bump(p);
     } nahole {
       dhoro e2: songkhya = sy_expect_punct(p, ";");
@@ -3861,6 +4087,9 @@ kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya
     dhoro b4: songkhya = sy_p_bump(p);
     dhoro a2: songkhya = sy_capture(p, 1);
     dhoro rt2: songkhya = sy_range_text(stream, a2, sy_w(p, 1), item, 11, 12);
+    // Step 3: structured initializer Expr (item 36)
+    dhoro init_expr: songkhya = sy3_expr_from_range(stream, a2, sy_w(p, 1));
+    jodi init_expr != 0 { dhoro z36: songkhya = sy_wset(item, 36, init_expr); }
   }
   dhoro e2: songkhya = sy_expect_punct(p, ";");
   jodi e2 != 0 { ferot 1; }
@@ -4237,6 +4466,33 @@ bastobayon SynItem {
     dhoro frec: songkhya = sy_w(rec, 9) + j * 16 * 8;
     ferot SynType { st: sy_w(frec, 8) };
   }
+  // ---- Step 3 structured accessors ----
+  kaj body_block(&ami) -> SynBlock { ferot SynBlock { st: sy_w(ami.st, 35) }; }
+  kaj expr_node(&ami) -> SynExpr { ferot SynExpr { st: sy_w(ami.st, 36) }; }
+  kaj input_pat(&ami, i: songkhya) -> SynPat {
+    jodi i < 0 { ferot SynPat { st: 0 }; }
+    jodi i >= sy_w(ami.st, 32) { ferot SynPat { st: 0 }; }
+    dhoro arg: songkhya = sy_w(sy_w(ami.st, 31) + i * 8, 0);
+    ferot SynPat { st: sy_w(arg, 7) };
+  }
+  kaj member_expr_node(&ami, i: songkhya) -> SynExpr {
+    jodi i < 0 { ferot SynExpr { st: 0 }; }
+    jodi i >= sy_w(ami.st, 25) { ferot SynExpr { st: 0 }; }
+    dhoro rec2: songkhya = sy_w(ami.st, 24) + i * 16 * 8;
+    dhoro node: songkhya = sy_w(rec2, 15);
+    jodi node == 0 { ferot SynExpr { st: 0 }; }
+    jodi sy_w(node, 0) == 310 { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: node };
+  }
+  kaj member_body_block(&ami, i: songkhya) -> SynBlock {
+    jodi i < 0 { ferot SynBlock { st: 0 }; }
+    jodi i >= sy_w(ami.st, 25) { ferot SynBlock { st: 0 }; }
+    dhoro rec3: songkhya = sy_w(ami.st, 24) + i * 16 * 8;
+    dhoro node2: songkhya = sy_w(rec3, 15);
+    jodi node2 == 0 { ferot SynBlock { st: 0 }; }
+    jodi sy_w(node2, 0) != 310 { ferot SynBlock { st: 0 }; }
+    ferot SynBlock { st: node2 };
+  }
 }
 // kind name for display (syn Item variant names)
 kaj syn_item_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul {
@@ -4294,6 +4550,10 @@ kaj sy_parse_standalone(src: &lekha, err: &bodlano SynError, mode: songkhya) -> 
     }
   }
   jodi mode == 4 { node = sy_parse_bound_single(p, 1); }
+  jodi mode == 5 { node = sy3_parse_expr(p, 0); }
+  jodi mode == 6 { node = sy3_parse_pat(p, 1); }
+  jodi mode == 7 { node = sy3_parse_stmt(p); }
+  jodi mode == 8 { node = sy3_parse_block_group(p); }
   jodi node != 0 {
     jodi sy_p_at_eof(p) == mittha {
       dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "unexpected trailing tokens");
@@ -4458,6 +4718,11 @@ bastobayon SynType {
   kaj output(&ami) -> SynType {
     jodi ami.kind() != SYN_TYPE_FN_PTR { ferot SynType { st: 0 }; }
     ferot SynType { st: sy_w(ami.st, 6) };
+  }
+  // Step 3: structured array length expression
+  kaj len_expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_TYPE_ARRAY { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 7) };
   }
   kaj qself_type(&ami) -> SynType {
     jodi (ami.flags() & SYN_NFLAG_HAS_QSELF) == 0 { ferot SynType { st: 0 }; }
@@ -4700,5 +4965,2856 @@ bastobayon SynBound {
     jodi sy_w(ami.st, 7) == 0 { ferot mittha; }
     dhoro pr: songkhya = sy_node_print(sy_w(ami.st, 7), out);
     ferot sotto;
+  }
+}
+
+// ================= Step 3: Expr / Stmt / Pat =================
+// Structured expression/statement/pattern layer following
+// syn 3.0.10 shapes (Expr 40 variants, Pat 18, Stmt 4,
+// BinOp 28) on the same node buffer: kind 100+SYN_EXPR_*,
+// 200+SYN_PAT_*, 300+SYN_STMT_*, 310 block, 311 match arm,
+// 312 struct field value, 313 struct field pat. Node field
+// use per kind is documented in docs/API.md. Precedence
+// follows syn's src/precedence.rs (Jump < Assign < Range <
+// Or < And < Let < Compare < BitOr < BitXor < BitAnd <
+// Shift < Sum < Product < Cast < Prefix < trailer), with
+// precedence climbing; comparison chaining is an error and
+// a range cannot be a binary LHS, like upstream. ctx flag:
+// 1 = struct literals forbidden (if/while/match/for
+// scrutinee position, syn AllowStruct(false)).
+kaj sy3_expr_node(kind: songkhya) -> songkhya {
+  ferot sy_node_new(100 + kind);
+}
+kaj sy3_pat_node(kind: songkhya) -> songkhya {
+  ferot sy_node_new(200 + kind);
+}
+kaj sy3_is_kw(p: songkhya, ahead: songkhya, text: &lekha) -> songkhya {
+  jodi sy_p_is_ident(p, ahead, text) { ferot 1; }
+  ferot 0;
+}
+kaj sy3_group_delim(p: songkhya, ahead: songkhya) -> songkhya {
+  jodi sy_p_kind(p, ahead) != SYN_TOK_GROUP { ferot 0; }
+  ferot sy_w(sy_p_rec(p, ahead), 9);
+}
+kaj sy3_group_child(p: songkhya, ahead: songkhya) -> songkhya {
+  jodi sy_p_kind(p, ahead) != SYN_TOK_GROUP { ferot 0; }
+  ferot sy_w(sy_p_rec(p, ahead), 10);
+}
+// can the current token start an expression? (break/return/
+// yield value, range end, let-else boundaries)
+kaj sy3_can_start_expr(p: songkhya) -> songkhya {
+  dhoro kind: songkhya = sy_p_kind(p, 0);
+  jodi kind == SYN_TOK_LITERAL { ferot 1; }
+  jodi kind == SYN_TOK_GROUP { ferot 1; }
+  jodi kind == SYN_TOK_LIFETIME { ferot 1; }
+  jodi kind == SYN_TOK_IDENT {
+    jodi sy3_is_kw(p, 0, "else") == 1 { ferot 0; }
+    jodi sy3_is_kw(p, 0, "in") == 1 { ferot 0; }
+    jodi sy3_is_kw(p, 0, "as") == 1 { ferot 0; }
+    jodi sy3_is_kw(p, 0, "where") == 1 { ferot 0; }
+    ferot 1;
+  }
+  jodi kind == SYN_TOK_PUNCT {
+    jodi sy_p_is_punct(p, 0, "|") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "||") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "&") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "*") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "!") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "-") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "..") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "..=") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "::") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "<") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "$") { ferot 1; }
+    jodi sy_p_is_punct(p, 0, "#") { ferot 1; }
+  }
+  ferot 0;
+}
+// structured Expr from a token range, or 0 when the range
+// is not exactly one expression (caller keeps raw text)
+kaj sy3_expr_from_range(stream: songkhya, a: songkhya, b: songkhya) -> songkhya {
+  jodi a >= b { ferot 0; }
+  dhoro p: songkhya = sy_sub_parser(stream, a);
+  dhoro e: songkhya = sy3_parse_expr(p, 0);
+  jodi e == 0 { ferot 0; }
+  jodi sy_w(p, 1) != b { ferot 0; }
+  jodi sy_w(p, 6) > 0 { ferot 0; }
+  jodi sy_w(p, 7) > 0 { ferot 0; }
+  jodi sy_w(p, 8) > 0 { ferot 0; }
+  ferot e;
+}
+// Block from a brace group's child stream; 0 on failure
+// (caller keeps the raw-text fallback). Inner attributes
+// are counted on the block node.
+kaj sy3_block_from_child(child: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_sub_parser(child, 0);
+  dhoro holder: songkhya = sy_buf(40);
+  dhoro ra: songkhya = sy_parse_attrs(p, holder, 6, 1);
+  dhoro node: songkhya = sy_node_new(310);
+  dhoro z22: songkhya = sy_wset(node, 22, sy_w(holder, 7));
+  jotokkhon sy_p_at_eof(p) == mittha {
+    dhoro stmt: songkhya = sy3_parse_stmt(p);
+    jodi stmt == 0 { ferot 0; }
+    dhoro push: songkhya = sy_node_push(node, stmt);
+  }
+  ferot node;
+}
+// current token must be a brace group: parse it as Block
+// and consume it; 0 (with parser error) otherwise
+kaj sy3_parse_block_group(p: songkhya) -> songkhya {
+  jodi sy3_group_delim(p, 0) != SYN_DELIM_BRACE {
+    dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected block");
+    ferot 0;
+  }
+  dhoro child: songkhya = sy3_group_child(p, 0);
+  dhoro blk: songkhya = sy3_block_from_child(child);
+  jodi blk == 0 {
+    dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid block contents");
+    ferot 0;
+  }
+  dhoro b: songkhya = sy_p_bump(p);
+  ferot blk;
+}
+// expression-style path: segments joined by ::, generic
+// arguments only in turbofish form ::<...> (bare <...> is a
+// comparison in expression position, like upstream qpath
+// with expr_style). Leading :: allowed.
+kaj sy3_parse_path_parts(p: songkhya) -> songkhya {
+  dhoro node: songkhya = sy_node_new(20);
+  jodi sy_p_is_punct(p, 0, "::") {
+    dhoro bodlano lead: songkhya = 0;
+    jodi sy_p_kind(p, 1) == SYN_TOK_IDENT { lead = 1; }
+    jodi sy_p_is_punct(p, 1, "$") { lead = 1; }
+    jodi lead == 1 {
+      dhoro fl: songkhya = sy_node_flag(node, SYN_NFLAG_LEADING_COLON);
+      dhoro b: songkhya = sy_p_bump(p);
+    }
+  }
+  jotokkhon sotto {
+    dhoro seg: songkhya = sy_node_new(21);
+    jodi sy_p_is_punct(p, 0, "$") {
+      jodi sy_p_is_ident(p, 1, "crate") {
+        dhoro nm: songkhya = sy_node_name(seg, sy_lekha_ptr("$crate"), 6);
+        dhoro b2: songkhya = sy_p_bump(p);
+        dhoro b3: songkhya = sy_p_bump(p);
+      } nahole {
+        dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path segment");
+        ferot 0;
+      }
+    } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+      dhoro rec: songkhya = sy_p_rec(p, 0);
+      dhoro nm2: songkhya = sy_node_name(seg, sy_w(rec, 1), sy_w(rec, 2));
+      dhoro sp: songkhya = sy_node_span(seg, rec);
+      dhoro b4: songkhya = sy_p_bump(p);
+    } nahole {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path segment");
+      ferot 0;
+    }
+    // turbofish arguments ::<...>
+    jodi sy_p_is_punct(p, 0, "::") {
+      jodi sy_p_is_lt_at(p, 1) {
+        dhoro r: songkhya = sy_parse_angle_args(p, seg, 1);
+        jodi r != 0 { ferot 0; }
+      }
+    }
+    dhoro push: songkhya = sy_node_push(node, seg);
+    jodi sy_p_is_punct(p, 0, "::") {
+      dhoro bodlano more: songkhya = 0;
+      jodi sy_p_kind(p, 1) == SYN_TOK_IDENT { more = 1; }
+      jodi sy_p_is_punct(p, 1, "$") { more = 1; }
+      jodi more == 1 {
+        dhoro b5: songkhya = sy_p_bump(p);
+      } nahole { thamo; }
+    } nahole { thamo; }
+  }
+  jodi sy_w(node, 9) == 0 {
+    dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path");
+    ferot 0;
+  }
+  ferot node;
+}
+// qualified or plain path into holder: child1 = path node,
+// child2 = qself type, aux1 = qself position, HAS_QSELF
+// flag. Returns 1 ok / 0 error.
+kaj sy3_parse_qpath(p: songkhya, holder: songkhya) -> songkhya {
+  jodi sy_p_is_lt(p) {
+    dhoro b: bul = sy_p_eat_lt(p);
+    dhoro self_ty: songkhya = sy_parse_type_node(p);
+    jodi self_ty == 0 { ferot 0; }
+    dhoro bodlano trait_path: songkhya = 0;
+    jodi sy_p_eat_ident(p, "as") {
+      trait_path = sy_parse_path_node(p);
+      jodi trait_path == 0 { ferot 0; }
+    }
+    jodi sy_p_eat_gt(p) == mittha {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected > in qualified path");
+      ferot 0;
+    }
+    jodi sy_p_eat_punct(p, "::") == mittha {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected :: in qualified path");
+      ferot 0;
+    }
+    dhoro rest: songkhya = sy3_parse_path_parts(p);
+    jodi rest == 0 { ferot 0; }
+    dhoro fl: songkhya = sy_node_flag(holder, SYN_NFLAG_HAS_QSELF);
+    dhoro z7: songkhya = sy_wset(holder, 7, self_ty);
+    dhoro bodlano position: songkhya = 0;
+    jodi trait_path != 0 {
+      position = sy_w(trait_path, 9);
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < sy_w(rest, 9) {
+        dhoro push: songkhya = sy_node_push(trait_path, sy_node_at(rest, i));
+        i = i + 1;
+      }
+      dhoro z6: songkhya = sy_wset(holder, 6, trait_path);
+    } nahole {
+      dhoro z6b: songkhya = sy_wset(holder, 6, rest);
+    }
+    dhoro z15: songkhya = sy_wset(holder, 15, position);
+    ferot 1;
+  }
+  dhoro path: songkhya = sy3_parse_path_parts(p);
+  jodi path == 0 { ferot 0; }
+  dhoro z6c: songkhya = sy_wset(holder, 6, path);
+  ferot 1;
+}
+// mod-style path check for macro invocation (no generic
+// arguments on any segment), syn Path::is_mod_style
+kaj sy3_path_mod_style(path: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < sy_w(path, 9) {
+    jodi sy_w(sy_node_at(path, i), 15) != SYN_ARGS_NONE { ferot 0; }
+    i = i + 1;
+  }
+  ferot 1;
+}
+// literal expression node from current literal/bool token
+kaj sy3_lit_expr(p: songkhya) -> songkhya {
+  dhoro rec: songkhya = sy_p_rec(p, 0);
+  dhoro node: songkhya = sy3_expr_node(SYN_EXPR_LIT);
+  dhoro nm: songkhya = sy_node_name(node, sy_w(rec, 1), sy_w(rec, 2));
+  dhoro sp: songkhya = sy_node_span(node, rec);
+  jodi sy_w(rec, 0) == SYN_TOK_LITERAL {
+    dhoro z15: songkhya = sy_wset(node, 15, sy_w(rec, 9));
+  } nahole {
+    dhoro z15b: songkhya = sy_wset(node, 15, SYN_LIT_BOOL);
+  }
+  dhoro b: songkhya = sy_p_bump(p);
+  ferot node;
+}
+kaj sy3_is_bool_lit(p: songkhya) -> songkhya {
+  jodi sy3_is_kw(p, 0, "true") == 1 { ferot 1; }
+  jodi sy3_is_kw(p, 0, "false") == 1 { ferot 1; }
+  ferot 0;
+}
+
+// ---- Pat (syn Pat, 18 variants) ----
+// mode: 0 single, 1 multi (or-patterns, leading | allowed),
+// 2 multi + guard (match arm). Type ascription (PatType)
+// is layered by callers that allow it (let / closure /
+// fn argument), like upstream parse_single vs PatType.
+kaj sy3_parse_pat(p: songkhya, mode: songkhya) -> songkhya {
+  dhoro bodlano leading: songkhya = 0;
+  jodi mode > 0 {
+    jodi sy_p_is_punct(p, 0, "|") {
+      leading = 1;
+      dhoro b: songkhya = sy_p_bump(p);
+    }
+  }
+  dhoro bodlano pat: songkhya = sy3_parse_pat_single(p);
+  jodi pat == 0 { ferot 0; }
+  jodi mode > 0 {
+    dhoro bodlano is_or: songkhya = leading;
+    jodi sy_p_is_punct(p, 0, "|") { is_or = 1; }
+    jodi is_or == 1 {
+      dhoro or_node: songkhya = sy3_pat_node(SYN_PAT_OR);
+      jodi leading == 1 {
+        dhoro fl: songkhya = sy_node_flag(or_node, SYN_EFLAG_LEADING_OR);
+      }
+      dhoro push0: songkhya = sy_node_push(or_node, pat);
+      jotokkhon sy_p_is_punct(p, 0, "|") {
+        dhoro b2: songkhya = sy_p_bump(p);
+        dhoro case_pat: songkhya = sy3_parse_pat_single(p);
+        jodi case_pat == 0 { ferot 0; }
+        dhoro push: songkhya = sy_node_push(or_node, case_pat);
+      }
+      pat = or_node;
+    }
+  }
+  jodi mode == 2 {
+    jodi sy3_is_kw(p, 0, "if") == 1 {
+      dhoro b3: songkhya = sy_p_bump(p);
+      dhoro guard: songkhya = sy3_parse_expr(p, 1);
+      jodi guard == 0 { ferot 0; }
+      dhoro gnode: songkhya = sy3_pat_node(SYN_PAT_GUARD);
+      dhoro z6: songkhya = sy_wset(gnode, 6, pat);
+      dhoro z7: songkhya = sy_wset(gnode, 7, guard);
+      pat = gnode;
+    }
+  }
+  ferot pat;
+}
+// range endpoint as Expr (syn PatRange start/end are Expr):
+// literal, negative literal, bool, path, const block
+kaj sy3_parse_pat_endpoint(p: songkhya) -> songkhya {
+  jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL { ferot sy3_lit_expr(p); }
+  jodi sy3_is_bool_lit(p) == 1 { ferot sy3_lit_expr(p); }
+  jodi sy_p_is_punct(p, 0, "-") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+      dhoro b: songkhya = sy_p_bump(p);
+      dhoro lit: songkhya = sy3_lit_expr(p);
+      dhoro node: songkhya = sy3_expr_node(SYN_EXPR_UNARY);
+      dhoro nm: songkhya = sy_node_name(node, sy_lekha_ptr("-"), 1);
+      dhoro z15: songkhya = sy_wset(node, 15, SYN_UNOP_NEG);
+      dhoro z6: songkhya = sy_wset(node, 6, lit);
+      ferot node;
+    }
+    ferot 0;
+  }
+  jodi sy3_is_kw(p, 0, "const") == 1 {
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      dhoro b2: songkhya = sy_p_bump(p);
+      dhoro blk: songkhya = sy3_parse_block_group(p);
+      jodi blk == 0 { ferot 0; }
+      dhoro node2: songkhya = sy3_expr_node(SYN_EXPR_CONST);
+      dhoro z6b: songkhya = sy_wset(node2, 6, blk);
+      ferot node2;
+    }
+  }
+  jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+    dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_PATH);
+    dhoro ok: songkhya = sy3_parse_qpath(p, node3);
+    jodi ok == 0 { ferot 0; }
+    ferot node3;
+  }
+  jodi sy_p_is_punct(p, 0, "::") {
+    dhoro node4: songkhya = sy3_expr_node(SYN_EXPR_PATH);
+    dhoro ok2: songkhya = sy3_parse_qpath(p, node4);
+    jodi ok2 == 0 { ferot 0; }
+    ferot node4;
+  }
+  jodi sy_p_is_lt(p) {
+    dhoro node5: songkhya = sy3_expr_node(SYN_EXPR_PATH);
+    dhoro ok3: songkhya = sy3_parse_qpath(p, node5);
+    jodi ok3 == 0 { ferot 0; }
+    ferot node5;
+  }
+  ferot 0;
+}
+kaj sy3_can_start_endpoint(p: songkhya) -> songkhya {
+  jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL { ferot 1; }
+  jodi sy3_is_bool_lit(p) == 1 { ferot 1; }
+  jodi sy_p_is_punct(p, 0, "-") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL { ferot 1; }
+    ferot 0;
+  }
+  jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+    jodi sy3_is_kw(p, 0, "const") == 1 {
+      jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE { ferot 1; }
+      ferot 0;
+    }
+    ferot 1;
+  }
+  jodi sy_p_is_punct(p, 0, "::") { ferot 1; }
+  jodi sy_p_is_lt(p) { ferot 1; }
+  ferot 0;
+}
+// comma-separated multi patterns inside a group child
+// stream, pushed into holder arr; -1 on error
+kaj sy3_parse_pat_list(child: songkhya, holder: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_sub_parser(child, 0);
+  dhoro bodlano count: songkhya = 0;
+  jotokkhon sy_p_at_eof(p) == mittha {
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    jodi pat == 0 { ferot 0 - 1; }
+    dhoro push: songkhya = sy_node_push(holder, pat);
+    count = count + 1;
+    jodi sy_p_eat_punct(p, ",") == mittha {
+      jodi sy_p_at_eof(p) == mittha { ferot 0 - 1; }
+      thamo;
+    }
+  }
+  ferot count;
+}
+// struct pattern fields inside brace child stream
+kaj sy3_parse_field_pats(child: songkhya, holder: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_sub_parser(child, 0);
+  jotokkhon sy_p_at_eof(p) == mittha {
+    dhoro attrs: songkhya = sy_p_attrs_count(p);
+    jodi sy_p_is_punct(p, 0, "..") {
+      dhoro fl: songkhya = sy_node_flag(holder, SYN_EFLAG_REST);
+      dhoro b: songkhya = sy_p_bump(p);
+    } nahole {
+      dhoro field: songkhya = sy3_pat_field_node(p);
+      jodi field == 0 { ferot 0 - 1; }
+      dhoro z22: songkhya = sy_wset(field, 22, attrs);
+      dhoro push: songkhya = sy_node_push(holder, field);
+    }
+    jodi sy_p_eat_punct(p, ",") == mittha {
+      jodi sy_p_at_eof(p) == mittha { ferot 0 - 1; }
+      thamo;
+    }
+  }
+  ferot sy_w(holder, 9);
+}
+// one FieldPat: member [: pat] / [ref] [mut] name [@ pat] /
+// index : pat
+kaj sy3_pat_field_node(p: songkhya) -> songkhya {
+  dhoro field: songkhya = sy_node_new(313);
+  dhoro bodlano by_ref: songkhya = 0;
+  dhoro bodlano by_mut: songkhya = 0;
+  jodi sy3_is_kw(p, 0, "ref") == 1 {
+    jodi sy_p_kind(p, 1) == SYN_TOK_IDENT {
+      by_ref = 1;
+      dhoro b: songkhya = sy_p_bump(p);
+    }
+  }
+  jodi sy3_is_kw(p, 0, "mut") == 1 {
+    jodi sy_p_kind(p, 1) == SYN_TOK_IDENT {
+      by_mut = 1;
+      dhoro b2: songkhya = sy_p_bump(p);
+    }
+  }
+  jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
+    // tuple-struct style member index: 0: pat
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    dhoro nm: songkhya = sy_node_name(field, sy_w(rec, 1), sy_w(rec, 2));
+    dhoro b3: songkhya = sy_p_bump(p);
+    jodi sy_p_eat_punct(p, ":") == mittha {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected : in field pattern");
+      ferot 0;
+    }
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    jodi pat == 0 { ferot 0; }
+    dhoro z6: songkhya = sy_wset(field, 6, pat);
+    ferot field;
+  }
+  jodi sy_p_kind(p, 0) != SYN_TOK_IDENT {
+    dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected field name in struct pattern");
+    ferot 0;
+  }
+  dhoro rec2: songkhya = sy_p_rec(p, 0);
+  dhoro nm2: songkhya = sy_node_name(field, sy_w(rec2, 1), sy_w(rec2, 2));
+  dhoro sp: songkhya = sy_node_span(field, rec2);
+  dhoro b4: songkhya = sy_p_bump(p);
+  jodi sy_p_eat_punct(p, ":") {
+    dhoro pat2: songkhya = sy3_parse_pat(p, 1);
+    jodi pat2 == 0 { ferot 0; }
+    dhoro z6b: songkhya = sy_wset(field, 6, pat2);
+    ferot field;
+  }
+  // shorthand binding, possibly with @ subpattern
+  dhoro fl: songkhya = sy_node_flag(field, SYN_EFLAG_SHORTHAND);
+  dhoro ident: songkhya = sy3_pat_node(SYN_PAT_IDENT);
+  dhoro nm3: songkhya = sy_node_name(ident, sy_w(rec2, 1), sy_w(rec2, 2));
+  jodi by_ref == 1 { dhoro fl2: songkhya = sy_node_flag(ident, SYN_EFLAG_REF); }
+  jodi by_mut == 1 { dhoro fl3: songkhya = sy_node_flag(ident, SYN_NFLAG_MUT); }
+  jodi sy_p_eat_punct(p, "@") {
+    dhoro sub: songkhya = sy3_parse_pat_single(p);
+    jodi sub == 0 { ferot 0; }
+    dhoro z6c: songkhya = sy_wset(ident, 6, sub);
+  }
+  dhoro z6d: songkhya = sy_wset(field, 6, ident);
+  ferot field;
+}
+kaj sy3_parse_pat_single(p: songkhya) -> songkhya {
+  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro bodlano pat: songkhya = sy3_parse_pat_atom(p);
+  jodi pat == 0 { ferot 0; }
+  dhoro z22: songkhya = sy_wset(pat, 22, attrs);
+  // range pattern: endpoint .. / ..= [endpoint]
+  dhoro bodlano is_range_op: songkhya = 0;
+  dhoro bodlano closed: songkhya = 0;
+  jodi sy_p_is_punct(p, 0, "..") { is_range_op = 1; }
+  jodi sy_p_is_punct(p, 0, "..=") { is_range_op = 1; closed = 1; }
+  jodi is_range_op == 1 {
+    dhoro pk: songkhya = sy_w(pat, 0) - 200;
+    dhoro bodlano can_range: songkhya = 0;
+    jodi pk == SYN_PAT_LIT { can_range = 1; }
+    jodi pk == SYN_PAT_PATH { can_range = 1; }
+    jodi pk == SYN_PAT_IDENT { can_range = 1; }
+    jodi pk == SYN_PAT_CONST { can_range = 1; }
+    jodi can_range == 1 {
+      dhoro b: songkhya = sy_p_bump(p);
+      dhoro node: songkhya = sy3_pat_node(SYN_PAT_RANGE);
+      jodi closed == 1 {
+        dhoro fl: songkhya = sy_node_flag(node, SYN_EFLAG_CLOSED_RANGE);
+      }
+      // start endpoint as Expr (upstream PatRange shape)
+      dhoro bodlano start_expr: songkhya = 0;
+      jodi pk == SYN_PAT_LIT { start_expr = sy_w(pat, 6); }
+      jodi pk == SYN_PAT_CONST {
+        start_expr = sy3_expr_node(SYN_EXPR_CONST);
+        dhoro z6s: songkhya = sy_wset(start_expr, 6, sy_w(pat, 6));
+      }
+      jodi pk == SYN_PAT_PATH {
+        start_expr = sy3_expr_node(SYN_EXPR_PATH);
+        dhoro z6p: songkhya = sy_wset(start_expr, 6, sy_w(pat, 6));
+        dhoro z7p: songkhya = sy_wset(start_expr, 7, sy_w(pat, 7));
+        dhoro z15p: songkhya = sy_wset(start_expr, 15, sy_w(pat, 15));
+        jodi (sy_w(pat, 5) & SYN_NFLAG_HAS_QSELF) != 0 {
+          dhoro flp: songkhya = sy_node_flag(start_expr, SYN_NFLAG_HAS_QSELF);
+        }
+      }
+      jodi pk == SYN_PAT_IDENT {
+        start_expr = sy3_expr_node(SYN_EXPR_PATH);
+        dhoro path: songkhya = sy_node_new(20);
+        dhoro seg: songkhya = sy_node_new(21);
+        dhoro nm: songkhya = sy_node_name(seg, sy_w(pat, 1), sy_w(pat, 2));
+        dhoro push: songkhya = sy_node_push(path, seg);
+        dhoro z6i: songkhya = sy_wset(start_expr, 6, path);
+      }
+      dhoro z6: songkhya = sy_wset(node, 6, start_expr);
+      jodi sy3_can_start_endpoint(p) == 1 {
+        dhoro end_expr: songkhya = sy3_parse_pat_endpoint(p);
+        jodi end_expr == 0 { ferot 0; }
+        dhoro z7: songkhya = sy_wset(node, 7, end_expr);
+      }
+      ferot node;
+    }
+  }
+  ferot pat;
+}
+kaj sy3_parse_pat_atom(p: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy_w(p, 0);
+  // wild
+  jodi sy_p_is_ident(p, 0, "_") {
+    dhoro b: songkhya = sy_p_bump(p);
+    ferot sy3_pat_node(SYN_PAT_WILD);
+  }
+  // prefix range / rest
+  jodi sy_p_is_punct(p, 0, "..") {
+    dhoro save: songkhya = sy_p_save(p);
+    dhoro b2: songkhya = sy_p_bump(p);
+    jodi sy3_can_start_endpoint(p) == 1 {
+      dhoro end_expr: songkhya = sy3_parse_pat_endpoint(p);
+      jodi end_expr == 0 { ferot 0; }
+      dhoro node: songkhya = sy3_pat_node(SYN_PAT_RANGE);
+      dhoro z7: songkhya = sy_wset(node, 7, end_expr);
+      ferot node;
+    }
+    ferot sy3_pat_node(SYN_PAT_REST);
+  }
+  jodi sy_p_is_punct(p, 0, "..=") {
+    dhoro b3: songkhya = sy_p_bump(p);
+    dhoro end_expr2: songkhya = sy3_parse_pat_endpoint(p);
+    jodi end_expr2 == 0 {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected range pattern end");
+      ferot 0;
+    }
+    dhoro node2: songkhya = sy3_pat_node(SYN_PAT_RANGE);
+    dhoro fl: songkhya = sy_node_flag(node2, SYN_EFLAG_CLOSED_RANGE);
+    dhoro z7b: songkhya = sy_wset(node2, 7, end_expr2);
+    ferot node2;
+  }
+  // literal / bool / negative literal
+  jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
+    dhoro lit: songkhya = sy3_lit_expr(p);
+    dhoro node3: songkhya = sy3_pat_node(SYN_PAT_LIT);
+    dhoro nm: songkhya = sy_node_name(node3, sy_w(lit, 1), sy_w(lit, 2));
+    dhoro z15: songkhya = sy_wset(node3, 15, sy_w(lit, 15));
+    dhoro z6: songkhya = sy_wset(node3, 6, lit);
+    ferot node3;
+  }
+  jodi sy3_is_bool_lit(p) == 1 {
+    dhoro lit2: songkhya = sy3_lit_expr(p);
+    dhoro node4: songkhya = sy3_pat_node(SYN_PAT_LIT);
+    dhoro nm2: songkhya = sy_node_name(node4, sy_w(lit2, 1), sy_w(lit2, 2));
+    dhoro z15b: songkhya = sy_wset(node4, 15, SYN_LIT_BOOL);
+    dhoro z6b: songkhya = sy_wset(node4, 6, lit2);
+    ferot node4;
+  }
+  jodi sy_p_is_punct(p, 0, "-") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
+      dhoro neg: songkhya = sy3_parse_pat_endpoint(p);
+      dhoro node5: songkhya = sy3_pat_node(SYN_PAT_LIT);
+      dhoro z6c: songkhya = sy_wset(node5, 6, neg);
+      dhoro tx: songkhya = sy_node_text_into(neg, node5, 1, 2);
+      ferot node5;
+    }
+  }
+  // reference pattern
+  jodi sy_p_is_punct(p, 0, "&") {
+    dhoro node6: songkhya = sy3_pat_node(SYN_PAT_REFERENCE);
+    dhoro b4: bul = sy_p_eat_and(p);
+    jodi sy_p_eat_ident(p, "mut") {
+      dhoro fl2: songkhya = sy_node_flag(node6, SYN_NFLAG_MUT);
+    }
+    dhoro sub: songkhya = sy3_parse_pat_single(p);
+    jodi sub == 0 { ferot 0; }
+    dhoro z6d: songkhya = sy_wset(node6, 6, sub);
+    ferot node6;
+  }
+  // parenthesized / tuple pattern
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+    dhoro child: songkhya = sy3_group_child(p, 0);
+    dhoro b5: songkhya = sy_p_bump(p);
+    dhoro sp: songkhya = sy_sub_parser(child, 0);
+    jodi sy_p_at_eof(sp) {
+      ferot sy3_pat_node(SYN_PAT_TUPLE);
+    }
+    dhoro first: songkhya = sy3_parse_pat(sp, 1);
+    jodi first == 0 { ferot 0; }
+    jodi sy_p_at_eof(sp) {
+      dhoro node7: songkhya = sy3_pat_node(SYN_PAT_PAREN);
+      dhoro z6e: songkhya = sy_wset(node7, 6, first);
+      ferot node7;
+    }
+    jodi sy_p_eat_punct(sp, ",") == mittha {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , or ) in tuple pattern");
+      ferot 0;
+    }
+    dhoro node8: songkhya = sy3_pat_node(SYN_PAT_TUPLE);
+    dhoro push0: songkhya = sy_node_push(node8, first);
+    jotokkhon sy_p_at_eof(sp) == mittha {
+      dhoro elem: songkhya = sy3_parse_pat(sp, 1);
+      jodi elem == 0 { ferot 0; }
+      dhoro push: songkhya = sy_node_push(node8, elem);
+      jodi sy_p_eat_punct(sp, ",") == mittha {
+        jodi sy_p_at_eof(sp) == mittha {
+          dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , in tuple pattern");
+          ferot 0;
+        }
+        thamo;
+      }
+    }
+    ferot node8;
+  }
+  // slice pattern
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACKET {
+    dhoro child2: songkhya = sy3_group_child(p, 0);
+    dhoro b6: songkhya = sy_p_bump(p);
+    dhoro node9: songkhya = sy3_pat_node(SYN_PAT_SLICE);
+    dhoro n: songkhya = sy3_parse_pat_list(child2, node9);
+    jodi n < 0 {
+      dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid slice pattern");
+      ferot 0;
+    }
+    ferot node9;
+  }
+  // const block pattern
+  jodi sy3_is_kw(p, 0, "const") == 1 {
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      dhoro b7: songkhya = sy_p_bump(p);
+      dhoro blk: songkhya = sy3_parse_block_group(p);
+      jodi blk == 0 { ferot 0; }
+      dhoro node10: songkhya = sy3_pat_node(SYN_PAT_CONST);
+      dhoro z6f: songkhya = sy_wset(node10, 6, blk);
+      ferot node10;
+    }
+  }
+  // binding: [ref] [mut] ident [@ subpat]
+  dhoro bodlano by_ref: songkhya = 0;
+  dhoro bodlano by_mut: songkhya = 0;
+  jodi sy3_is_kw(p, 0, "ref") == 1 {
+    jodi sy_p_kind(p, 1) == SYN_TOK_IDENT {
+      by_ref = 1;
+      dhoro b8: songkhya = sy_p_bump(p);
+    }
+  }
+  jodi sy3_is_kw(p, 0, "mut") == 1 {
+    jodi sy_p_kind(p, 1) == SYN_TOK_IDENT {
+      by_mut = 1;
+      dhoro b9: songkhya = sy_p_bump(p);
+    }
+  }
+  jodi by_ref == 1 {
+    jodi sy_p_kind(p, 0) != SYN_TOK_IDENT {
+      dhoro e5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected binding after ref");
+      ferot 0;
+    }
+  }
+  jodi by_mut == 1 {
+    jodi sy_p_kind(p, 0) != SYN_TOK_IDENT {
+      dhoro e6: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected binding after mut");
+      ferot 0;
+    }
+  }
+  jodi by_ref + by_mut > 0 {
+    dhoro rec: songkhya = sy_p_rec(p, 0);
+    dhoro node11: songkhya = sy3_pat_node(SYN_PAT_IDENT);
+    dhoro nm3: songkhya = sy_node_name(node11, sy_w(rec, 1), sy_w(rec, 2));
+    dhoro sp2: songkhya = sy_node_span(node11, rec);
+    jodi by_ref == 1 { dhoro fl3: songkhya = sy_node_flag(node11, SYN_EFLAG_REF); }
+    jodi by_mut == 1 { dhoro fl4: songkhya = sy_node_flag(node11, SYN_NFLAG_MUT); }
+    dhoro b10: songkhya = sy_p_bump(p);
+    jodi sy_p_eat_punct(p, "@") {
+      dhoro sub2: songkhya = sy3_parse_pat_single(p);
+      jodi sub2 == 0 { ferot 0; }
+      dhoro z6g: songkhya = sy_wset(node11, 6, sub2);
+    }
+    ferot node11;
+  }
+  // path / struct / tuple-struct / macro / binding ident
+  dhoro holder: songkhya = sy3_pat_node(SYN_PAT_PATH);
+  dhoro ok: songkhya = sy3_parse_qpath(p, holder);
+  jodi ok == 0 { ferot 0; }
+  dhoro path: songkhya = sy_w(holder, 6);
+  dhoro bodlano single_ident: songkhya = 0;
+  jodi (sy_w(holder, 5) & SYN_NFLAG_HAS_QSELF) == 0 {
+    jodi (sy_w(path, 5) & SYN_NFLAG_LEADING_COLON) == 0 {
+      jodi sy_w(path, 9) == 1 {
+        jodi sy_w(sy_node_at(path, 0), 15) == SYN_ARGS_NONE {
+          single_ident = 1;
+        }
+      }
+    }
+  }
+  // macro pattern: path ! delim
+  jodi sy_p_is_punct(p, 0, "!") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_GROUP {
+      jodi sy3_path_mod_style(path) == 1 {
+        dhoro node12: songkhya = sy3_pat_node(SYN_PAT_MACRO);
+        dhoro z6h: songkhya = sy_wset(node12, 6, path);
+        dhoro b11: songkhya = sy_p_bump(p);
+        dhoro gstart: songkhya = sy_w(p, 1);
+        dhoro grec: songkhya = sy_p_rec(p, 0);
+        dhoro z15c: songkhya = sy_wset(node12, 15, sy_w(grec, 9));
+        dhoro b12: songkhya = sy_p_bump(p);
+        dhoro rt: songkhya = sy_range_text(stream, gstart, sy_w(p, 1), node12, 17, 18);
+        ferot node12;
+      }
+    }
+  }
+  // struct pattern: path { fields }
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE {
+    dhoro child3: songkhya = sy3_group_child(p, 0);
+    dhoro b13: songkhya = sy_p_bump(p);
+    dhoro node13: songkhya = sy3_pat_node(SYN_PAT_STRUCT);
+    dhoro z6i: songkhya = sy_wset(node13, 6, path);
+    dhoro z7i: songkhya = sy_wset(node13, 7, sy_w(holder, 7));
+    dhoro z15i: songkhya = sy_wset(node13, 15, sy_w(holder, 15));
+    jodi (sy_w(holder, 5) & SYN_NFLAG_HAS_QSELF) != 0 {
+      dhoro fli: songkhya = sy_node_flag(node13, SYN_NFLAG_HAS_QSELF);
+    }
+    dhoro n2: songkhya = sy3_parse_field_pats(child3, node13);
+    jodi n2 < 0 {
+      dhoro e7: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid struct pattern fields");
+      ferot 0;
+    }
+    ferot node13;
+  }
+  // tuple struct pattern: path ( elems )
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+    dhoro child4: songkhya = sy3_group_child(p, 0);
+    dhoro b14: songkhya = sy_p_bump(p);
+    dhoro node14: songkhya = sy3_pat_node(SYN_PAT_TUPLE_STRUCT);
+    dhoro z6j: songkhya = sy_wset(node14, 6, path);
+    dhoro z7j: songkhya = sy_wset(node14, 7, sy_w(holder, 7));
+    dhoro z15j: songkhya = sy_wset(node14, 15, sy_w(holder, 15));
+    jodi (sy_w(holder, 5) & SYN_NFLAG_HAS_QSELF) != 0 {
+      dhoro flj: songkhya = sy_node_flag(node14, SYN_NFLAG_HAS_QSELF);
+    }
+    dhoro n3: songkhya = sy3_parse_pat_list(child4, node14);
+    jodi n3 < 0 {
+      dhoro e8: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid tuple struct pattern");
+      ferot 0;
+    }
+    ferot node14;
+  }
+  // single ident: binding (syn PatIdent, even capitalized)
+  jodi single_ident == 1 {
+    dhoro seg: songkhya = sy_node_at(path, 0);
+    dhoro node15: songkhya = sy3_pat_node(SYN_PAT_IDENT);
+    dhoro nm4: songkhya = sy_node_name(node15, sy_w(seg, 1), sy_w(seg, 2));
+    jodi sy_p_eat_punct(p, "@") {
+      dhoro sub3: songkhya = sy3_parse_pat_single(p);
+      jodi sub3 == 0 { ferot 0; }
+      dhoro z6k: songkhya = sy_wset(node15, 6, sub3);
+    }
+    ferot node15;
+  }
+  ferot holder;
+}
+
+// ---- Expr (syn Expr, 40 variants) ----
+// precedence levels (syn src/precedence.rs, low to high):
+// Assign 1, Range 2, Or 3, And 4, Compare 5, BitOr 6,
+// BitXor 7, BitAnd 8, Shift 9, Sum 10, Product 11, Cast 12
+kaj sy3_binop_prec(op: songkhya) -> songkhya {
+  jodi op >= SYN_BINOP_ADD_ASSIGN { ferot 1; }
+  jodi op == SYN_BINOP_OR { ferot 3; }
+  jodi op == SYN_BINOP_AND { ferot 4; }
+  jodi op >= SYN_BINOP_EQ { jodi op <= SYN_BINOP_GT { ferot 5; } }
+  jodi op == SYN_BINOP_BIT_OR { ferot 6; }
+  jodi op == SYN_BINOP_BIT_XOR { ferot 7; }
+  jodi op == SYN_BINOP_BIT_AND { ferot 8; }
+  jodi op == SYN_BINOP_SHL { ferot 9; }
+  jodi op == SYN_BINOP_SHR { ferot 9; }
+  jodi op == SYN_BINOP_ADD { ferot 10; }
+  jodi op == SYN_BINOP_SUB { ferot 10; }
+  ferot 11;
+}
+kaj sy3_peek_binop(p: songkhya) -> songkhya {
+  jodi sy_w(p, 6) > 0 { ferot SYN_BINOP_GT; }
+  jodi sy_w(p, 7) > 0 { ferot SYN_BINOP_LT; }
+  jodi sy_w(p, 8) > 0 { ferot SYN_BINOP_BIT_AND; }
+  jodi sy_p_is_punct(p, 0, "+=") { ferot SYN_BINOP_ADD_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "-=") { ferot SYN_BINOP_SUB_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "*=") { ferot SYN_BINOP_MUL_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "/=") { ferot SYN_BINOP_DIV_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "%=") { ferot SYN_BINOP_REM_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "^=") { ferot SYN_BINOP_BIT_XOR_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "&=") { ferot SYN_BINOP_BIT_AND_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "|=") { ferot SYN_BINOP_BIT_OR_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "<<=") { ferot SYN_BINOP_SHL_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, ">>=") { ferot SYN_BINOP_SHR_ASSIGN; }
+  jodi sy_p_is_punct(p, 0, "&&") { ferot SYN_BINOP_AND; }
+  jodi sy_p_is_punct(p, 0, "||") { ferot SYN_BINOP_OR; }
+  jodi sy_p_is_punct(p, 0, "<<") { ferot SYN_BINOP_SHL; }
+  jodi sy_p_is_punct(p, 0, ">>") { ferot SYN_BINOP_SHR; }
+  jodi sy_p_is_punct(p, 0, "==") { ferot SYN_BINOP_EQ; }
+  jodi sy_p_is_punct(p, 0, "!=") { ferot SYN_BINOP_NE; }
+  jodi sy_p_is_punct(p, 0, "<=") { ferot SYN_BINOP_LE; }
+  jodi sy_p_is_punct(p, 0, ">=") { ferot SYN_BINOP_GE; }
+  jodi sy_p_is_punct(p, 0, "<") { ferot SYN_BINOP_LT; }
+  jodi sy_p_is_punct(p, 0, ">") { ferot SYN_BINOP_GT; }
+  jodi sy_p_is_punct(p, 0, "+") { ferot SYN_BINOP_ADD; }
+  jodi sy_p_is_punct(p, 0, "-") { ferot SYN_BINOP_SUB; }
+  jodi sy_p_is_punct(p, 0, "*") { ferot SYN_BINOP_MUL; }
+  jodi sy_p_is_punct(p, 0, "/") { ferot SYN_BINOP_DIV; }
+  jodi sy_p_is_punct(p, 0, "%") { ferot SYN_BINOP_REM; }
+  jodi sy_p_is_punct(p, 0, "^") { ferot SYN_BINOP_BIT_XOR; }
+  jodi sy_p_is_punct(p, 0, "&") { ferot SYN_BINOP_BIT_AND; }
+  jodi sy_p_is_punct(p, 0, "|") { ferot SYN_BINOP_BIT_OR; }
+  ferot 0;
+}
+kaj sy3_binop_name(node: songkhya, op: songkhya) -> songkhya {
+  jodi op == SYN_BINOP_ADD { ferot sy_node_name(node, sy_lekha_ptr("+"), 1); }
+  jodi op == SYN_BINOP_SUB { ferot sy_node_name(node, sy_lekha_ptr("-"), 1); }
+  jodi op == SYN_BINOP_MUL { ferot sy_node_name(node, sy_lekha_ptr("*"), 1); }
+  jodi op == SYN_BINOP_DIV { ferot sy_node_name(node, sy_lekha_ptr("/"), 1); }
+  jodi op == SYN_BINOP_REM { ferot sy_node_name(node, sy_lekha_ptr("%"), 1); }
+  jodi op == SYN_BINOP_AND { ferot sy_node_name(node, sy_lekha_ptr("&&"), 2); }
+  jodi op == SYN_BINOP_OR { ferot sy_node_name(node, sy_lekha_ptr("||"), 2); }
+  jodi op == SYN_BINOP_BIT_XOR { ferot sy_node_name(node, sy_lekha_ptr("^"), 1); }
+  jodi op == SYN_BINOP_BIT_AND { ferot sy_node_name(node, sy_lekha_ptr("&"), 1); }
+  jodi op == SYN_BINOP_BIT_OR { ferot sy_node_name(node, sy_lekha_ptr("|"), 1); }
+  jodi op == SYN_BINOP_SHL { ferot sy_node_name(node, sy_lekha_ptr("<<"), 2); }
+  jodi op == SYN_BINOP_SHR { ferot sy_node_name(node, sy_lekha_ptr(">>"), 2); }
+  jodi op == SYN_BINOP_EQ { ferot sy_node_name(node, sy_lekha_ptr("=="), 2); }
+  jodi op == SYN_BINOP_LT { ferot sy_node_name(node, sy_lekha_ptr("<"), 1); }
+  jodi op == SYN_BINOP_LE { ferot sy_node_name(node, sy_lekha_ptr("<="), 2); }
+  jodi op == SYN_BINOP_NE { ferot sy_node_name(node, sy_lekha_ptr("!="), 2); }
+  jodi op == SYN_BINOP_GE { ferot sy_node_name(node, sy_lekha_ptr(">="), 2); }
+  jodi op == SYN_BINOP_GT { ferot sy_node_name(node, sy_lekha_ptr(">"), 1); }
+  jodi op == SYN_BINOP_ADD_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("+="), 2); }
+  jodi op == SYN_BINOP_SUB_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("-="), 2); }
+  jodi op == SYN_BINOP_MUL_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("*="), 2); }
+  jodi op == SYN_BINOP_DIV_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("/="), 2); }
+  jodi op == SYN_BINOP_REM_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("%="), 2); }
+  jodi op == SYN_BINOP_BIT_XOR_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("^="), 2); }
+  jodi op == SYN_BINOP_BIT_AND_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("&="), 2); }
+  jodi op == SYN_BINOP_BIT_OR_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("|="), 2); }
+  jodi op == SYN_BINOP_SHL_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr("<<="), 3); }
+  jodi op == SYN_BINOP_SHR_ASSIGN { ferot sy_node_name(node, sy_lekha_ptr(">>="), 3); }
+  ferot 0;
+}
+kaj sy3_parse_expr(p: songkhya, ctx: songkhya) -> songkhya {
+  ferot sy3_parse_expr_prec(p, ctx, 0);
+}
+kaj sy3_parse_expr_prec(p: songkhya, ctx: songkhya, base: songkhya) -> songkhya {
+  dhoro lhs: songkhya = sy3_parse_unary(p, ctx);
+  jodi lhs == 0 { ferot 0; }
+  ferot sy3_parse_expr_rest(p, lhs, ctx, base);
+}
+kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkhya) -> songkhya {
+  dhoro bodlano lhs: songkhya = lhs0;
+  jotokkhon sotto {
+    // a range cannot be the LHS of another operator
+    jodi sy_w(lhs, 0) == 100 + SYN_EXPR_RANGE { thamo; }
+    dhoro op: songkhya = sy3_peek_binop(p);
+    jodi op != 0 {
+      dhoro prec: songkhya = sy3_binop_prec(op);
+      jodi prec < base { thamo; }
+      jodi prec == 5 {
+        jodi sy_w(lhs, 0) == 100 + SYN_EXPR_BINARY {
+          jodi sy3_binop_prec(sy_w(lhs, 15)) == 5 {
+            dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "comparison operators cannot be chained");
+            ferot 0;
+          }
+        }
+      }
+      dhoro b: songkhya = sy_p_bump(p);
+      dhoro bodlano rhs_base: songkhya = prec + 1;
+      jodi prec == 1 { rhs_base = 1; }
+      dhoro rhs: songkhya = sy3_parse_expr_prec(p, ctx, rhs_base);
+      jodi rhs == 0 { ferot 0; }
+      dhoro node: songkhya = sy3_expr_node(SYN_EXPR_BINARY);
+      dhoro nm: songkhya = sy3_binop_name(node, op);
+      dhoro z15: songkhya = sy_wset(node, 15, op);
+      dhoro z6: songkhya = sy_wset(node, 6, lhs);
+      dhoro z7: songkhya = sy_wset(node, 7, rhs);
+      lhs = node;
+    } nahole jodi base <= 1 {
+      jodi sy_p_is_punct(p, 0, "=") {
+        dhoro b2: songkhya = sy_p_bump(p);
+        dhoro rhs2: songkhya = sy3_parse_expr_prec(p, ctx, 1);
+        jodi rhs2 == 0 { ferot 0; }
+        dhoro node2: songkhya = sy3_expr_node(SYN_EXPR_ASSIGN);
+        dhoro z6b: songkhya = sy_wset(node2, 6, lhs);
+        dhoro z7b: songkhya = sy_wset(node2, 7, rhs2);
+        lhs = node2;
+      } nahole jodi base <= 2 {
+        dhoro bodlano is_range: songkhya = 0;
+        dhoro bodlano closed: songkhya = 0;
+        jodi sy_p_is_punct(p, 0, "..") { is_range = 1; }
+        jodi sy_p_is_punct(p, 0, "..=") { is_range = 1; closed = 1; }
+        jodi is_range == 1 {
+          dhoro b3: songkhya = sy_p_bump(p);
+          dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_RANGE);
+          jodi closed == 1 {
+            dhoro fl: songkhya = sy_node_flag(node3, SYN_EFLAG_CLOSED_RANGE);
+          }
+          dhoro z6c: songkhya = sy_wset(node3, 6, lhs);
+          jodi sy3_can_start_expr(p) == 1 {
+            dhoro end_expr: songkhya = sy3_parse_expr_prec(p, ctx, 3);
+            jodi end_expr == 0 { ferot 0; }
+            dhoro z7c: songkhya = sy_wset(node3, 7, end_expr);
+          }
+          lhs = node3;
+        } nahole jodi base <= 12 {
+          jodi sy3_is_kw(p, 0, "as") == 1 {
+            dhoro b4: songkhya = sy_p_bump(p);
+            dhoro ty: songkhya = sy_parse_type_node(p);
+            jodi ty == 0 { ferot 0; }
+            dhoro node4: songkhya = sy3_expr_node(SYN_EXPR_CAST);
+            dhoro z6d: songkhya = sy_wset(node4, 6, lhs);
+            dhoro z7d: songkhya = sy_wset(node4, 7, ty);
+            lhs = node4;
+          } nahole { thamo; }
+        } nahole { thamo; }
+      } nahole { thamo; }
+    } nahole jodi base <= 2 {
+      dhoro bodlano is_range2: songkhya = 0;
+      dhoro bodlano closed2: songkhya = 0;
+      jodi sy_p_is_punct(p, 0, "..") { is_range2 = 1; }
+      jodi sy_p_is_punct(p, 0, "..=") { is_range2 = 1; closed2 = 1; }
+      jodi is_range2 == 1 {
+        dhoro b5: songkhya = sy_p_bump(p);
+        dhoro node5: songkhya = sy3_expr_node(SYN_EXPR_RANGE);
+        jodi closed2 == 1 {
+          dhoro fl2: songkhya = sy_node_flag(node5, SYN_EFLAG_CLOSED_RANGE);
+        }
+        dhoro z6e: songkhya = sy_wset(node5, 6, lhs);
+        jodi sy3_can_start_expr(p) == 1 {
+          dhoro end_expr2: songkhya = sy3_parse_expr_prec(p, ctx, 3);
+          jodi end_expr2 == 0 { ferot 0; }
+          dhoro z7e: songkhya = sy_wset(node5, 7, end_expr2);
+        }
+        lhs = node5;
+      } nahole jodi base <= 12 {
+        jodi sy3_is_kw(p, 0, "as") == 1 {
+          dhoro b6: songkhya = sy_p_bump(p);
+          dhoro ty2: songkhya = sy_parse_type_node(p);
+          jodi ty2 == 0 { ferot 0; }
+          dhoro node6: songkhya = sy3_expr_node(SYN_EXPR_CAST);
+          dhoro z6f: songkhya = sy_wset(node6, 6, lhs);
+          dhoro z7f: songkhya = sy_wset(node6, 7, ty2);
+          lhs = node6;
+        } nahole { thamo; }
+      } nahole { thamo; }
+    } nahole jodi base <= 12 {
+      jodi sy3_is_kw(p, 0, "as") == 1 {
+        dhoro b7: songkhya = sy_p_bump(p);
+        dhoro ty3: songkhya = sy_parse_type_node(p);
+        jodi ty3 == 0 { ferot 0; }
+        dhoro node7: songkhya = sy3_expr_node(SYN_EXPR_CAST);
+        dhoro z6g: songkhya = sy_wset(node7, 6, lhs);
+        dhoro z7g: songkhya = sy_wset(node7, 7, ty3);
+        lhs = node7;
+      } nahole { thamo; }
+    } nahole { thamo; }
+  }
+  ferot lhs;
+}
+kaj sy3_parse_unary(p: songkhya, ctx: songkhya) -> songkhya {
+  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  dhoro bodlano node: songkhya = 0;
+  jodi sy_p_is_punct(p, 0, "&") {
+    dhoro b: bul = sy_p_eat_and(p);
+    dhoro bodlano is_raw: songkhya = 0;
+    jodi sy3_is_kw(p, 0, "raw") == 1 {
+      dhoro bodlano raw_next: songkhya = 0;
+      jodi sy3_is_kw(p, 1, "mut") == 1 { raw_next = 1; }
+      jodi sy3_is_kw(p, 1, "const") == 1 { raw_next = 1; }
+      jodi raw_next == 1 {
+        is_raw = 1;
+        dhoro b2: songkhya = sy_p_bump(p);
+      }
+    }
+    dhoro bodlano is_mut: songkhya = 0;
+    jodi sy_p_eat_ident(p, "mut") { is_mut = 1; }
+    nahole jodi is_raw == 1 {
+      dhoro b3: bul = sy_p_eat_ident(p, "const");
+    }
+    dhoro inner: songkhya = sy3_parse_unary(p, ctx);
+    jodi inner == 0 { ferot 0; }
+    jodi is_raw == 1 {
+      node = sy3_expr_node(SYN_EXPR_RAW_ADDR);
+    } nahole {
+      node = sy3_expr_node(SYN_EXPR_REFERENCE);
+    }
+    jodi is_mut == 1 { dhoro fl: songkhya = sy_node_flag(node, SYN_NFLAG_MUT); }
+    dhoro z6: songkhya = sy_wset(node, 6, inner);
+  } nahole jodi sy_p_is_punct(p, 0, "*") {
+    dhoro b4: songkhya = sy_p_bump(p);
+    dhoro inner2: songkhya = sy3_parse_unary(p, ctx);
+    jodi inner2 == 0 { ferot 0; }
+    node = sy3_expr_node(SYN_EXPR_UNARY);
+    dhoro nm: songkhya = sy_node_name(node, sy_lekha_ptr("*"), 1);
+    dhoro z15: songkhya = sy_wset(node, 15, SYN_UNOP_DEREF);
+    dhoro z6b: songkhya = sy_wset(node, 6, inner2);
+  } nahole jodi sy_p_is_punct(p, 0, "!") {
+    dhoro b5: songkhya = sy_p_bump(p);
+    dhoro inner3: songkhya = sy3_parse_unary(p, ctx);
+    jodi inner3 == 0 { ferot 0; }
+    node = sy3_expr_node(SYN_EXPR_UNARY);
+    dhoro nm2: songkhya = sy_node_name(node, sy_lekha_ptr("!"), 1);
+    dhoro z15b: songkhya = sy_wset(node, 15, SYN_UNOP_NOT);
+    dhoro z6c: songkhya = sy_wset(node, 6, inner3);
+  } nahole jodi sy_p_is_punct(p, 0, "-") {
+    dhoro b6: songkhya = sy_p_bump(p);
+    dhoro inner4: songkhya = sy3_parse_unary(p, ctx);
+    jodi inner4 == 0 { ferot 0; }
+    node = sy3_expr_node(SYN_EXPR_UNARY);
+    dhoro nm3: songkhya = sy_node_name(node, sy_lekha_ptr("-"), 1);
+    dhoro z15c: songkhya = sy_wset(node, 15, SYN_UNOP_NEG);
+    dhoro z6d: songkhya = sy_wset(node, 6, inner4);
+  } nahole {
+    node = sy3_parse_trailer(p, ctx);
+    jodi node == 0 { ferot 0; }
+  }
+  jodi attrs > 0 {
+    dhoro z22: songkhya = sy_wset(node, 22, sy_w(node, 22) + attrs);
+  }
+  ferot node;
+}
+// comma-separated expressions in a group child stream,
+// pushed into holder arr; -1 on error. Contents always
+// allow struct literals (delimited position).
+kaj sy3_parse_expr_list(child: songkhya, holder: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_sub_parser(child, 0);
+  dhoro bodlano count: songkhya = 0;
+  jotokkhon sy_p_at_eof(p) == mittha {
+    dhoro e: songkhya = sy3_parse_expr(p, 0);
+    jodi e == 0 { ferot 0 - 1; }
+    dhoro push: songkhya = sy_node_push(holder, e);
+    count = count + 1;
+    jodi sy_p_eat_punct(p, ",") == mittha {
+      jodi sy_p_at_eof(p) == mittha { ferot 0 - 1; }
+      thamo;
+    }
+  }
+  ferot count;
+}
+kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
+  dhoro bodlano node: songkhya = sy3_parse_atom(p, ctx);
+  jodi node == 0 { ferot 0; }
+  jotokkhon sotto {
+    jodi sy_p_is_punct(p, 0, ".") {
+      // .. and ..= are range operators, not field access
+      dhoro b: songkhya = sy_p_bump(p);
+      jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
+        dhoro rec: songkhya = sy_p_rec(p, 0);
+        dhoro b2: songkhya = sy_p_bump(p);
+        // tuple index chain t.0.1 lexes as float 0.1; split
+        // a plain digits.digits literal into two field hops
+        dhoro bodlano dot_at: songkhya = 0 - 1;
+        jodi sy_w(rec, 9) == SYN_LIT_FLOAT {
+          dhoro bodlano i: songkhya = 0;
+          dhoro bodlano plain: songkhya = 1;
+          jotokkhon i < sy_w(rec, 2) {
+            dhoro ch: songkhya = sy_b(sy_w(rec, 1), i);
+            jodi ch == 46 { dot_at = i; }
+            nahole jodi sy_is_digit(ch) == mittha { plain = 0; }
+            i = i + 1;
+          }
+          jodi plain == 0 { dot_at = 0 - 1; }
+        }
+        jodi dot_at > 0 {
+          dhoro field_a: songkhya = sy3_expr_node(SYN_EXPR_FIELD);
+          dhoro nma: songkhya = sy_node_name(field_a, sy_w(rec, 1), dot_at);
+          dhoro z6a: songkhya = sy_wset(field_a, 6, node);
+          dhoro field_b: songkhya = sy3_expr_node(SYN_EXPR_FIELD);
+          dhoro nmb: songkhya = sy_node_name(field_b, sy_w(rec, 1) + dot_at + 1, sy_w(rec, 2) - dot_at - 1);
+          dhoro z6bb: songkhya = sy_wset(field_b, 6, field_a);
+          node = field_b;
+        } nahole {
+          dhoro field: songkhya = sy3_expr_node(SYN_EXPR_FIELD);
+          dhoro nm: songkhya = sy_node_name(field, sy_w(rec, 1), sy_w(rec, 2));
+          dhoro z6: songkhya = sy_wset(field, 6, node);
+          node = field;
+        }
+      } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+        dhoro rec2: songkhya = sy_p_rec(p, 0);
+        jodi sy3_is_kw(p, 0, "await") == 1 {
+          dhoro b3: songkhya = sy_p_bump(p);
+          dhoro await_node: songkhya = sy3_expr_node(SYN_EXPR_AWAIT);
+          dhoro z6b: songkhya = sy_wset(await_node, 6, node);
+          node = await_node;
+        } nahole {
+          dhoro bodlano name_p: songkhya = sy_w(rec2, 1);
+          dhoro bodlano name_l: songkhya = sy_w(rec2, 2);
+          dhoro b4: songkhya = sy_p_bump(p);
+          // method turbofish ::<...>
+          dhoro bodlano turbo_seg: songkhya = 0;
+          jodi sy_p_is_punct(p, 0, "::") {
+            jodi sy_p_is_lt_at(p, 1) {
+              turbo_seg = sy_node_new(21);
+              dhoro r: songkhya = sy_parse_angle_args(p, turbo_seg, 1);
+              jodi r != 0 { ferot 0; }
+            }
+          }
+          jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+            dhoro child: songkhya = sy3_group_child(p, 0);
+            dhoro b5: songkhya = sy_p_bump(p);
+            dhoro method: songkhya = sy3_expr_node(SYN_EXPR_METHOD_CALL);
+            dhoro nm2: songkhya = sy_node_name(method, name_p, name_l);
+            dhoro z6c: songkhya = sy_wset(method, 6, node);
+            jodi turbo_seg != 0 {
+              dhoro fl: songkhya = sy_node_flag(method, SYN_NFLAG_TURBOFISH);
+              dhoro z19: songkhya = sy_wset(method, 19, sy_w(turbo_seg, 8));
+              dhoro z20: songkhya = sy_wset(method, 20, sy_w(turbo_seg, 9));
+              dhoro z21: songkhya = sy_wset(method, 21, sy_w(turbo_seg, 10));
+            }
+            dhoro n: songkhya = sy3_parse_expr_list(child, method);
+            jodi n < 0 {
+              dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid method call arguments");
+              ferot 0;
+            }
+            node = method;
+          } nahole {
+            jodi turbo_seg != 0 {
+              dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected method call arguments after turbofish");
+              ferot 0;
+            }
+            dhoro field2: songkhya = sy3_expr_node(SYN_EXPR_FIELD);
+            dhoro nm3: songkhya = sy_node_name(field2, name_p, name_l);
+            dhoro z6d: songkhya = sy_wset(field2, 6, node);
+            node = field2;
+          }
+        }
+      } nahole {
+        dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected field name after .");
+        ferot 0;
+      }
+    } nahole jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+      dhoro child2: songkhya = sy3_group_child(p, 0);
+      dhoro b6: songkhya = sy_p_bump(p);
+      dhoro call: songkhya = sy3_expr_node(SYN_EXPR_CALL);
+      dhoro z6e: songkhya = sy_wset(call, 6, node);
+      dhoro n2: songkhya = sy3_parse_expr_list(child2, call);
+      jodi n2 < 0 {
+        dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid call arguments");
+        ferot 0;
+      }
+      node = call;
+    } nahole jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACKET {
+      dhoro child3: songkhya = sy3_group_child(p, 0);
+      dhoro b7: songkhya = sy_p_bump(p);
+      dhoro sp: songkhya = sy_sub_parser(child3, 0);
+      dhoro index_expr: songkhya = sy3_parse_expr(sp, 0);
+      jodi index_expr == 0 {
+        dhoro e5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid index expression");
+        ferot 0;
+      }
+      jodi sy_p_at_eof(sp) == mittha {
+        dhoro e6: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ] after index expression");
+        ferot 0;
+      }
+      dhoro index_node: songkhya = sy3_expr_node(SYN_EXPR_INDEX);
+      dhoro z6f: songkhya = sy_wset(index_node, 6, node);
+      dhoro z7f: songkhya = sy_wset(index_node, 7, index_expr);
+      node = index_node;
+    } nahole jodi sy_p_is_punct(p, 0, "?") {
+      dhoro b8: songkhya = sy_p_bump(p);
+      dhoro try_node: songkhya = sy3_expr_node(SYN_EXPR_TRY);
+      dhoro z6g: songkhya = sy_wset(try_node, 6, node);
+      node = try_node;
+    } nahole { thamo; }
+  }
+  ferot node;
+}
+
+// struct literal field values inside brace child stream
+kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
+  dhoro p: songkhya = sy_sub_parser(child, 0);
+  jotokkhon sy_p_at_eof(p) == mittha {
+    dhoro attrs: songkhya = sy_p_attrs_count(p);
+    jodi sy_p_is_punct(p, 0, "..") {
+      dhoro fl: songkhya = sy_node_flag(holder, SYN_EFLAG_REST);
+      dhoro b: songkhya = sy_p_bump(p);
+      dhoro rest_expr: songkhya = sy3_parse_expr(p, 0);
+      jodi rest_expr == 0 { ferot 0 - 1; }
+      dhoro z7: songkhya = sy_wset(holder, 7, rest_expr);
+    } nahole {
+      dhoro field: songkhya = sy_node_new(312);
+      dhoro z22: songkhya = sy_wset(field, 22, attrs);
+      jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
+        dhoro rec: songkhya = sy_p_rec(p, 0);
+        dhoro nm: songkhya = sy_node_name(field, sy_w(rec, 1), sy_w(rec, 2));
+        dhoro b2: songkhya = sy_p_bump(p);
+        jodi sy_p_eat_punct(p, ":") == mittha { ferot 0 - 1; }
+        dhoro value: songkhya = sy3_parse_expr(p, 0);
+        jodi value == 0 { ferot 0 - 1; }
+        dhoro z6: songkhya = sy_wset(field, 6, value);
+      } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+        dhoro rec2: songkhya = sy_p_rec(p, 0);
+        dhoro nm2: songkhya = sy_node_name(field, sy_w(rec2, 1), sy_w(rec2, 2));
+        dhoro sp: songkhya = sy_node_span(field, rec2);
+        dhoro b3: songkhya = sy_p_bump(p);
+        jodi sy_p_eat_punct(p, ":") {
+          dhoro value2: songkhya = sy3_parse_expr(p, 0);
+          jodi value2 == 0 { ferot 0 - 1; }
+          dhoro z6b: songkhya = sy_wset(field, 6, value2);
+        } nahole {
+          // shorthand: expr is the same-named path
+          dhoro fl2: songkhya = sy_node_flag(field, SYN_EFLAG_SHORTHAND);
+          dhoro path_expr: songkhya = sy3_expr_node(SYN_EXPR_PATH);
+          dhoro path: songkhya = sy_node_new(20);
+          dhoro seg: songkhya = sy_node_new(21);
+          dhoro nm3: songkhya = sy_node_name(seg, sy_w(rec2, 1), sy_w(rec2, 2));
+          dhoro push_seg: songkhya = sy_node_push(path, seg);
+          dhoro z6p: songkhya = sy_wset(path_expr, 6, path);
+          dhoro z6c: songkhya = sy_wset(field, 6, path_expr);
+        }
+      } nahole { ferot 0 - 1; }
+      dhoro push: songkhya = sy_node_push(holder, field);
+    }
+    jodi sy_p_eat_punct(p, ",") == mittha {
+      jodi sy_p_at_eof(p) == mittha { ferot 0 - 1; }
+      thamo;
+    }
+  }
+  ferot sy_w(holder, 9);
+}
+// closure: current token is | or || (empty inputs);
+// lifetimes node / modifier flags already collected
+kaj sy3_parse_closure(p: songkhya, ctx: songkhya, lifetimes: songkhya, flags: songkhya) -> songkhya {
+  dhoro node: songkhya = sy3_expr_node(SYN_EXPR_CLOSURE);
+  jodi lifetimes != 0 { dhoro z7: songkhya = sy_wset(node, 7, lifetimes); }
+  jodi (flags & SYN_EFLAG_MOVE) != 0 { dhoro f1: songkhya = sy_node_flag(node, SYN_EFLAG_MOVE); }
+  jodi (flags & SYN_EFLAG_ASYNC) != 0 { dhoro f2: songkhya = sy_node_flag(node, SYN_EFLAG_ASYNC); }
+  jodi (flags & SYN_EFLAG_CONST) != 0 { dhoro f3: songkhya = sy_node_flag(node, SYN_EFLAG_CONST); }
+  jodi sy_p_is_punct(p, 0, "||") {
+    dhoro b: songkhya = sy_p_bump(p);
+  } nahole {
+    dhoro b2: songkhya = sy_p_bump(p);
+    jotokkhon sy_p_is_punct(p, 0, "|") == mittha {
+      dhoro pat_attrs: songkhya = sy_p_attrs_count(p);
+      dhoro bodlano param: songkhya = sy3_parse_pat(p, 0);
+      jodi param == 0 { ferot 0; }
+      jodi sy_p_is_punct(p, 0, ":") {
+        dhoro b3: songkhya = sy_p_bump(p);
+        dhoro ty: songkhya = sy_parse_type_node(p);
+        jodi ty == 0 { ferot 0; }
+        dhoro typed: songkhya = sy3_pat_node(SYN_PAT_TYPE);
+        dhoro z6: songkhya = sy_wset(typed, 6, param);
+        dhoro z7b: songkhya = sy_wset(typed, 7, ty);
+        param = typed;
+      }
+      dhoro z22: songkhya = sy_wset(param, 22, pat_attrs);
+      dhoro push: songkhya = sy_node_push(node, param);
+      jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+    }
+    jodi sy_p_eat_punct(p, "|") == mittha {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected | after closure inputs");
+      ferot 0;
+    }
+  }
+  jodi sy_p_is_punct(p, 0, "->") {
+    dhoro b4: songkhya = sy_p_bump(p);
+    dhoro out_ty: songkhya = sy_parse_type_node(p);
+    jodi out_ty == 0 { ferot 0; }
+    dhoro z15: songkhya = sy_wset(node, 15, out_ty);
+    dhoro blk: songkhya = sy3_parse_block_group(p);
+    jodi blk == 0 { ferot 0; }
+    dhoro block_expr: songkhya = sy3_expr_node(SYN_EXPR_BLOCK);
+    dhoro z6b: songkhya = sy_wset(block_expr, 6, blk);
+    dhoro z6c: songkhya = sy_wset(node, 6, block_expr);
+    ferot node;
+  }
+  dhoro body: songkhya = sy3_parse_expr(p, ctx);
+  jodi body == 0 { ferot 0; }
+  dhoro z6d: songkhya = sy_wset(node, 6, body);
+  ferot node;
+}
+kaj sy3_parse_if(p: songkhya, ctx: songkhya) -> songkhya {
+  dhoro b: songkhya = sy_p_bump(p);
+  dhoro node: songkhya = sy3_expr_node(SYN_EXPR_IF);
+  dhoro cond: songkhya = sy3_parse_expr(p, 1);
+  jodi cond == 0 { ferot 0; }
+  dhoro z6: songkhya = sy_wset(node, 6, cond);
+  dhoro then_blk: songkhya = sy3_parse_block_group(p);
+  jodi then_blk == 0 { ferot 0; }
+  dhoro push: songkhya = sy_node_push(node, then_blk);
+  jodi sy3_is_kw(p, 0, "else") == 1 {
+    dhoro b2: songkhya = sy_p_bump(p);
+    dhoro fl: songkhya = sy_node_flag(node, SYN_EFLAG_HAS_ELSE);
+    jodi sy3_is_kw(p, 0, "if") == 1 {
+      dhoro else_if: songkhya = sy3_parse_if(p, ctx);
+      jodi else_if == 0 { ferot 0; }
+      dhoro z7: songkhya = sy_wset(node, 7, else_if);
+    } nahole {
+      dhoro else_blk: songkhya = sy3_parse_block_group(p);
+      jodi else_blk == 0 { ferot 0; }
+      dhoro block_expr: songkhya = sy3_expr_node(SYN_EXPR_BLOCK);
+      dhoro z6b: songkhya = sy_wset(block_expr, 6, else_blk);
+      dhoro z7b: songkhya = sy_wset(node, 7, block_expr);
+    }
+  }
+  ferot node;
+}
+kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
+  dhoro b: songkhya = sy_p_bump(p);
+  dhoro node: songkhya = sy3_expr_node(SYN_EXPR_MATCH);
+  dhoro scrutinee: songkhya = sy3_parse_expr(p, 1);
+  jodi scrutinee == 0 { ferot 0; }
+  dhoro z6: songkhya = sy_wset(node, 6, scrutinee);
+  jodi sy3_group_delim(p, 0) != SYN_DELIM_BRACE {
+    dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected match arms");
+    ferot 0;
+  }
+  dhoro child: songkhya = sy3_group_child(p, 0);
+  dhoro b2: songkhya = sy_p_bump(p);
+  dhoro sp: songkhya = sy_sub_parser(child, 0);
+  jotokkhon sy_p_at_eof(sp) == mittha {
+    dhoro arm_attrs: songkhya = sy_p_attrs_count(sp);
+    dhoro pat: songkhya = sy3_parse_pat(sp, 2);
+    jodi pat == 0 {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid match arm pattern");
+      ferot 0;
+    }
+    jodi sy_p_eat_punct(sp, "=>") == mittha {
+      dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected => in match arm");
+      ferot 0;
+    }
+    dhoro body: songkhya = sy3_parse_expr(sp, 0);
+    jodi body == 0 {
+      dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid match arm body");
+      ferot 0;
+    }
+    dhoro arm: songkhya = sy_node_new(311);
+    dhoro z22: songkhya = sy_wset(arm, 22, arm_attrs);
+    dhoro z6a: songkhya = sy_wset(arm, 6, pat);
+    dhoro z7a: songkhya = sy_wset(arm, 7, body);
+    jodi sy_p_eat_punct(sp, ",") {
+      dhoro fl: songkhya = sy_node_flag(arm, SYN_EFLAG_COMMA);
+    }
+    dhoro push: songkhya = sy_node_push(node, arm);
+  }
+  ferot node;
+}
+// block-bodied keyword exprs with optional label already
+// in node name: loop / while / for
+kaj sy3_parse_loop_like(p: songkhya, ctx: songkhya, label_p: songkhya, label_l: songkhya) -> songkhya {
+  jodi sy3_is_kw(p, 0, "loop") == 1 {
+    dhoro b: songkhya = sy_p_bump(p);
+    dhoro node: songkhya = sy3_expr_node(SYN_EXPR_LOOP);
+    jodi label_l > 0 { dhoro nm: songkhya = sy_node_name(node, label_p, label_l); }
+    dhoro blk: songkhya = sy3_parse_block_group(p);
+    jodi blk == 0 { ferot 0; }
+    dhoro z6: songkhya = sy_wset(node, 6, blk);
+    ferot node;
+  }
+  jodi sy3_is_kw(p, 0, "while") == 1 {
+    dhoro b2: songkhya = sy_p_bump(p);
+    dhoro node2: songkhya = sy3_expr_node(SYN_EXPR_WHILE);
+    jodi label_l > 0 { dhoro nm2: songkhya = sy_node_name(node2, label_p, label_l); }
+    dhoro cond: songkhya = sy3_parse_expr(p, 1);
+    jodi cond == 0 { ferot 0; }
+    dhoro z6b: songkhya = sy_wset(node2, 6, cond);
+    dhoro blk2: songkhya = sy3_parse_block_group(p);
+    jodi blk2 == 0 { ferot 0; }
+    dhoro z7b: songkhya = sy_wset(node2, 7, blk2);
+    ferot node2;
+  }
+  jodi sy3_is_kw(p, 0, "for") == 1 {
+    dhoro b3: songkhya = sy_p_bump(p);
+    dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_FOR_LOOP);
+    jodi label_l > 0 { dhoro nm3: songkhya = sy_node_name(node3, label_p, label_l); }
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    jodi pat == 0 { ferot 0; }
+    jodi sy_p_eat_ident(p, "in") == mittha {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected in in for loop");
+      ferot 0;
+    }
+    dhoro iter: songkhya = sy3_parse_expr(p, 1);
+    jodi iter == 0 { ferot 0; }
+    dhoro blk3: songkhya = sy3_parse_block_group(p);
+    jodi blk3 == 0 { ferot 0; }
+    dhoro z6c: songkhya = sy_wset(node3, 6, iter);
+    dhoro z7c: songkhya = sy_wset(node3, 7, blk3);
+    dhoro push: songkhya = sy_node_push(node3, pat);
+    ferot node3;
+  }
+  ferot 0;
+}
+kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy_w(p, 0);
+  // groups: paren/tuple, array/repeat, block
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+    dhoro child: songkhya = sy3_group_child(p, 0);
+    dhoro b: songkhya = sy_p_bump(p);
+    dhoro sp: songkhya = sy_sub_parser(child, 0);
+    jodi sy_p_at_eof(sp) {
+      ferot sy3_expr_node(SYN_EXPR_TUPLE);
+    }
+    dhoro first: songkhya = sy3_parse_expr(sp, 0);
+    jodi first == 0 {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid parenthesized expression");
+      ferot 0;
+    }
+    jodi sy_p_at_eof(sp) {
+      dhoro node: songkhya = sy3_expr_node(SYN_EXPR_PAREN);
+      dhoro z6: songkhya = sy_wset(node, 6, first);
+      ferot node;
+    }
+    jodi sy_p_eat_punct(sp, ",") == mittha {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , or ) in tuple expression");
+      ferot 0;
+    }
+    dhoro node2: songkhya = sy3_expr_node(SYN_EXPR_TUPLE);
+    dhoro push0: songkhya = sy_node_push(node2, first);
+    jotokkhon sy_p_at_eof(sp) == mittha {
+      dhoro elem: songkhya = sy3_parse_expr(sp, 0);
+      jodi elem == 0 {
+        dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid tuple element");
+        ferot 0;
+      }
+      dhoro push: songkhya = sy_node_push(node2, elem);
+      jodi sy_p_eat_punct(sp, ",") == mittha {
+        jodi sy_p_at_eof(sp) == mittha {
+          dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , in tuple expression");
+          ferot 0;
+        }
+        thamo;
+      }
+    }
+    ferot node2;
+  }
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACKET {
+    dhoro child2: songkhya = sy3_group_child(p, 0);
+    dhoro b2: songkhya = sy_p_bump(p);
+    dhoro sp2: songkhya = sy_sub_parser(child2, 0);
+    jodi sy_p_at_eof(sp2) {
+      ferot sy3_expr_node(SYN_EXPR_ARRAY);
+    }
+    dhoro first2: songkhya = sy3_parse_expr(sp2, 0);
+    jodi first2 == 0 {
+      dhoro e5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid array element");
+      ferot 0;
+    }
+    jodi sy_p_eat_punct(sp2, ";") {
+      dhoro len_expr: songkhya = sy3_parse_expr(sp2, 0);
+      jodi len_expr == 0 {
+        dhoro e6: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid repeat length");
+        ferot 0;
+      }
+      dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_REPEAT);
+      dhoro z6b: songkhya = sy_wset(node3, 6, first2);
+      dhoro z7b: songkhya = sy_wset(node3, 7, len_expr);
+      ferot node3;
+    }
+    dhoro node4: songkhya = sy3_expr_node(SYN_EXPR_ARRAY);
+    dhoro push1: songkhya = sy_node_push(node4, first2);
+    jodi sy_p_eat_punct(sp2, ",") {
+      jotokkhon sy_p_at_eof(sp2) == mittha {
+        dhoro elem2: songkhya = sy3_parse_expr(sp2, 0);
+        jodi elem2 == 0 {
+          dhoro e7: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid array element");
+          ferot 0;
+        }
+        dhoro push2: songkhya = sy_node_push(node4, elem2);
+        jodi sy_p_eat_punct(sp2, ",") == mittha {
+          jodi sy_p_at_eof(sp2) == mittha {
+            dhoro e8: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , in array expression");
+            ferot 0;
+          }
+          thamo;
+        }
+      }
+    } nahole jodi sy_p_at_eof(sp2) == mittha {
+      dhoro e9: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , or ] in array expression");
+      ferot 0;
+    }
+    ferot node4;
+  }
+  jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE {
+    dhoro blk: songkhya = sy3_parse_block_group(p);
+    jodi blk == 0 { ferot 0; }
+    dhoro node5: songkhya = sy3_expr_node(SYN_EXPR_BLOCK);
+    dhoro z6c: songkhya = sy_wset(node5, 6, blk);
+    ferot node5;
+  }
+  // literal / bool / infer
+  jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL { ferot sy3_lit_expr(p); }
+  jodi sy3_is_bool_lit(p) == 1 { ferot sy3_lit_expr(p); }
+  jodi sy_p_is_ident(p, 0, "_") {
+    dhoro b3: songkhya = sy_p_bump(p);
+    ferot sy3_expr_node(SYN_EXPR_INFER);
+  }
+  // labelled loop/while/for/block: 'a: ...
+  jodi sy_p_kind(p, 0) == SYN_TOK_LIFETIME {
+    jodi sy_p_is_punct(p, 1, ":") {
+      dhoro rec: songkhya = sy_p_rec(p, 0);
+      dhoro bodlano label_p: songkhya = sy_w(rec, 1);
+      dhoro bodlano label_l: songkhya = sy_w(rec, 2);
+      dhoro b4: songkhya = sy_p_bump(p);
+      dhoro b5: songkhya = sy_p_bump(p);
+      jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE {
+        dhoro blk2: songkhya = sy3_parse_block_group(p);
+        jodi blk2 == 0 { ferot 0; }
+        dhoro node6: songkhya = sy3_expr_node(SYN_EXPR_BLOCK);
+        dhoro nm: songkhya = sy_node_name(node6, label_p, label_l);
+        dhoro z6d: songkhya = sy_wset(node6, 6, blk2);
+        ferot node6;
+      }
+      dhoro loop_node: songkhya = sy3_parse_loop_like(p, ctx, label_p, label_l);
+      jodi loop_node == 0 {
+        dhoro e10: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected loop, while, for, or block after label");
+        ferot 0;
+      }
+      ferot loop_node;
+    }
+  }
+  // keyword expressions
+  jodi sy3_is_kw(p, 0, "if") == 1 { ferot sy3_parse_if(p, ctx); }
+  jodi sy3_is_kw(p, 0, "match") == 1 { ferot sy3_parse_match(p, ctx); }
+  jodi sy3_is_kw(p, 0, "loop") == 1 { ferot sy3_parse_loop_like(p, ctx, 0, 0); }
+  jodi sy3_is_kw(p, 0, "while") == 1 { ferot sy3_parse_loop_like(p, ctx, 0, 0); }
+  jodi sy3_is_kw(p, 0, "for") == 1 {
+    jodi sy_p_is_lt_at(p, 1) {
+      // for<'a> closure
+      dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
+      jodi lifetimes == 0 { ferot 0; }
+      dhoro bodlano cflags: songkhya = 0;
+      jodi sy_p_eat_ident(p, "const") { cflags = cflags + SYN_EFLAG_CONST; }
+      jodi sy_p_eat_ident(p, "async") { cflags = cflags + SYN_EFLAG_ASYNC; }
+      jodi sy_p_eat_ident(p, "move") { cflags = cflags + SYN_EFLAG_MOVE; }
+      ferot sy3_parse_closure(p, ctx, lifetimes, cflags);
+    }
+    ferot sy3_parse_loop_like(p, ctx, 0, 0);
+  }
+  jodi sy3_is_kw(p, 0, "break") == 1 {
+    dhoro b6: songkhya = sy_p_bump(p);
+    dhoro node7: songkhya = sy3_expr_node(SYN_EXPR_BREAK);
+    jodi sy_p_kind(p, 0) == SYN_TOK_LIFETIME {
+      dhoro rec2: songkhya = sy_p_rec(p, 0);
+      dhoro nm2: songkhya = sy_node_name(node7, sy_w(rec2, 1), sy_w(rec2, 2));
+      dhoro b7: songkhya = sy_p_bump(p);
+    }
+    jodi sy3_can_start_expr(p) == 1 {
+      dhoro value: songkhya = sy3_parse_expr(p, ctx);
+      jodi value == 0 { ferot 0; }
+      dhoro z6e: songkhya = sy_wset(node7, 6, value);
+    }
+    ferot node7;
+  }
+  jodi sy3_is_kw(p, 0, "continue") == 1 {
+    dhoro b8: songkhya = sy_p_bump(p);
+    dhoro node8: songkhya = sy3_expr_node(SYN_EXPR_CONTINUE);
+    jodi sy_p_kind(p, 0) == SYN_TOK_LIFETIME {
+      dhoro rec3: songkhya = sy_p_rec(p, 0);
+      dhoro nm3: songkhya = sy_node_name(node8, sy_w(rec3, 1), sy_w(rec3, 2));
+      dhoro b9: songkhya = sy_p_bump(p);
+    }
+    ferot node8;
+  }
+  jodi sy3_is_kw(p, 0, "return") == 1 {
+    dhoro b10: songkhya = sy_p_bump(p);
+    dhoro node9: songkhya = sy3_expr_node(SYN_EXPR_RETURN);
+    jodi sy3_can_start_expr(p) == 1 {
+      dhoro value2: songkhya = sy3_parse_expr(p, ctx);
+      jodi value2 == 0 { ferot 0; }
+      dhoro z6f: songkhya = sy_wset(node9, 6, value2);
+    }
+    ferot node9;
+  }
+  jodi sy3_is_kw(p, 0, "yield") == 1 {
+    dhoro b11: songkhya = sy_p_bump(p);
+    dhoro node10: songkhya = sy3_expr_node(SYN_EXPR_YIELD);
+    jodi sy3_can_start_expr(p) == 1 {
+      dhoro value3: songkhya = sy3_parse_expr(p, ctx);
+      jodi value3 == 0 { ferot 0; }
+      dhoro z6g: songkhya = sy_wset(node10, 6, value3);
+    }
+    ferot node10;
+  }
+  jodi sy3_is_kw(p, 0, "let") == 1 {
+    dhoro b12: songkhya = sy_p_bump(p);
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    jodi pat == 0 { ferot 0; }
+    jodi sy_p_eat_punct(p, "=") == mittha {
+      dhoro e11: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected = in let expression");
+      ferot 0;
+    }
+    // let-chain: RHS binds at Compare precedence, so
+    // `let x = y && z` is (let x = y) && z upstream
+    dhoro init: songkhya = sy3_parse_expr_prec(p, ctx, 5);
+    jodi init == 0 { ferot 0; }
+    dhoro node11: songkhya = sy3_expr_node(SYN_EXPR_LET);
+    dhoro push3: songkhya = sy_node_push(node11, pat);
+    dhoro z6h: songkhya = sy_wset(node11, 6, init);
+    ferot node11;
+  }
+  jodi sy3_is_kw(p, 0, "async") == 1 {
+    dhoro bodlano async_next: songkhya = 0;
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE { async_next = 1; }
+    jodi sy3_is_kw(p, 1, "move") == 1 { async_next = 1; }
+    jodi sy_p_is_punct(p, 1, "|") { async_next = 1; }
+    jodi sy_p_is_punct(p, 1, "||") { async_next = 1; }
+    jodi async_next == 1 {
+      dhoro b13: songkhya = sy_p_bump(p);
+      dhoro bodlano move_flag: songkhya = 0;
+      jodi sy_p_eat_ident(p, "move") { move_flag = SYN_EFLAG_MOVE; }
+      jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE {
+        dhoro blk3: songkhya = sy3_parse_block_group(p);
+        jodi blk3 == 0 { ferot 0; }
+        dhoro node12: songkhya = sy3_expr_node(SYN_EXPR_ASYNC);
+        jodi move_flag != 0 { dhoro fl: songkhya = sy_node_flag(node12, SYN_EFLAG_MOVE); }
+        dhoro z6i: songkhya = sy_wset(node12, 6, blk3);
+        ferot node12;
+      }
+      ferot sy3_parse_closure(p, ctx, 0, SYN_EFLAG_ASYNC + move_flag);
+    }
+  }
+  jodi sy3_is_kw(p, 0, "move") == 1 {
+    dhoro bodlano move_next: songkhya = 0;
+    jodi sy_p_is_punct(p, 1, "|") { move_next = 1; }
+    jodi sy_p_is_punct(p, 1, "||") { move_next = 1; }
+    jodi move_next == 1 {
+      dhoro b14: songkhya = sy_p_bump(p);
+      ferot sy3_parse_closure(p, ctx, 0, SYN_EFLAG_MOVE);
+    }
+  }
+  jodi sy3_is_kw(p, 0, "const") == 1 {
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      dhoro b15: songkhya = sy_p_bump(p);
+      dhoro blk4: songkhya = sy3_parse_block_group(p);
+      jodi blk4 == 0 { ferot 0; }
+      dhoro node13: songkhya = sy3_expr_node(SYN_EXPR_CONST);
+      dhoro z6j: songkhya = sy_wset(node13, 6, blk4);
+      ferot node13;
+    }
+    dhoro bodlano const_next: songkhya = 0;
+    jodi sy_p_is_punct(p, 1, "|") { const_next = 1; }
+    jodi sy_p_is_punct(p, 1, "||") { const_next = 1; }
+    jodi sy3_is_kw(p, 1, "async") == 1 { const_next = 1; }
+    jodi sy3_is_kw(p, 1, "move") == 1 { const_next = 1; }
+    jodi const_next == 1 {
+      dhoro b16: songkhya = sy_p_bump(p);
+      dhoro bodlano cflags2: songkhya = SYN_EFLAG_CONST;
+      jodi sy_p_eat_ident(p, "async") { cflags2 = cflags2 + SYN_EFLAG_ASYNC; }
+      jodi sy_p_eat_ident(p, "move") { cflags2 = cflags2 + SYN_EFLAG_MOVE; }
+      ferot sy3_parse_closure(p, ctx, 0, cflags2);
+    }
+  }
+  jodi sy3_is_kw(p, 0, "unsafe") == 1 {
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      dhoro b17: songkhya = sy_p_bump(p);
+      dhoro blk5: songkhya = sy3_parse_block_group(p);
+      jodi blk5 == 0 { ferot 0; }
+      dhoro node14: songkhya = sy3_expr_node(SYN_EXPR_UNSAFE);
+      dhoro z6k: songkhya = sy_wset(node14, 6, blk5);
+      ferot node14;
+    }
+  }
+  jodi sy3_is_kw(p, 0, "try") == 1 {
+    jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
+      dhoro b18: songkhya = sy_p_bump(p);
+      dhoro blk6: songkhya = sy3_parse_block_group(p);
+      jodi blk6 == 0 { ferot 0; }
+      dhoro node15: songkhya = sy3_expr_node(SYN_EXPR_TRY_BLOCK);
+      dhoro z6l: songkhya = sy_wset(node15, 6, blk6);
+      ferot node15;
+    }
+  }
+  // closure
+  jodi sy_p_is_punct(p, 0, "|") { ferot sy3_parse_closure(p, ctx, 0, 0); }
+  jodi sy_p_is_punct(p, 0, "||") { ferot sy3_parse_closure(p, ctx, 0, 0); }
+  // prefix range
+  jodi sy_p_is_punct(p, 0, "..") {
+    dhoro b19: songkhya = sy_p_bump(p);
+    dhoro node16: songkhya = sy3_expr_node(SYN_EXPR_RANGE);
+    jodi sy3_can_start_expr(p) == 1 {
+      dhoro end_expr: songkhya = sy3_parse_expr_prec(p, ctx, 3);
+      jodi end_expr == 0 { ferot 0; }
+      dhoro z7c: songkhya = sy_wset(node16, 7, end_expr);
+    }
+    ferot node16;
+  }
+  jodi sy_p_is_punct(p, 0, "..=") {
+    dhoro b20: songkhya = sy_p_bump(p);
+    dhoro node17: songkhya = sy3_expr_node(SYN_EXPR_RANGE);
+    dhoro fl2: songkhya = sy_node_flag(node17, SYN_EFLAG_CLOSED_RANGE);
+    dhoro end_expr2: songkhya = sy3_parse_expr_prec(p, ctx, 3);
+    jodi end_expr2 == 0 { ferot 0; }
+    dhoro z7d: songkhya = sy_wset(node17, 7, end_expr2);
+    ferot node17;
+  }
+  // path / macro / struct literal
+  dhoro holder: songkhya = sy3_expr_node(SYN_EXPR_PATH);
+  dhoro ok: songkhya = sy3_parse_qpath(p, holder);
+  jodi ok == 0 { ferot 0; }
+  dhoro path: songkhya = sy_w(holder, 6);
+  jodi sy_p_is_punct(p, 0, "!") {
+    jodi sy_p_kind(p, 1) == SYN_TOK_GROUP {
+      jodi (sy_w(holder, 5) & SYN_NFLAG_HAS_QSELF) == 0 {
+        jodi sy3_path_mod_style(path) == 1 {
+          dhoro node18: songkhya = sy3_expr_node(SYN_EXPR_MACRO);
+          dhoro z6m: songkhya = sy_wset(node18, 6, path);
+          dhoro b21: songkhya = sy_p_bump(p);
+          dhoro gstart: songkhya = sy_w(p, 1);
+          dhoro grec: songkhya = sy_p_rec(p, 0);
+          dhoro z15d: songkhya = sy_wset(node18, 15, sy_w(grec, 9));
+          dhoro b22: songkhya = sy_p_bump(p);
+          dhoro rt: songkhya = sy_range_text(stream, gstart, sy_w(p, 1), node18, 17, 18);
+          ferot node18;
+        }
+      }
+    }
+  }
+  jodi ctx == 0 {
+    jodi sy3_group_delim(p, 0) == SYN_DELIM_BRACE {
+      dhoro child3: songkhya = sy3_group_child(p, 0);
+      dhoro b23: songkhya = sy_p_bump(p);
+      dhoro node19: songkhya = sy3_expr_node(SYN_EXPR_STRUCT);
+      dhoro z6n: songkhya = sy_wset(node19, 6, path);
+      // child2 is the ..rest expression (field values);
+      // a qself type, if any, rides in arr2[0]
+      dhoro z15n: songkhya = sy_wset(node19, 15, sy_w(holder, 15));
+      jodi (sy_w(holder, 5) & SYN_NFLAG_HAS_QSELF) != 0 {
+        dhoro fln: songkhya = sy_node_flag(node19, SYN_NFLAG_HAS_QSELF);
+        dhoro push_q: songkhya = sy_node_push2(node19, sy_w(holder, 7));
+      }
+      dhoro n: songkhya = sy3_parse_field_values(child3, node19);
+      jodi n < 0 {
+        dhoro e12: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid struct literal fields");
+        ferot 0;
+      }
+      ferot node19;
+    }
+  }
+  ferot holder;
+}
+
+// ---- Stmt / Block (syn Stmt, 4 variants) ----
+// item-statement lookahead, approximating upstream
+// parse_stmt's keyword dispatch (attrs skipped)
+kaj sy3_stmt_is_item(p: songkhya) -> songkhya {
+  dhoro bodlano ahead: songkhya = 0;
+  jotokkhon sotto {
+    jodi sy_p_kind(p, ahead) == SYN_TOK_DOC { ahead = ahead + 1; }
+    nahole jodi sy_p_is_punct(p, ahead, "#") {
+      jodi sy3_group_delim(p, ahead + 1) == SYN_DELIM_BRACKET {
+        ahead = ahead + 2;
+      } nahole { thamo; }
+    } nahole { thamo; }
+  }
+  jodi sy_p_is_ident(p, ahead, "pub") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "crate") {
+    jodi sy_p_is_punct(p, ahead + 1, "::") == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi sy_p_is_ident(p, ahead, "use") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "extern") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "fn") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "mod") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "type") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "struct") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "enum") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "trait") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "impl") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "macro") { ferot 1; }
+  jodi sy_p_is_ident(p, ahead, "union") {
+    jodi sy_p_kind(p, ahead + 1) == SYN_TOK_IDENT { ferot 1; }
+    ferot 0;
+  }
+  jodi sy_p_is_ident(p, ahead, "auto") {
+    jodi sy_p_is_ident(p, ahead + 1, "trait") { ferot 1; }
+    ferot 0;
+  }
+  jodi sy_p_is_ident(p, ahead, "default") {
+    jodi sy_p_is_ident(p, ahead + 1, "unsafe") { ferot 1; }
+    jodi sy_p_is_ident(p, ahead + 1, "impl") { ferot 1; }
+    ferot 0;
+  }
+  jodi sy_p_is_ident(p, ahead, "static") {
+    jodi sy_p_is_ident(p, ahead + 1, "mut") { ferot 1; }
+    jodi sy_p_kind(p, ahead + 1) == SYN_TOK_IDENT {
+      jodi sy_p_is_ident(p, ahead + 1, "async") {
+        jodi sy_p_is_ident(p, ahead + 2, "move") { ferot 0; }
+        jodi sy_p_is_punct(p, ahead + 2, "|") { ferot 0; }
+      }
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi sy_p_is_ident(p, ahead, "const") {
+    jodi sy3_group_delim(p, ahead + 1) == SYN_DELIM_BRACE { ferot 0; }
+    jodi sy_p_is_punct(p, ahead + 1, "|") { ferot 0; }
+    jodi sy_p_is_punct(p, ahead + 1, "||") { ferot 0; }
+    jodi sy_p_is_ident(p, ahead + 1, "move") { ferot 0; }
+    jodi sy_p_is_ident(p, ahead + 1, "async") {
+      jodi sy_p_is_ident(p, ahead + 2, "unsafe") { ferot 1; }
+      jodi sy_p_is_ident(p, ahead + 2, "extern") { ferot 1; }
+      jodi sy_p_is_ident(p, ahead + 2, "fn") { ferot 1; }
+      ferot 0;
+    }
+    ferot 1;
+  }
+  jodi sy_p_is_ident(p, ahead, "unsafe") {
+    jodi sy3_group_delim(p, ahead + 1) == SYN_DELIM_BRACE { ferot 0; }
+    ferot 1;
+  }
+  jodi sy_p_is_ident(p, ahead, "async") {
+    jodi sy_p_is_ident(p, ahead + 1, "unsafe") { ferot 1; }
+    jodi sy_p_is_ident(p, ahead + 1, "extern") { ferot 1; }
+    jodi sy_p_is_ident(p, ahead + 1, "fn") { ferot 1; }
+    ferot 0;
+  }
+  // macro definition invocation: path ! ident ...
+  jodi sy_p_kind(p, ahead) == SYN_TOK_IDENT {
+    dhoro bodlano j: songkhya = ahead;
+    jotokkhon sy_p_is_punct(p, j + 1, "::") {
+      jodi sy_p_kind(p, j + 2) == SYN_TOK_IDENT {
+        j = j + 2;
+      } nahole { thamo; }
+    }
+    jodi sy_p_is_punct(p, j + 1, "!") {
+      jodi sy_p_kind(p, j + 2) == SYN_TOK_IDENT { ferot 1; }
+    }
+  }
+  ferot 0;
+}
+// brace-delimiter macro statement lookahead: path ! { ... }
+// not followed by . or ? trailer (upstream stmt_mac rule)
+kaj sy3_stmt_is_macro(p: songkhya) -> songkhya {
+  dhoro bodlano ahead: songkhya = 0;
+  jotokkhon sy_p_kind(p, ahead) == SYN_TOK_DOC { ahead = ahead + 1; }
+  jodi sy_p_is_punct(p, ahead, "#") {
+    jodi sy3_group_delim(p, ahead + 1) == SYN_DELIM_BRACKET {
+      ahead = ahead + 2;
+    }
+  }
+  jodi sy_p_kind(p, ahead) != SYN_TOK_IDENT {
+    jodi sy_p_is_punct(p, ahead, "::") == mittha { ferot 0; }
+    ahead = ahead + 1;
+  }
+  dhoro bodlano j: songkhya = ahead;
+  jotokkhon sy_p_is_punct(p, j + 1, "::") {
+    jodi sy_p_kind(p, j + 2) == SYN_TOK_IDENT {
+      jodi sy_p_is_punct(p, j + 3, "!") {
+        j = j + 2;
+        thamo;
+      }
+      j = j + 2;
+    } nahole { thamo; }
+  }
+  jodi sy_p_is_punct(p, j + 1, "!") == mittha { ferot 0; }
+  jodi sy3_group_delim(p, j + 2) != SYN_DELIM_BRACE { ferot 0; }
+  jodi sy_p_is_punct(p, j + 3, ".") { ferot 0; }
+  jodi sy_p_is_punct(p, j + 3, "?") { ferot 0; }
+  ferot 1;
+}
+kaj sy3_expr_block_like(e: songkhya) -> songkhya {
+  dhoro k: songkhya = sy_w(e, 0) - 100;
+  jodi k == SYN_EXPR_BLOCK { ferot 1; }
+  jodi k == SYN_EXPR_IF { ferot 1; }
+  jodi k == SYN_EXPR_MATCH { ferot 1; }
+  jodi k == SYN_EXPR_WHILE { ferot 1; }
+  jodi k == SYN_EXPR_FOR_LOOP { ferot 1; }
+  jodi k == SYN_EXPR_LOOP { ferot 1; }
+  jodi k == SYN_EXPR_UNSAFE { ferot 1; }
+  jodi k == SYN_EXPR_ASYNC { ferot 1; }
+  jodi k == SYN_EXPR_CONST { ferot 1; }
+  jodi k == SYN_EXPR_TRY_BLOCK { ferot 1; }
+  jodi k == SYN_EXPR_MACRO {
+    jodi sy_w(e, 15) == SYN_DELIM_BRACE { ferot 1; }
+  }
+  ferot 0;
+}
+kaj sy3_parse_stmt(p: songkhya) -> songkhya {
+  dhoro stream: songkhya = sy_w(p, 0);
+  dhoro start: songkhya = sy_w(p, 1);
+  // empty statement
+  jodi sy_p_is_punct(p, 0, ";") {
+    dhoro b: songkhya = sy_p_bump(p);
+    dhoro verbatim: songkhya = sy3_expr_node(SYN_EXPR_VERBATIM);
+    dhoro tx: songkhya = sy_node_text(verbatim, sy_lekha_ptr(";"), 1);
+    dhoro node: songkhya = sy_node_new(300 + SYN_STMT_EXPR);
+    dhoro fl: songkhya = sy_node_flag(node, SYN_EFLAG_SEMI);
+    dhoro z6: songkhya = sy_wset(node, 6, verbatim);
+    ferot node;
+  }
+  // item statement (item parser consumes its own attrs)
+  jodi sy3_stmt_is_item(p) == 1 {
+    dhoro file: songkhya = sy_buf(10);
+    dhoro r: songkhya = sy_parse_one_item(p, file);
+    jodi r != 0 { ferot 0; }
+    dhoro node2: songkhya = sy_node_new(300 + SYN_STMT_ITEM);
+    jodi sy_w(file, 1) > 0 {
+      dhoro z6b: songkhya = sy_wset(node2, 6, sy_w(file, 0));
+    }
+    dhoro rt: songkhya = sy_range_text(stream, start, sy_w(p, 1), node2, 3, 4);
+    ferot node2;
+  }
+  dhoro attrs: songkhya = sy_p_attrs_count(p);
+  // brace macro statement
+  jodi sy3_stmt_is_macro(p) == 1 {
+    dhoro path: songkhya = sy3_parse_path_parts(p);
+    jodi path == 0 { ferot 0; }
+    dhoro b2: songkhya = sy_p_bump(p);
+    dhoro gstart: songkhya = sy_w(p, 1);
+    dhoro grec: songkhya = sy_p_rec(p, 0);
+    dhoro node3: songkhya = sy_node_new(300 + SYN_STMT_MACRO);
+    dhoro z22: songkhya = sy_wset(node3, 22, attrs);
+    dhoro z6c: songkhya = sy_wset(node3, 6, path);
+    dhoro z15: songkhya = sy_wset(node3, 15, sy_w(grec, 9));
+    dhoro b3: songkhya = sy_p_bump(p);
+    dhoro rt2: songkhya = sy_range_text(stream, gstart, sy_w(p, 1), node3, 17, 18);
+    jodi sy_p_eat_punct(p, ";") {
+      dhoro fl2: songkhya = sy_node_flag(node3, SYN_EFLAG_SEMI);
+    }
+    ferot node3;
+  }
+  // local let binding
+  jodi sy3_is_kw(p, 0, "let") == 1 {
+    dhoro b4: songkhya = sy_p_bump(p);
+    dhoro bodlano pat: songkhya = sy3_parse_pat(p, 1);
+    jodi pat == 0 { ferot 0; }
+    jodi sy_p_is_punct(p, 0, ":") {
+      dhoro b5: songkhya = sy_p_bump(p);
+      dhoro ty: songkhya = sy_parse_type_node(p);
+      jodi ty == 0 { ferot 0; }
+      dhoro typed: songkhya = sy3_pat_node(SYN_PAT_TYPE);
+      dhoro z6d: songkhya = sy_wset(typed, 6, pat);
+      dhoro z7d: songkhya = sy_wset(typed, 7, ty);
+      pat = typed;
+    }
+    dhoro node4: songkhya = sy_node_new(300 + SYN_STMT_LOCAL);
+    dhoro z22b: songkhya = sy_wset(node4, 22, attrs);
+    dhoro push: songkhya = sy_node_push(node4, pat);
+    jodi sy_p_eat_punct(p, "=") {
+      dhoro init: songkhya = sy3_parse_expr(p, 0);
+      jodi init == 0 { ferot 0; }
+      dhoro z6e: songkhya = sy_wset(node4, 6, init);
+      jodi sy3_is_kw(p, 0, "else") == 1 {
+        dhoro b6: songkhya = sy_p_bump(p);
+        dhoro fl3: songkhya = sy_node_flag(node4, SYN_EFLAG_HAS_ELSE);
+        dhoro else_blk: songkhya = sy3_parse_block_group(p);
+        jodi else_blk == 0 { ferot 0; }
+        dhoro z7e: songkhya = sy_wset(node4, 7, else_blk);
+      }
+    }
+    jodi sy_p_eat_punct(p, ";") == mittha {
+      dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ; after let statement");
+      ferot 0;
+    }
+    dhoro fl4: songkhya = sy_node_flag(node4, SYN_EFLAG_SEMI);
+    ferot node4;
+  }
+  // expression statement
+  dhoro expr: songkhya = sy3_parse_expr(p, 0);
+  jodi expr == 0 { ferot 0; }
+  dhoro node5: songkhya = sy_node_new(300 + SYN_STMT_EXPR);
+  dhoro z22c: songkhya = sy_wset(node5, 22, attrs);
+  dhoro z6f: songkhya = sy_wset(node5, 6, expr);
+  jodi sy_p_eat_punct(p, ";") {
+    dhoro fl5: songkhya = sy_node_flag(node5, SYN_EFLAG_SEMI);
+  } nahole jodi sy_p_at_eof(p) == mittha {
+    jodi sy3_expr_block_like(expr) == 0 {
+      dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ; after expression statement");
+      ferot 0;
+    }
+  }
+  ferot node5;
+}
+
+// ---- Step 3 printing (canonical syn-style spacing) ----
+kaj sy3_print_qpath(n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro flags: songkhya = sy_w(n, 5);
+  jodi (flags & SYN_NFLAG_HAS_QSELF) != 0 {
+    dhoro a: songkhya = sy_jog(out, "<");
+    dhoro bodlano qself: songkhya = sy_w(n, 7);
+    jodi sy_w(n, 0) == 100 + SYN_EXPR_STRUCT {
+      qself = sy_node_at2(n, 0);
+    }
+    dhoro b: songkhya = sy_node_print(qself, out);
+    dhoro pos: songkhya = sy_w(n, 15);
+    jodi pos > 0 {
+      dhoro c: songkhya = sy_jog(out, " as ");
+      dhoro d: songkhya = sy_node_print_join(sy_w(n, 6), 0, pos, "::", out);
+    }
+    dhoro e: songkhya = sy_jog(out, ">::");
+    dhoro f: songkhya = sy_node_print_join(sy_w(n, 6), pos, sy_w(sy_w(n, 6), 9), "::", out);
+    ferot 1;
+  }
+  ferot sy_node_print(sy_w(n, 6), out);
+}
+kaj sy3_print_label(n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi sy_w(n, 2) > 0 {
+    dhoro a: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    dhoro b: songkhya = sy_jog(out, ": ");
+    ferot 1;
+  }
+  ferot 0;
+}
+kaj sy_node_print3(n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi n == 0 { ferot 0; }
+  dhoro kind: songkhya = sy_w(n, 0);
+  dhoro flags: songkhya = sy_w(n, 5);
+  // ---- block / arm / fields / stmts ----
+  jodi kind == 310 {
+    jodi sy_w(n, 9) == 0 { ferot sy_jog(out, "{}"); }
+    dhoro a: songkhya = sy_jog(out, "{ ");
+    dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), " ", out);
+    dhoro e: songkhya = sy_jog(out, " }");
+    ferot 1;
+  }
+  jodi kind == 311 {
+    dhoro a2: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b2: songkhya = sy_jog(out, " => ");
+    dhoro c2: songkhya = sy_node_print(sy_w(n, 7), out);
+    jodi (flags & SYN_EFLAG_COMMA) != 0 {
+      dhoro d2: songkhya = sy_jog(out, ",");
+    }
+    ferot 1;
+  }
+  jodi kind == 312 {
+    dhoro a3: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    jodi (flags & SYN_EFLAG_SHORTHAND) == 0 {
+      dhoro b3: songkhya = sy_jog(out, ": ");
+      dhoro c3: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 313 {
+    jodi (flags & SYN_EFLAG_SHORTHAND) != 0 {
+      dhoro ident: songkhya = sy_w(n, 6);
+      jodi (sy_w(ident, 5) & SYN_EFLAG_REF) != 0 {
+        dhoro a4: songkhya = sy_jog(out, "ref ");
+      }
+      jodi (sy_w(ident, 5) & SYN_NFLAG_MUT) != 0 {
+        dhoro b4: songkhya = sy_jog(out, "mut ");
+      }
+      dhoro c4: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+      jodi sy_w(ident, 6) != 0 {
+        dhoro d4: songkhya = sy_jog(out, " @ ");
+        dhoro e4: songkhya = sy_node_print(sy_w(ident, 6), out);
+      }
+      ferot 1;
+    }
+    dhoro a5: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    dhoro b5: songkhya = sy_jog(out, ": ");
+    dhoro c5: songkhya = sy_node_print(sy_w(n, 6), out);
+    ferot 1;
+  }
+  jodi kind == 300 + SYN_STMT_LOCAL {
+    dhoro a6: songkhya = sy_jog(out, "let ");
+    dhoro b6: songkhya = sy_node_print(sy_node_at(n, 0), out);
+    jodi sy_w(n, 6) != 0 {
+      dhoro c6: songkhya = sy_jog(out, " = ");
+      dhoro d6: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    jodi (flags & SYN_EFLAG_HAS_ELSE) != 0 {
+      dhoro e6: songkhya = sy_jog(out, " else ");
+      dhoro f6: songkhya = sy_node_print(sy_w(n, 7), out);
+    }
+    dhoro g6: songkhya = sy_jog(out, ";");
+    ferot 1;
+  }
+  jodi kind == 300 + SYN_STMT_ITEM {
+    ferot sy_jog_ptr(out, sy_w(n, 3), sy_w(n, 4));
+  }
+  jodi kind == 300 + SYN_STMT_EXPR {
+    dhoro a7: songkhya = sy_node_print(sy_w(n, 6), out);
+    jodi (flags & SYN_EFLAG_SEMI) != 0 {
+      dhoro b7: songkhya = sy_jog(out, ";");
+    }
+    ferot 1;
+  }
+  jodi kind == 300 + SYN_STMT_MACRO {
+    dhoro a8: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b8: songkhya = sy_jog(out, "!");
+    dhoro c8: songkhya = sy_jog_ptr(out, sy_w(n, 17), sy_w(n, 18));
+    jodi (flags & SYN_EFLAG_SEMI) != 0 {
+      dhoro d8: songkhya = sy_jog(out, ";");
+    }
+    ferot 1;
+  }
+  // ---- Pat ----
+  jodi kind == 200 + SYN_PAT_CONST {
+    dhoro a9: songkhya = sy_jog(out, "const ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 200 + SYN_PAT_GUARD {
+    dhoro a10: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b10: songkhya = sy_jog(out, " if ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 200 + SYN_PAT_IDENT {
+    jodi (flags & SYN_EFLAG_REF) != 0 {
+      dhoro a11: songkhya = sy_jog(out, "ref ");
+    }
+    jodi (flags & SYN_NFLAG_MUT) != 0 {
+      dhoro b11: songkhya = sy_jog(out, "mut ");
+    }
+    dhoro c11: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    jodi sy_w(n, 6) != 0 {
+      dhoro d11: songkhya = sy_jog(out, " @ ");
+      dhoro e11: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_LIT {
+    ferot sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+  }
+  jodi kind == 200 + SYN_PAT_MACRO {
+    dhoro a12: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b12: songkhya = sy_jog(out, "!");
+    ferot sy_jog_ptr(out, sy_w(n, 17), sy_w(n, 18));
+  }
+  jodi kind == 200 + SYN_PAT_OR {
+    jodi (flags & SYN_EFLAG_LEADING_OR) != 0 {
+      dhoro a13: songkhya = sy_jog(out, "| ");
+    }
+    dhoro j13: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), " | ", out);
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_PAREN {
+    dhoro a14: songkhya = sy_jog(out, "(");
+    dhoro b14: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro c14: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_PATH { ferot sy3_print_qpath(n, out); }
+  jodi kind == 200 + SYN_PAT_RANGE {
+    jodi sy_w(n, 6) != 0 {
+      dhoro a15: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    jodi (flags & SYN_EFLAG_CLOSED_RANGE) != 0 {
+      dhoro b15: songkhya = sy_jog(out, "..=");
+    } nahole {
+      dhoro b15b: songkhya = sy_jog(out, "..");
+    }
+    jodi sy_w(n, 7) != 0 {
+      dhoro c15: songkhya = sy_node_print(sy_w(n, 7), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_REFERENCE {
+    dhoro a16: songkhya = sy_jog(out, "&");
+    jodi (flags & SYN_NFLAG_MUT) != 0 {
+      dhoro b16: songkhya = sy_jog(out, "mut ");
+    }
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 200 + SYN_PAT_REST { ferot sy_jog(out, ".."); }
+  jodi kind == 200 + SYN_PAT_SLICE {
+    dhoro a17: songkhya = sy_jog(out, "[");
+    dhoro j17: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro e17: songkhya = sy_jog(out, "]");
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_STRUCT {
+    dhoro a18: songkhya = sy3_print_qpath(n, out);
+    dhoro b18: songkhya = sy_jog(out, " { ");
+    dhoro j18: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    jodi (flags & SYN_EFLAG_REST) != 0 {
+      jodi sy_w(n, 9) > 0 { dhoro c18: songkhya = sy_jog(out, ", "); }
+      dhoro d18: songkhya = sy_jog(out, "..");
+    }
+    dhoro e18: songkhya = sy_jog(out, " }");
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_TUPLE {
+    dhoro a19: songkhya = sy_jog(out, "(");
+    dhoro j19: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    jodi sy_w(n, 9) == 1 { dhoro c19: songkhya = sy_jog(out, ","); }
+    dhoro e19: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_TUPLE_STRUCT {
+    dhoro a20: songkhya = sy3_print_qpath(n, out);
+    dhoro b20: songkhya = sy_jog(out, "(");
+    dhoro j20: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro e20: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 200 + SYN_PAT_TYPE {
+    dhoro a21: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b21: songkhya = sy_jog(out, ": ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 200 + SYN_PAT_VERBATIM {
+    ferot sy_jog_ptr(out, sy_w(n, 3), sy_w(n, 4));
+  }
+  jodi kind == 200 + SYN_PAT_WILD { ferot sy_jog(out, "_"); }
+  // ---- Expr ----
+  jodi kind == 100 + SYN_EXPR_ARRAY {
+    dhoro a22: songkhya = sy_jog(out, "[");
+    dhoro j22: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro e22: songkhya = sy_jog(out, "]");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_ASSIGN {
+    dhoro a23: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b23: songkhya = sy_jog(out, " = ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 100 + SYN_EXPR_ASYNC {
+    dhoro a24: songkhya = sy_jog(out, "async ");
+    jodi (flags & SYN_EFLAG_MOVE) != 0 {
+      dhoro b24: songkhya = sy_jog(out, "move ");
+    }
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_AWAIT {
+    dhoro a25: songkhya = sy_node_print(sy_w(n, 6), out);
+    ferot sy_jog(out, ".await");
+  }
+  jodi kind == 100 + SYN_EXPR_BINARY {
+    dhoro a26: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b26: songkhya = sy_jog(out, " ");
+    dhoro c26: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    dhoro d26: songkhya = sy_jog(out, " ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 100 + SYN_EXPR_BLOCK {
+    dhoro a27: songkhya = sy3_print_label(n, out);
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_BREAK {
+    dhoro a28: songkhya = sy_jog(out, "break");
+    jodi sy_w(n, 2) > 0 {
+      dhoro b28: songkhya = sy_jog(out, " ");
+      dhoro c28: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    }
+    jodi sy_w(n, 6) != 0 {
+      dhoro d28: songkhya = sy_jog(out, " ");
+      dhoro e28: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_CALL {
+    dhoro a29: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b29: songkhya = sy_jog(out, "(");
+    dhoro j29: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro e29: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_CAST {
+    dhoro a30: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b30: songkhya = sy_jog(out, " as ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 100 + SYN_EXPR_CLOSURE {
+    jodi sy_w(n, 7) != 0 {
+      dhoro a31: songkhya = sy_node_print(sy_w(n, 7), out);
+      dhoro sp31: songkhya = sy_jog(out, " ");
+    }
+    jodi (flags & SYN_EFLAG_CONST) != 0 {
+      dhoro b31: songkhya = sy_jog(out, "const ");
+    }
+    jodi (flags & SYN_EFLAG_ASYNC) != 0 {
+      dhoro c31: songkhya = sy_jog(out, "async ");
+    }
+    jodi (flags & SYN_EFLAG_MOVE) != 0 {
+      dhoro d31: songkhya = sy_jog(out, "move ");
+    }
+    dhoro e31: songkhya = sy_jog(out, "|");
+    dhoro j31: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro f31: songkhya = sy_jog(out, "|");
+    jodi sy_w(n, 15) != 0 {
+      dhoro g31: songkhya = sy_jog(out, " -> ");
+      dhoro h31: songkhya = sy_node_print(sy_w(n, 15), out);
+      dhoro i31: songkhya = sy_jog(out, " ");
+    } nahole {
+      dhoro i31b: songkhya = sy_jog(out, " ");
+    }
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_CONST {
+    dhoro a32: songkhya = sy_jog(out, "const ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_CONTINUE {
+    dhoro a33: songkhya = sy_jog(out, "continue");
+    jodi sy_w(n, 2) > 0 {
+      dhoro b33: songkhya = sy_jog(out, " ");
+      dhoro c33: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    }
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_FIELD {
+    dhoro a34: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b34: songkhya = sy_jog(out, ".");
+    ferot sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+  }
+  jodi kind == 100 + SYN_EXPR_FOR_LOOP {
+    dhoro a35: songkhya = sy3_print_label(n, out);
+    dhoro b35: songkhya = sy_jog(out, "for ");
+    dhoro c35: songkhya = sy_node_print(sy_node_at(n, 0), out);
+    dhoro d35: songkhya = sy_jog(out, " in ");
+    dhoro e35: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro f35: songkhya = sy_jog(out, " ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 100 + SYN_EXPR_GROUP {
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_IF {
+    dhoro a36: songkhya = sy_jog(out, "if ");
+    dhoro b36: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro c36: songkhya = sy_jog(out, " ");
+    dhoro d36: songkhya = sy_node_print(sy_node_at(n, 0), out);
+    jodi (flags & SYN_EFLAG_HAS_ELSE) != 0 {
+      dhoro e36: songkhya = sy_jog(out, " else ");
+      dhoro f36: songkhya = sy_node_print(sy_w(n, 7), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_INDEX {
+    dhoro a37: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b37: songkhya = sy_jog(out, "[");
+    dhoro c37: songkhya = sy_node_print(sy_w(n, 7), out);
+    dhoro e37: songkhya = sy_jog(out, "]");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_INFER { ferot sy_jog(out, "_"); }
+  jodi kind == 100 + SYN_EXPR_LET {
+    dhoro a38: songkhya = sy_jog(out, "let ");
+    dhoro b38: songkhya = sy_node_print(sy_node_at(n, 0), out);
+    dhoro c38: songkhya = sy_jog(out, " = ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_LIT {
+    ferot sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+  }
+  jodi kind == 100 + SYN_EXPR_LOOP {
+    dhoro a39: songkhya = sy3_print_label(n, out);
+    dhoro b39: songkhya = sy_jog(out, "loop ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_MACRO {
+    dhoro a40: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b40: songkhya = sy_jog(out, "!");
+    ferot sy_jog_ptr(out, sy_w(n, 17), sy_w(n, 18));
+  }
+  jodi kind == 100 + SYN_EXPR_MATCH {
+    dhoro a41: songkhya = sy_jog(out, "match ");
+    dhoro b41: songkhya = sy_node_print(sy_w(n, 6), out);
+    jodi sy_w(n, 9) == 0 {
+      dhoro e41: songkhya = sy_jog(out, " {}");
+      ferot 1;
+    }
+    dhoro c41: songkhya = sy_jog(out, " { ");
+    dhoro j41: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), " ", out);
+    dhoro f41: songkhya = sy_jog(out, " }");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_METHOD_CALL {
+    dhoro a42: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro b42: songkhya = sy_jog(out, ".");
+    dhoro c42: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    jodi (flags & SYN_NFLAG_TURBOFISH) != 0 {
+      dhoro d42: songkhya = sy_jog(out, "::<");
+      dhoro j42: songkhya = sy_node_print_join2(n, ", ", out);
+      dhoro e42: songkhya = sy_jog(out, ">");
+    }
+    dhoro f42: songkhya = sy_jog(out, "(");
+    dhoro j42b: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    dhoro g42: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_PAREN {
+    dhoro a43: songkhya = sy_jog(out, "(");
+    dhoro b43: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro c43: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_PATH { ferot sy3_print_qpath(n, out); }
+  jodi kind == 100 + SYN_EXPR_RANGE {
+    jodi sy_w(n, 6) != 0 {
+      dhoro a44: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    jodi (flags & SYN_EFLAG_CLOSED_RANGE) != 0 {
+      dhoro b44: songkhya = sy_jog(out, "..=");
+    } nahole {
+      dhoro b44b: songkhya = sy_jog(out, "..");
+    }
+    jodi sy_w(n, 7) != 0 {
+      dhoro c44: songkhya = sy_node_print(sy_w(n, 7), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_RAW_ADDR {
+    jodi (flags & SYN_NFLAG_MUT) != 0 {
+      dhoro a45: songkhya = sy_jog(out, "&raw mut ");
+    } nahole {
+      dhoro a45b: songkhya = sy_jog(out, "&raw const ");
+    }
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_REFERENCE {
+    dhoro a46: songkhya = sy_jog(out, "&");
+    jodi (flags & SYN_NFLAG_MUT) != 0 {
+      dhoro b46: songkhya = sy_jog(out, "mut ");
+    }
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_REPEAT {
+    dhoro a47: songkhya = sy_jog(out, "[");
+    dhoro b47: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro c47: songkhya = sy_jog(out, "; ");
+    dhoro d47: songkhya = sy_node_print(sy_w(n, 7), out);
+    dhoro e47: songkhya = sy_jog(out, "]");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_RETURN {
+    dhoro a48: songkhya = sy_jog(out, "return");
+    jodi sy_w(n, 6) != 0 {
+      dhoro b48: songkhya = sy_jog(out, " ");
+      dhoro c48: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_STRUCT {
+    dhoro a49: songkhya = sy3_print_qpath(n, out);
+    jodi sy_w(n, 9) == 0 {
+      jodi (flags & SYN_EFLAG_REST) == 0 {
+        dhoro e49: songkhya = sy_jog(out, " {}");
+        ferot 1;
+      }
+    }
+    dhoro b49: songkhya = sy_jog(out, " { ");
+    dhoro j49: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    jodi (flags & SYN_EFLAG_REST) != 0 {
+      jodi sy_w(n, 9) > 0 { dhoro c49: songkhya = sy_jog(out, ", "); }
+      dhoro d49: songkhya = sy_jog(out, "..");
+      dhoro e49b: songkhya = sy_node_print(sy_w(n, 7), out);
+    }
+    dhoro f49: songkhya = sy_jog(out, " }");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_TRY {
+    dhoro a50: songkhya = sy_node_print(sy_w(n, 6), out);
+    ferot sy_jog(out, "?");
+  }
+  jodi kind == 100 + SYN_EXPR_TRY_BLOCK {
+    dhoro a51: songkhya = sy_jog(out, "try ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_TUPLE {
+    dhoro a52: songkhya = sy_jog(out, "(");
+    dhoro j52: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+    jodi sy_w(n, 9) == 1 { dhoro c52: songkhya = sy_jog(out, ","); }
+    dhoro e52: songkhya = sy_jog(out, ")");
+    ferot 1;
+  }
+  jodi kind == 100 + SYN_EXPR_UNARY {
+    dhoro a53: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_UNSAFE {
+    dhoro a54: songkhya = sy_jog(out, "unsafe ");
+    ferot sy_node_print(sy_w(n, 6), out);
+  }
+  jodi kind == 100 + SYN_EXPR_VERBATIM {
+    ferot sy_jog_ptr(out, sy_w(n, 3), sy_w(n, 4));
+  }
+  jodi kind == 100 + SYN_EXPR_WHILE {
+    dhoro a55: songkhya = sy3_print_label(n, out);
+    dhoro b55: songkhya = sy_jog(out, "while ");
+    dhoro c55: songkhya = sy_node_print(sy_w(n, 6), out);
+    dhoro d55: songkhya = sy_jog(out, " ");
+    ferot sy_node_print(sy_w(n, 7), out);
+  }
+  jodi kind == 100 + SYN_EXPR_YIELD {
+    dhoro a56: songkhya = sy_jog(out, "yield");
+    jodi sy_w(n, 6) != 0 {
+      dhoro b56: songkhya = sy_jog(out, " ");
+      dhoro c56: songkhya = sy_node_print(sy_w(n, 6), out);
+    }
+    ferot 1;
+  }
+  ferot 0;
+}
+
+// ================= Step 3 API: SynExpr / SynPat / SynStmt / SynBlock =================
+// syn::parse_str::<Expr/Pat/Stmt/Block> equivalents.
+// Trailing tokens are an error, like upstream.
+kaj syn_parse_expr(src: &lekha, err: &bodlano SynError) -> SynExpr {
+  ferot SynExpr { st: sy_parse_standalone(src, err, 5) };
+}
+kaj syn_expr_parse_koro(src: &lekha, err: &bodlano SynError) -> SynExpr {
+  ferot syn_parse_expr(src, err);
+}
+কাজ সিন_এক্সপ্র_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynExpr {
+  ferot syn_parse_expr(src, err);
+}
+kaj syn_parse_pat(src: &lekha, err: &bodlano SynError) -> SynPat {
+  ferot SynPat { st: sy_parse_standalone(src, err, 6) };
+}
+kaj syn_pat_parse_koro(src: &lekha, err: &bodlano SynError) -> SynPat {
+  ferot syn_parse_pat(src, err);
+}
+কাজ সিন_প্যাটার্ন_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynPat {
+  ferot syn_parse_pat(src, err);
+}
+kaj syn_parse_stmt(src: &lekha, err: &bodlano SynError) -> SynStmt {
+  ferot SynStmt { st: sy_parse_standalone(src, err, 7) };
+}
+kaj syn_stmt_parse_koro(src: &lekha, err: &bodlano SynError) -> SynStmt {
+  ferot syn_parse_stmt(src, err);
+}
+কাজ সিন_স্টেটমেন্ট_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynStmt {
+  ferot syn_parse_stmt(src, err);
+}
+kaj syn_parse_block(src: &lekha, err: &bodlano SynError) -> SynBlock {
+  ferot SynBlock { st: sy_parse_standalone(src, err, 8) };
+}
+kaj syn_block_parse_koro(src: &lekha, err: &bodlano SynError) -> SynBlock {
+  ferot syn_parse_block(src, err);
+}
+কাজ সিন_ব্লক_পার্স_করো(src: &lekha, err: &bodlano SynError) -> SynBlock {
+  ferot syn_parse_block(src, err);
+}
+kaj syn_expr_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi kind == SYN_EXPR_ARRAY { dhoro a: songkhya = sy_jog(out, "Array"); ferot sotto; }
+  jodi kind == SYN_EXPR_ASSIGN { dhoro b: songkhya = sy_jog(out, "Assign"); ferot sotto; }
+  jodi kind == SYN_EXPR_ASYNC { dhoro c: songkhya = sy_jog(out, "Async"); ferot sotto; }
+  jodi kind == SYN_EXPR_AWAIT { dhoro d: songkhya = sy_jog(out, "Await"); ferot sotto; }
+  jodi kind == SYN_EXPR_BINARY { dhoro e: songkhya = sy_jog(out, "Binary"); ferot sotto; }
+  jodi kind == SYN_EXPR_BLOCK { dhoro f: songkhya = sy_jog(out, "Block"); ferot sotto; }
+  jodi kind == SYN_EXPR_BREAK { dhoro g: songkhya = sy_jog(out, "Break"); ferot sotto; }
+  jodi kind == SYN_EXPR_CALL { dhoro h: songkhya = sy_jog(out, "Call"); ferot sotto; }
+  jodi kind == SYN_EXPR_CAST { dhoro i: songkhya = sy_jog(out, "Cast"); ferot sotto; }
+  jodi kind == SYN_EXPR_CLOSURE { dhoro j: songkhya = sy_jog(out, "Closure"); ferot sotto; }
+  jodi kind == SYN_EXPR_CONST { dhoro k: songkhya = sy_jog(out, "Const"); ferot sotto; }
+  jodi kind == SYN_EXPR_CONTINUE { dhoro l: songkhya = sy_jog(out, "Continue"); ferot sotto; }
+  jodi kind == SYN_EXPR_FIELD { dhoro m: songkhya = sy_jog(out, "Field"); ferot sotto; }
+  jodi kind == SYN_EXPR_FOR_LOOP { dhoro n: songkhya = sy_jog(out, "ForLoop"); ferot sotto; }
+  jodi kind == SYN_EXPR_GROUP { dhoro o: songkhya = sy_jog(out, "Group"); ferot sotto; }
+  jodi kind == SYN_EXPR_IF { dhoro q: songkhya = sy_jog(out, "If"); ferot sotto; }
+  jodi kind == SYN_EXPR_INDEX { dhoro r: songkhya = sy_jog(out, "Index"); ferot sotto; }
+  jodi kind == SYN_EXPR_INFER { dhoro s: songkhya = sy_jog(out, "Infer"); ferot sotto; }
+  jodi kind == SYN_EXPR_LET { dhoro t: songkhya = sy_jog(out, "Let"); ferot sotto; }
+  jodi kind == SYN_EXPR_LIT { dhoro u: songkhya = sy_jog(out, "Lit"); ferot sotto; }
+  jodi kind == SYN_EXPR_LOOP { dhoro v: songkhya = sy_jog(out, "Loop"); ferot sotto; }
+  jodi kind == SYN_EXPR_MACRO { dhoro w: songkhya = sy_jog(out, "Macro"); ferot sotto; }
+  jodi kind == SYN_EXPR_MATCH { dhoro x: songkhya = sy_jog(out, "Match"); ferot sotto; }
+  jodi kind == SYN_EXPR_METHOD_CALL { dhoro y: songkhya = sy_jog(out, "MethodCall"); ferot sotto; }
+  jodi kind == SYN_EXPR_PAREN { dhoro z: songkhya = sy_jog(out, "Paren"); ferot sotto; }
+  jodi kind == SYN_EXPR_PATH { dhoro a2: songkhya = sy_jog(out, "Path"); ferot sotto; }
+  jodi kind == SYN_EXPR_RANGE { dhoro b2: songkhya = sy_jog(out, "Range"); ferot sotto; }
+  jodi kind == SYN_EXPR_RAW_ADDR { dhoro c2: songkhya = sy_jog(out, "RawAddr"); ferot sotto; }
+  jodi kind == SYN_EXPR_REFERENCE { dhoro d2: songkhya = sy_jog(out, "Reference"); ferot sotto; }
+  jodi kind == SYN_EXPR_REPEAT { dhoro e2: songkhya = sy_jog(out, "Repeat"); ferot sotto; }
+  jodi kind == SYN_EXPR_RETURN { dhoro f2: songkhya = sy_jog(out, "Return"); ferot sotto; }
+  jodi kind == SYN_EXPR_STRUCT { dhoro g2: songkhya = sy_jog(out, "Struct"); ferot sotto; }
+  jodi kind == SYN_EXPR_TRY { dhoro h2: songkhya = sy_jog(out, "Try"); ferot sotto; }
+  jodi kind == SYN_EXPR_TRY_BLOCK { dhoro i2: songkhya = sy_jog(out, "TryBlock"); ferot sotto; }
+  jodi kind == SYN_EXPR_TUPLE { dhoro j2: songkhya = sy_jog(out, "Tuple"); ferot sotto; }
+  jodi kind == SYN_EXPR_UNARY { dhoro k2: songkhya = sy_jog(out, "Unary"); ferot sotto; }
+  jodi kind == SYN_EXPR_UNSAFE { dhoro l2: songkhya = sy_jog(out, "Unsafe"); ferot sotto; }
+  jodi kind == SYN_EXPR_VERBATIM { dhoro m2: songkhya = sy_jog(out, "Verbatim"); ferot sotto; }
+  jodi kind == SYN_EXPR_WHILE { dhoro n2: songkhya = sy_jog(out, "While"); ferot sotto; }
+  jodi kind == SYN_EXPR_YIELD { dhoro o2: songkhya = sy_jog(out, "Yield"); ferot sotto; }
+  ferot mittha;
+}
+kaj syn_pat_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi kind == SYN_PAT_CONST { dhoro a: songkhya = sy_jog(out, "Const"); ferot sotto; }
+  jodi kind == SYN_PAT_GUARD { dhoro b: songkhya = sy_jog(out, "Guard"); ferot sotto; }
+  jodi kind == SYN_PAT_IDENT { dhoro c: songkhya = sy_jog(out, "Ident"); ferot sotto; }
+  jodi kind == SYN_PAT_LIT { dhoro d: songkhya = sy_jog(out, "Lit"); ferot sotto; }
+  jodi kind == SYN_PAT_MACRO { dhoro e: songkhya = sy_jog(out, "Macro"); ferot sotto; }
+  jodi kind == SYN_PAT_OR { dhoro f: songkhya = sy_jog(out, "Or"); ferot sotto; }
+  jodi kind == SYN_PAT_PAREN { dhoro g: songkhya = sy_jog(out, "Paren"); ferot sotto; }
+  jodi kind == SYN_PAT_PATH { dhoro h: songkhya = sy_jog(out, "Path"); ferot sotto; }
+  jodi kind == SYN_PAT_RANGE { dhoro i: songkhya = sy_jog(out, "Range"); ferot sotto; }
+  jodi kind == SYN_PAT_REFERENCE { dhoro j: songkhya = sy_jog(out, "Reference"); ferot sotto; }
+  jodi kind == SYN_PAT_REST { dhoro k: songkhya = sy_jog(out, "Rest"); ferot sotto; }
+  jodi kind == SYN_PAT_SLICE { dhoro l: songkhya = sy_jog(out, "Slice"); ferot sotto; }
+  jodi kind == SYN_PAT_STRUCT { dhoro m: songkhya = sy_jog(out, "Struct"); ferot sotto; }
+  jodi kind == SYN_PAT_TUPLE { dhoro n: songkhya = sy_jog(out, "Tuple"); ferot sotto; }
+  jodi kind == SYN_PAT_TUPLE_STRUCT { dhoro o: songkhya = sy_jog(out, "TupleStruct"); ferot sotto; }
+  jodi kind == SYN_PAT_TYPE { dhoro q: songkhya = sy_jog(out, "Type"); ferot sotto; }
+  jodi kind == SYN_PAT_VERBATIM { dhoro r: songkhya = sy_jog(out, "Verbatim"); ferot sotto; }
+  jodi kind == SYN_PAT_WILD { dhoro s: songkhya = sy_jog(out, "Wild"); ferot sotto; }
+  ferot mittha;
+}
+bastobayon SynExpr {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj kind(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    ferot sy_w(ami.st, 0) - 100;
+  }
+  kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
+  kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot sy_node_print(ami.st, out);
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya { ferot ami.to_string(out); }
+  kaj name(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 1), sy_w(ami.st, 2));
+    ferot sotto;
+  }
+  kaj label(&ami, out: &bodlano nijlekha) -> bul { ferot ami.name(out); }
+  kaj text(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 3), sy_w(ami.st, 4));
+    ferot sotto;
+  }
+  // binary/unary operator text (name field)
+  kaj op(&ami, out: &bodlano nijlekha) -> bul { ferot ami.name(out); }
+  kaj binop(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_BINARY { ferot 0; }
+    ferot sy_w(ami.st, 15);
+  }
+  kaj unop(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_UNARY { ferot 0; }
+    ferot sy_w(ami.st, 15);
+  }
+  kaj lit_kind(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_LIT { ferot 0; }
+    ferot sy_w(ami.st, 15);
+  }
+  // primary child expression (lhs/base/inner/cond/scrutinee)
+  kaj child1(&ami) -> SynExpr { ferot SynExpr { st: sy_w(ami.st, 6) }; }
+  // secondary child (rhs/else/index/rest/length/end)
+  kaj child2(&ami) -> SynExpr { ferot SynExpr { st: sy_w(ami.st, 7) }; }
+  kaj elem_count(&ami) -> songkhya { ferot sy_w(ami.st, 9); }
+  kaj elem_at(&ami, i: songkhya) -> SynExpr {
+    ferot SynExpr { st: sy_node_at(ami.st, i) };
+  }
+  kaj path(&ami) -> SynPath {
+    dhoro k: songkhya = ami.kind();
+    jodi k == SYN_EXPR_PATH { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    jodi k == SYN_EXPR_STRUCT { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    jodi k == SYN_EXPR_MACRO { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    ferot SynPath { st: 0 };
+  }
+  kaj macro_tokens(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 17), sy_w(ami.st, 18));
+    ferot sotto;
+  }
+  // cast target type / closure output type
+  kaj type_node(&ami) -> SynType {
+    jodi ami.kind() == SYN_EXPR_CAST { ferot SynType { st: sy_w(ami.st, 7) }; }
+    jodi ami.kind() == SYN_EXPR_CLOSURE { ferot SynType { st: sy_w(ami.st, 15) }; }
+    ferot SynType { st: 0 };
+  }
+  // for/let pattern
+  kaj pat(&ami) -> SynPat {
+    jodi ami.kind() == SYN_EXPR_FOR_LOOP { ferot SynPat { st: sy_node_at(ami.st, 0) }; }
+    jodi ami.kind() == SYN_EXPR_LET { ferot SynPat { st: sy_node_at(ami.st, 0) }; }
+    ferot SynPat { st: 0 };
+  }
+  // block of block-like expressions; if: then branch
+  kaj block(&ami) -> SynBlock {
+    dhoro k: songkhya = ami.kind();
+    jodi k == SYN_EXPR_IF { ferot SynBlock { st: sy_node_at(ami.st, 0) }; }
+    jodi k == SYN_EXPR_WHILE { ferot SynBlock { st: sy_w(ami.st, 7) }; }
+    jodi k == SYN_EXPR_FOR_LOOP { ferot SynBlock { st: sy_w(ami.st, 7) }; }
+    ferot SynBlock { st: sy_w(ami.st, 6) };
+  }
+  kaj else_expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_EXPR_IF { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 7) };
+  }
+  // match arms
+  kaj arm_count(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_MATCH { ferot 0; }
+    ferot sy_w(ami.st, 9);
+  }
+  kaj arm_pat(&ami, i: songkhya) -> SynPat {
+    dhoro arm: songkhya = sy_node_at(ami.st, i);
+    jodi arm == 0 { ferot SynPat { st: 0 }; }
+    ferot SynPat { st: sy_w(arm, 6) };
+  }
+  kaj arm_body(&ami, i: songkhya) -> SynExpr {
+    dhoro arm: songkhya = sy_node_at(ami.st, i);
+    jodi arm == 0 { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(arm, 7) };
+  }
+  kaj arm_text(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro arm: songkhya = sy_node_at(ami.st, i);
+    jodi arm == 0 { ferot mittha; }
+    dhoro pr: songkhya = sy_node_print(arm, out);
+    ferot sotto;
+  }
+  // struct literal fields
+  kaj field_count(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_STRUCT { ferot 0; }
+    ferot sy_w(ami.st, 9);
+  }
+  kaj field_name(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(field, 1), sy_w(field, 2));
+    ferot sotto;
+  }
+  kaj field_expr(&ami, i: songkhya) -> SynExpr {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(field, 6) };
+  }
+  kaj field_shorthand(&ami, i: songkhya) -> bul {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot mittha; }
+    jodi (sy_w(field, 5) & SYN_EFLAG_SHORTHAND) != 0 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj has_rest(&ami) -> bul {
+    jodi (ami.flags() & SYN_EFLAG_REST) != 0 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj rest_expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_EXPR_STRUCT { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 7) };
+  }
+  // closure inputs
+  kaj param_count(&ami) -> songkhya {
+    jodi ami.kind() != SYN_EXPR_CLOSURE { ferot 0; }
+    ferot sy_w(ami.st, 9);
+  }
+  kaj param_pat(&ami, i: songkhya) -> SynPat {
+    ferot SynPat { st: sy_node_at(ami.st, i) };
+  }
+  kaj line(&ami) -> songkhya { ferot sy_w(ami.st, 13); }
+  kaj col(&ami) -> songkhya { ferot sy_w(ami.st, 14); }
+}
+bastobayon SynPat {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj kind(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    ferot sy_w(ami.st, 0) - 200;
+  }
+  kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
+  kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot sy_node_print(ami.st, out);
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya { ferot ami.to_string(out); }
+  kaj name(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(ami.st, 1), sy_w(ami.st, 2));
+    ferot sotto;
+  }
+  // subpattern / inner pattern
+  kaj child(&ami) -> SynPat { ferot SynPat { st: sy_w(ami.st, 6) }; }
+  kaj elem_count(&ami) -> songkhya { ferot sy_w(ami.st, 9); }
+  kaj elem_at(&ami, i: songkhya) -> SynPat {
+    ferot SynPat { st: sy_node_at(ami.st, i) };
+  }
+  kaj path(&ami) -> SynPath {
+    dhoro k: songkhya = ami.kind();
+    jodi k == SYN_PAT_PATH { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    jodi k == SYN_PAT_STRUCT { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    jodi k == SYN_PAT_TUPLE_STRUCT { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    jodi k == SYN_PAT_MACRO { ferot SynPath { st: sy_w(ami.st, 6) }; }
+    ferot SynPath { st: 0 };
+  }
+  kaj guard_expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_PAT_GUARD { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 7) };
+  }
+  kaj type_node(&ami) -> SynType {
+    jodi ami.kind() != SYN_PAT_TYPE { ferot SynType { st: 0 }; }
+    ferot SynType { st: sy_w(ami.st, 7) };
+  }
+  kaj range_start(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_PAT_RANGE { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 6) };
+  }
+  kaj range_end(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_PAT_RANGE { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 7) };
+  }
+  kaj block(&ami) -> SynBlock {
+    jodi ami.kind() != SYN_PAT_CONST { ferot SynBlock { st: 0 }; }
+    ferot SynBlock { st: sy_w(ami.st, 6) };
+  }
+  // struct pattern fields
+  kaj field_count(&ami) -> songkhya {
+    jodi ami.kind() != SYN_PAT_STRUCT { ferot 0; }
+    ferot sy_w(ami.st, 9);
+  }
+  kaj field_name(&ami, i: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot mittha; }
+    dhoro z: songkhya = sy_jog_ptr(out, sy_w(field, 1), sy_w(field, 2));
+    ferot sotto;
+  }
+  kaj field_pat(&ami, i: songkhya) -> SynPat {
+    dhoro field: songkhya = sy_node_at(ami.st, i);
+    jodi field == 0 { ferot SynPat { st: 0 }; }
+    ferot SynPat { st: sy_w(field, 6) };
+  }
+  kaj has_rest(&ami) -> bul {
+    jodi (ami.flags() & SYN_EFLAG_REST) != 0 { ferot sotto; }
+    ferot mittha;
+  }
+}
+bastobayon SynStmt {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj kind(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    ferot sy_w(ami.st, 0) - 300;
+  }
+  kaj dhoron(&ami) -> songkhya { ferot ami.kind(); }
+  kaj flags(&ami) -> songkhya { ferot sy_w(ami.st, 5); }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot sy_node_print(ami.st, out);
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya { ferot ami.to_string(out); }
+  kaj semi(&ami) -> bul {
+    jodi (ami.flags() & SYN_EFLAG_SEMI) != 0 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj pat(&ami) -> SynPat {
+    jodi ami.kind() != SYN_STMT_LOCAL { ferot SynPat { st: 0 }; }
+    ferot SynPat { st: sy_node_at(ami.st, 0) };
+  }
+  kaj init_expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_STMT_LOCAL { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 6) };
+  }
+  kaj else_block(&ami) -> SynBlock {
+    jodi ami.kind() != SYN_STMT_LOCAL { ferot SynBlock { st: 0 }; }
+    ferot SynBlock { st: sy_w(ami.st, 7) };
+  }
+  kaj expr(&ami) -> SynExpr {
+    jodi ami.kind() != SYN_STMT_EXPR { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(ami.st, 6) };
+  }
+  kaj item(&ami) -> SynItem {
+    jodi ami.kind() != SYN_STMT_ITEM { ferot SynItem { st: 0 }; }
+    ferot SynItem { st: sy_w(ami.st, 6) };
+  }
+  kaj path(&ami) -> SynPath {
+    jodi ami.kind() != SYN_STMT_MACRO { ferot SynPath { st: 0 }; }
+    ferot SynPath { st: sy_w(ami.st, 6) };
+  }
+}
+bastobayon SynBlock {
+  kaj is_empty(&ami) -> bul { jodi ami.st == 0 { ferot sotto; } ferot mittha; }
+  kaj attr_count(&ami) -> songkhya { ferot sy_w(ami.st, 22); }
+  kaj to_string(&ami, out: &bodlano nijlekha) -> songkhya {
+    ferot sy_node_print(ami.st, out);
+  }
+  kaj lekha_koro(&ami, out: &bodlano nijlekha) -> songkhya { ferot ami.to_string(out); }
+  kaj stmt_count(&ami) -> songkhya { ferot sy_w(ami.st, 9); }
+  kaj stmt_at(&ami, i: songkhya) -> SynStmt {
+    ferot SynStmt { st: sy_node_at(ami.st, i) };
   }
 }

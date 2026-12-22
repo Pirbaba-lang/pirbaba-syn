@@ -8,7 +8,7 @@ byabohar fs;
 byabohar env;
 byabohar process;
 byabohar syn;
-// In-binary cases for pirbaba-syn Steps 1-2. Prints PASS n/n,
+// In-binary cases for pirbaba-syn Steps 1-3. Prints PASS n/n,
 // exit 0 only when every case passes.
 kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
   jodi got == want { ferot 1; }
@@ -100,6 +100,39 @@ kaj bound_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> 
   jodi err.kind() != 0 { ferot 0; }
   dhoro pr: songkhya = bnd.to_string(out);
   ferot bnd.kind();
+}
+
+kaj expr_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano e: SynExpr = syn_parse_expr(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = e.to_string(out);
+  ferot e.kind();
+}
+kaj pat_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano p: SynPat = syn_parse_pat(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = p.to_string(out);
+  ferot p.kind();
+}
+kaj stmt_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano s: SynStmt = syn_parse_stmt(src, err);
+  jodi err.kind() != 0 { ferot 0; }
+  dhoro pr: songkhya = s.to_string(out);
+  ferot s.kind();
+}
+kaj block_print(src: &lekha, err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano b: SynBlock = syn_parse_block(src, err);
+  jodi err.kind() != 0 { ferot 0 - 1; }
+  dhoro pr: songkhya = b.to_string(out);
+  ferot b.stmt_count();
+}
+kaj bul_num(b: bul) -> songkhya {
+  jodi b { ferot 1; }
+  ferot 0;
 }
 
 kaj is_err(err: &SynError) -> songkhya {
@@ -719,6 +752,332 @@ kaj mul() -> songkhya {
   dhoro zi14: songkhya = nijlekha_khali(&bodlano out);
   dhoro prp: songkhya = prt.to_string(&bodlano out);
   total = total + 1; pass = pass + eq_text("tuple field type node", &out, "HashMap<K, V>");
+
+  // ---- Step 3: Expr precedence and structure ----
+  total = total + 1; pass = pass + eq_num("expr add mul kind", expr_print("a + b * c", &bodlano err, &bodlano out), SYN_EXPR_BINARY);
+  total = total + 1; pass = pass + eq_text("expr add mul print", &out, "a + b * c");
+  dhoro bodlano e1: SynExpr = syn_parse_expr("a + b * c", &bodlano err);
+  dhoro bodlano e1r: SynExpr = e1.child2();
+  total = total + 1; pass = pass + eq_num("expr mul binds tighter", e1r.kind(), SYN_EXPR_BINARY);
+  total = total + 1; pass = pass + eq_num("expr mul binop", e1r.binop(), SYN_BINOP_MUL);
+  dhoro bodlano e1l: SynExpr = e1.child1();
+  total = total + 1; pass = pass + eq_num("expr add lhs path", e1l.kind(), SYN_EXPR_PATH);
+  total = total + 1; pass = pass + eq_num("expr paren mul", expr_print("(a + b) * c", &bodlano err, &bodlano out), SYN_EXPR_BINARY);
+  total = total + 1; pass = pass + eq_text("expr paren mul print", &out, "(a + b) * c");
+  dhoro bodlano e2: SynExpr = syn_parse_expr("a << b + c", &bodlano err);
+  dhoro bodlano e2r: SynExpr = e2.child2();
+  total = total + 1; pass = pass + eq_num("expr shift rhs sum", e2r.binop(), SYN_BINOP_ADD);
+  dhoro bodlano e3: SynExpr = syn_parse_expr("a + b << c", &bodlano err);
+  dhoro bodlano e3l: SynExpr = e3.child1();
+  total = total + 1; pass = pass + eq_num("expr sum lhs shift", e3l.binop(), SYN_BINOP_ADD);
+  total = total + 1; pass = pass + eq_num("expr neg method", expr_print("-x.pow()", &bodlano err, &bodlano out), SYN_EXPR_UNARY);
+  total = total + 1; pass = pass + eq_text("expr neg method print", &out, "-x.pow()");
+  dhoro bodlano e4: SynExpr = syn_parse_expr("-x.pow()", &bodlano err);
+  dhoro bodlano e4c: SynExpr = e4.child1();
+  total = total + 1; pass = pass + eq_num("expr neg operand method", e4c.kind(), SYN_EXPR_METHOD_CALL);
+  total = total + 1; pass = pass + eq_num("expr cast plus", expr_print("x as i32 + 1", &bodlano err, &bodlano out), SYN_EXPR_BINARY);
+  total = total + 1; pass = pass + eq_text("expr cast plus print", &out, "x as i32 + 1");
+  dhoro bodlano e5: SynExpr = syn_parse_expr("x as i32 + 1", &bodlano err);
+  dhoro bodlano e5l: SynExpr = e5.child1();
+  total = total + 1; pass = pass + eq_num("expr cast lhs", e5l.kind(), SYN_EXPR_CAST);
+  total = total + 1; pass = pass + eq_num("expr cast generic", expr_print("x as Vec<T>", &bodlano err, &bodlano out), SYN_EXPR_CAST);
+  total = total + 1; pass = pass + eq_text("expr cast generic print", &out, "x as Vec<T>");
+  total = total + 1; pass = pass + eq_num("expr cast chain", expr_print("x as i32 as i64", &bodlano err, &bodlano out), SYN_EXPR_CAST);
+  dhoro bodlano e6: SynExpr = syn_parse_expr("x as i32 as i64", &bodlano err);
+  dhoro bodlano e6l: SynExpr = e6.child1();
+  total = total + 1; pass = pass + eq_num("expr cast chain lhs", e6l.kind(), SYN_EXPR_CAST);
+  total = total + 1; pass = pass + eq_num("expr range sum", expr_print("a..b + c", &bodlano err, &bodlano out), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_text("expr range sum print", &out, "a..b + c");
+  dhoro bodlano e7: SynExpr = syn_parse_expr("a..=b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr range closed flag", e7.flags() & SYN_EFLAG_CLOSED_RANGE, SYN_EFLAG_CLOSED_RANGE);
+  total = total + 1; pass = pass + eq_num("expr range to", expr_print("..b", &bodlano err, &bodlano out), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_text("expr range to print", &out, "..b");
+  total = total + 1; pass = pass + eq_num("expr range from", expr_print("a..", &bodlano err, &bodlano out), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_num("expr range full", expr_print("..", &bodlano err, &bodlano out), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_num("expr assign chain", expr_print("a = b = c", &bodlano err, &bodlano out), SYN_EXPR_ASSIGN);
+  dhoro bodlano e8: SynExpr = syn_parse_expr("a = b = c", &bodlano err);
+  dhoro bodlano e8r: SynExpr = e8.child2();
+  total = total + 1; pass = pass + eq_num("expr assign right assoc", e8r.kind(), SYN_EXPR_ASSIGN);
+  dhoro bodlano e9: SynExpr = syn_parse_expr("a += 1", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr add assign binop", e9.binop(), SYN_BINOP_ADD_ASSIGN);
+  dhoro bodlano e10: SynExpr = syn_parse_expr("a && b || c", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr or binop", e10.binop(), SYN_BINOP_OR);
+  dhoro bodlano e10l: SynExpr = e10.child1();
+  total = total + 1; pass = pass + eq_num("expr and lhs", e10l.binop(), SYN_BINOP_AND);
+  dhoro bodlano e11: SynExpr = syn_parse_expr("a | b ^ c & d", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr bitor binop", e11.binop(), SYN_BINOP_BIT_OR);
+  dhoro bodlano e11r: SynExpr = e11.child2();
+  total = total + 1; pass = pass + eq_num("expr bitxor rhs", e11r.binop(), SYN_BINOP_BIT_XOR);
+  dhoro bodlano bad_e1: SynExpr = syn_parse_expr("a < b < c", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr compare chain err", is_err(&err), 1);
+  total = total + 1; pass = pass + eq_num("expr not", expr_print("!flag", &bodlano err, &bodlano out), SYN_EXPR_UNARY);
+  total = total + 1; pass = pass + eq_num("expr deref", expr_print("*ptr", &bodlano err, &bodlano out), SYN_EXPR_UNARY);
+  total = total + 1; pass = pass + eq_num("expr reference", expr_print("&x", &bodlano err, &bodlano out), SYN_EXPR_REFERENCE);
+  total = total + 1; pass = pass + eq_num("expr reference mut", expr_print("&mut x", &bodlano err, &bodlano out), SYN_EXPR_REFERENCE);
+  total = total + 1; pass = pass + eq_text("expr reference mut print", &out, "&mut x");
+  total = total + 1; pass = pass + eq_num("expr raw addr const", expr_print("&raw const x", &bodlano err, &bodlano out), SYN_EXPR_RAW_ADDR);
+  total = total + 1; pass = pass + eq_text("expr raw addr print", &out, "&raw const x");
+  total = total + 1; pass = pass + eq_num("expr raw addr mut", expr_print("&raw mut x", &bodlano err, &bodlano out), SYN_EXPR_RAW_ADDR);
+
+  // ---- Step 3: Expr trailers and atoms ----
+  total = total + 1; pass = pass + eq_num("expr call", expr_print("foo(1, 2)", &bodlano err, &bodlano out), SYN_EXPR_CALL);
+  dhoro bodlano e12: SynExpr = syn_parse_expr("foo(1, 2)", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr call args", e12.elem_count(), 2);
+  total = total + 1; pass = pass + eq_num("expr turbofish call", expr_print("foo::<T>(1)", &bodlano err, &bodlano out), SYN_EXPR_CALL);
+  total = total + 1; pass = pass + eq_text("expr turbofish print", &out, "foo::<T>(1)");
+  total = total + 1; pass = pass + eq_num("expr method turbofish", expr_print("x.collect::<Vec<T>>()", &bodlano err, &bodlano out), SYN_EXPR_METHOD_CALL);
+  total = total + 1; pass = pass + eq_text("expr method turbofish print", &out, "x.collect::<Vec<T>>()");
+  total = total + 1; pass = pass + eq_num("expr tuple field chain", expr_print("t.0.1", &bodlano err, &bodlano out), SYN_EXPR_FIELD);
+  total = total + 1; pass = pass + eq_text("expr tuple field print", &out, "t.0.1");
+  total = total + 1; pass = pass + eq_num("expr index", expr_print("a[1 + 2]", &bodlano err, &bodlano out), SYN_EXPR_INDEX);
+  dhoro bodlano e13: SynExpr = syn_parse_expr("a[..]", &bodlano err);
+  dhoro bodlano e13i: SynExpr = e13.child2();
+  total = total + 1; pass = pass + eq_num("expr index range", e13i.kind(), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_num("expr try", expr_print("f()?", &bodlano err, &bodlano out), SYN_EXPR_TRY);
+  total = total + 1; pass = pass + eq_num("expr await", expr_print("fut.await", &bodlano err, &bodlano out), SYN_EXPR_AWAIT);
+  total = total + 1; pass = pass + eq_num("expr array", expr_print("[1, 2, 3]", &bodlano err, &bodlano out), SYN_EXPR_ARRAY);
+  dhoro bodlano e14: SynExpr = syn_parse_expr("[1, 2, 3]", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr array elems", e14.elem_count(), 3);
+  total = total + 1; pass = pass + eq_num("expr repeat", expr_print("[0; N]", &bodlano err, &bodlano out), SYN_EXPR_REPEAT);
+  total = total + 1; pass = pass + eq_text("expr repeat print", &out, "[0; N]");
+  total = total + 1; pass = pass + eq_num("expr tuple", expr_print("(1, 2)", &bodlano err, &bodlano out), SYN_EXPR_TUPLE);
+  total = total + 1; pass = pass + eq_num("expr tuple one", expr_print("(1,)", &bodlano err, &bodlano out), SYN_EXPR_TUPLE);
+  total = total + 1; pass = pass + eq_text("expr tuple one print", &out, "(1,)");
+  total = total + 1; pass = pass + eq_num("expr paren", expr_print("(1)", &bodlano err, &bodlano out), SYN_EXPR_PAREN);
+  total = total + 1; pass = pass + eq_num("expr unit", expr_print("()", &bodlano err, &bodlano out), SYN_EXPR_TUPLE);
+  total = total + 1; pass = pass + eq_num("expr struct lit", expr_print("Point { x: 1, y, ..base }", &bodlano err, &bodlano out), SYN_EXPR_STRUCT);
+  total = total + 1; pass = pass + eq_text("expr struct lit print", &out, "Point { x: 1, y, ..base }");
+  dhoro bodlano e15: SynExpr = syn_parse_expr("Point { x: 1, y, ..base }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr struct fields", e15.field_count(), 2);
+  total = total + 1; pass = pass + eq_num("expr struct shorthand", bul_num(e15.field_shorthand(1)), 1);
+  total = total + 1; pass = pass + eq_num("expr struct rest", bul_num(e15.has_rest()), 1);
+  total = total + 1; pass = pass + eq_num("expr macro", expr_print("vec![1, 2]", &bodlano err, &bodlano out), SYN_EXPR_MACRO);
+  total = total + 1; pass = pass + eq_text("expr macro print", &out, "vec![1 , 2]");
+  total = total + 1; pass = pass + eq_num("expr qpath", expr_print("<T as Trait>::assoc", &bodlano err, &bodlano out), SYN_EXPR_PATH);
+  total = total + 1; pass = pass + eq_text("expr qpath print", &out, "<T as Trait>::assoc");
+  total = total + 1; pass = pass + eq_num("expr infer", expr_print("_", &bodlano err, &bodlano out), SYN_EXPR_INFER);
+  dhoro bodlano e16: SynExpr = syn_parse_expr("true", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr bool lit kind", e16.lit_kind(), SYN_LIT_BOOL);
+  dhoro bodlano e17: SynExpr = syn_parse_expr("1u32", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr int lit kind", e17.lit_kind(), SYN_LIT_INT);
+  total = total + 1; pass = pass + eq_num("expr method chain", expr_print("a.b().c().d", &bodlano err, &bodlano out), SYN_EXPR_FIELD);
+  total = total + 1; pass = pass + eq_text("expr method chain print", &out, "a.b().c().d");
+
+  // ---- Step 3: control flow expressions ----
+  total = total + 1; pass = pass + eq_num("expr if else if", expr_print("if a { b } else if c { d } else { e }", &bodlano err, &bodlano out), SYN_EXPR_IF);
+  total = total + 1; pass = pass + eq_text("expr if print", &out, "if a { b } else if c { d } else { e }");
+  dhoro bodlano e18: SynExpr = syn_parse_expr("if a { b } else if c { d } else { e }", &bodlano err);
+  dhoro bodlano e18e: SynExpr = e18.else_expr();
+  total = total + 1; pass = pass + eq_num("expr else if kind", e18e.kind(), SYN_EXPR_IF);
+  total = total + 1; pass = pass + eq_num("expr if let chain", expr_print("if let Some(x) = y && x > 0 { x }", &bodlano err, &bodlano out), SYN_EXPR_IF);
+  dhoro bodlano e19: SynExpr = syn_parse_expr("if let Some(x) = y && x > 0 { x }", &bodlano err);
+  dhoro bodlano e19c: SynExpr = e19.child1();
+  total = total + 1; pass = pass + eq_num("expr let chain cond binary", e19c.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano e19l: SynExpr = e19c.child1();
+  total = total + 1; pass = pass + eq_num("expr let chain lhs let", e19l.kind(), SYN_EXPR_LET);
+  dhoro bodlano bad_e2: SynExpr = syn_parse_expr("if x == Point { a: 1 } { 1 }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr struct in scrutinee err", is_err(&err), 1);
+  total = total + 1; pass = pass + eq_num("expr struct in paren cond", expr_print("if (x == Point { a: 1 }) { 1 } else { 0 }", &bodlano err, &bodlano out), SYN_EXPR_IF);
+  total = total + 1; pass = pass + eq_num("expr match", expr_print("match x { Some(v) if v > 0 => v, None => 0, _ => 1 }", &bodlano err, &bodlano out), SYN_EXPR_MATCH);
+  total = total + 1; pass = pass + eq_text("expr match print", &out, "match x { Some(v) if v > 0 => v, None => 0, _ => 1 }");
+  dhoro bodlano e20: SynExpr = syn_parse_expr("match x { Some(v) if v > 0 => v, None => 0, _ => 1 }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr match arms", e20.arm_count(), 3);
+  dhoro bodlano e20p: SynPat = e20.arm_pat(0);
+  total = total + 1; pass = pass + eq_num("expr match guard pat", e20p.kind(), SYN_PAT_GUARD);
+  total = total + 1; pass = pass + eq_num("expr while let", expr_print("while let Some(x) = it.next() { f(x); }", &bodlano err, &bodlano out), SYN_EXPR_WHILE);
+  total = total + 1; pass = pass + eq_num("expr labelled loop", expr_print("'outer: loop { break 'outer 1; }", &bodlano err, &bodlano out), SYN_EXPR_LOOP);
+  total = total + 1; pass = pass + eq_text("expr labelled loop print", &out, "'outer: loop { break 'outer 1; }");
+  total = total + 1; pass = pass + eq_num("expr for loop", expr_print("for (i, x) in items.iter().enumerate() { g(i, x); }", &bodlano err, &bodlano out), SYN_EXPR_FOR_LOOP);
+  dhoro bodlano e21: SynExpr = syn_parse_expr("for i in 0..n { g(i); }", &bodlano err);
+  dhoro bodlano e21i: SynExpr = e21.child1();
+  total = total + 1; pass = pass + eq_num("expr for range iter", e21i.kind(), SYN_EXPR_RANGE);
+  total = total + 1; pass = pass + eq_num("expr return", expr_print("return x", &bodlano err, &bodlano out), SYN_EXPR_RETURN);
+  total = total + 1; pass = pass + eq_num("expr break value", expr_print("break 1", &bodlano err, &bodlano out), SYN_EXPR_BREAK);
+  total = total + 1; pass = pass + eq_num("expr continue label", expr_print("continue 'a", &bodlano err, &bodlano out), SYN_EXPR_CONTINUE);
+  total = total + 1; pass = pass + eq_num("expr yield", expr_print("yield 1", &bodlano err, &bodlano out), SYN_EXPR_YIELD);
+  total = total + 1; pass = pass + eq_num("expr async block", expr_print("async { f().await }", &bodlano err, &bodlano out), SYN_EXPR_ASYNC);
+  total = total + 1; pass = pass + eq_num("expr async move block", expr_print("async move { x }", &bodlano err, &bodlano out), SYN_EXPR_ASYNC);
+  total = total + 1; pass = pass + eq_text("expr async move print", &out, "async move { x }");
+  total = total + 1; pass = pass + eq_num("expr const block", expr_print("const { 1 + 2 }", &bodlano err, &bodlano out), SYN_EXPR_CONST);
+  total = total + 1; pass = pass + eq_num("expr unsafe block", expr_print("unsafe { *p }", &bodlano err, &bodlano out), SYN_EXPR_UNSAFE);
+  total = total + 1; pass = pass + eq_num("expr try block", expr_print("try { f()? }", &bodlano err, &bodlano out), SYN_EXPR_TRY_BLOCK);
+  total = total + 1; pass = pass + eq_num("expr block", expr_print("{ let x = 1; x }", &bodlano err, &bodlano out), SYN_EXPR_BLOCK);
+  total = total + 1; pass = pass + eq_num("expr let", expr_print("let Some(x) = y", &bodlano err, &bodlano out), SYN_EXPR_LET);
+
+  // ---- Step 3: closures ----
+  total = total + 1; pass = pass + eq_num("closure typed", expr_print("|x: i32, y| x + y", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  total = total + 1; pass = pass + eq_text("closure typed print", &out, "|x: i32, y| x + y");
+  dhoro bodlano e22: SynExpr = syn_parse_expr("|x: i32, y| x + y", &bodlano err);
+  total = total + 1; pass = pass + eq_num("closure params", e22.param_count(), 2);
+  dhoro bodlano e22p: SynPat = e22.param_pat(0);
+  total = total + 1; pass = pass + eq_num("closure param type pat", e22p.kind(), SYN_PAT_TYPE);
+  total = total + 1; pass = pass + eq_num("closure empty", expr_print("|| 42", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  total = total + 1; pass = pass + eq_num("closure move", expr_print("move |x| x", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  dhoro bodlano e23: SynExpr = syn_parse_expr("move |x| x", &bodlano err);
+  total = total + 1; pass = pass + eq_num("closure move flag", e23.flags() & SYN_EFLAG_MOVE, SYN_EFLAG_MOVE);
+  total = total + 1; pass = pass + eq_num("closure async move", expr_print("async move |x| x", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  total = total + 1; pass = pass + eq_num("closure for lifetimes", expr_print("for<'a> |x: &'a i32| x", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  total = total + 1; pass = pass + eq_text("closure for print", &out, "for<'a> |x: &'a i32| x");
+  total = total + 1; pass = pass + eq_num("closure output", expr_print("|x| -> i32 { x }", &bodlano err, &bodlano out), SYN_EXPR_CLOSURE);
+  total = total + 1; pass = pass + eq_text("closure output print", &out, "|x| -> i32 { x }");
+  total = total + 1; pass = pass + eq_num("closure in call", expr_print("items.iter().map(|x| x * 2).sum::<i32>()", &bodlano err, &bodlano out), SYN_EXPR_METHOD_CALL);
+  total = total + 1; pass = pass + eq_text("closure in call print", &out, "items.iter().map(|x| x * 2).sum::<i32>()");
+
+  // ---- Step 3: Pat ----
+  total = total + 1; pass = pass + eq_num("pat ident", pat_print("x", &bodlano err, &bodlano out), SYN_PAT_IDENT);
+  total = total + 1; pass = pass + eq_num("pat mut ident", pat_print("mut x", &bodlano err, &bodlano out), SYN_PAT_IDENT);
+  total = total + 1; pass = pass + eq_text("pat mut print", &out, "mut x");
+  total = total + 1; pass = pass + eq_num("pat ref mut", pat_print("ref mut x", &bodlano err, &bodlano out), SYN_PAT_IDENT);
+  total = total + 1; pass = pass + eq_text("pat ref mut print", &out, "ref mut x");
+  total = total + 1; pass = pass + eq_num("pat at", pat_print("x @ Some(_)", &bodlano err, &bodlano out), SYN_PAT_IDENT);
+  dhoro bodlano p1: SynPat = syn_parse_pat("x @ Some(_)", &bodlano err);
+  dhoro bodlano p1c: SynPat = p1.child();
+  total = total + 1; pass = pass + eq_num("pat at subpat", p1c.kind(), SYN_PAT_TUPLE_STRUCT);
+  total = total + 1; pass = pass + eq_num("pat tuple struct", pat_print("Some(x)", &bodlano err, &bodlano out), SYN_PAT_TUPLE_STRUCT);
+  total = total + 1; pass = pass + eq_num("pat none ident", pat_print("None", &bodlano err, &bodlano out), SYN_PAT_IDENT);
+  total = total + 1; pass = pass + eq_num("pat struct", pat_print("Point { x, y: 0, .. }", &bodlano err, &bodlano out), SYN_PAT_STRUCT);
+  total = total + 1; pass = pass + eq_text("pat struct print", &out, "Point { x, y: 0, .. }");
+  dhoro bodlano p2: SynPat = syn_parse_pat("Point { x, y: 0, .. }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat struct fields", p2.field_count(), 2);
+  total = total + 1; pass = pass + eq_num("pat struct rest", bul_num(p2.has_rest()), 1);
+  total = total + 1; pass = pass + eq_num("pat struct shorthand mut", pat_print("Point { mut x, ref y }", &bodlano err, &bodlano out), SYN_PAT_STRUCT);
+  total = total + 1; pass = pass + eq_text("pat struct shorthand print", &out, "Point { mut x, ref y }");
+  total = total + 1; pass = pass + eq_num("pat path", pat_print("Color::Red", &bodlano err, &bodlano out), SYN_PAT_PATH);
+  total = total + 1; pass = pass + eq_num("pat qpath", pat_print("<T as Trait>::CONST", &bodlano err, &bodlano out), SYN_PAT_PATH);
+  total = total + 1; pass = pass + eq_text("pat qpath print", &out, "<T as Trait>::CONST");
+  total = total + 1; pass = pass + eq_num("pat range closed", pat_print("1..=5", &bodlano err, &bodlano out), SYN_PAT_RANGE);
+  total = total + 1; pass = pass + eq_text("pat range print", &out, "1..=5");
+  total = total + 1; pass = pass + eq_num("pat range char", pat_print("'a'..='z'", &bodlano err, &bodlano out), SYN_PAT_RANGE);
+  total = total + 1; pass = pass + eq_num("pat range to", pat_print("..5", &bodlano err, &bodlano out), SYN_PAT_RANGE);
+  total = total + 1; pass = pass + eq_num("pat range from", pat_print("5..", &bodlano err, &bodlano out), SYN_PAT_RANGE);
+  total = total + 1; pass = pass + eq_num("pat negative lit", pat_print("-1", &bodlano err, &bodlano out), SYN_PAT_LIT);
+  total = total + 1; pass = pass + eq_text("pat negative print", &out, "-1");
+  total = total + 1; pass = pass + eq_num("pat bool lit", pat_print("true", &bodlano err, &bodlano out), SYN_PAT_LIT);
+  total = total + 1; pass = pass + eq_num("pat slice rest", pat_print("[first, .., last]", &bodlano err, &bodlano out), SYN_PAT_SLICE);
+  dhoro bodlano p3: SynPat = syn_parse_pat("[first, .., last]", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat slice elems", p3.elem_count(), 3);
+  dhoro bodlano p3r: SynPat = p3.elem_at(1);
+  total = total + 1; pass = pass + eq_num("pat slice rest elem", p3r.kind(), SYN_PAT_REST);
+  total = total + 1; pass = pass + eq_num("pat tuple", pat_print("(a, b)", &bodlano err, &bodlano out), SYN_PAT_TUPLE);
+  total = total + 1; pass = pass + eq_num("pat paren", pat_print("(a)", &bodlano err, &bodlano out), SYN_PAT_PAREN);
+  total = total + 1; pass = pass + eq_num("pat reference mut", pat_print("&mut x", &bodlano err, &bodlano out), SYN_PAT_REFERENCE);
+  total = total + 1; pass = pass + eq_num("pat reference double", pat_print("&&x", &bodlano err, &bodlano out), SYN_PAT_REFERENCE);
+  total = total + 1; pass = pass + eq_text("pat reference double print", &out, "&&x");
+  total = total + 1; pass = pass + eq_num("pat or", pat_print("a | b", &bodlano err, &bodlano out), SYN_PAT_OR);
+  dhoro bodlano p4: SynPat = syn_parse_pat("a | b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat or cases", p4.elem_count(), 2);
+  total = total + 1; pass = pass + eq_num("pat or leading", pat_print("| a | b", &bodlano err, &bodlano out), SYN_PAT_OR);
+  total = total + 1; pass = pass + eq_text("pat or leading print", &out, "| a | b");
+  total = total + 1; pass = pass + eq_num("pat wild", pat_print("_", &bodlano err, &bodlano out), SYN_PAT_WILD);
+  total = total + 1; pass = pass + eq_num("pat rest", pat_print("..", &bodlano err, &bodlano out), SYN_PAT_REST);
+  total = total + 1; pass = pass + eq_num("pat const block", pat_print("const { 1 }", &bodlano err, &bodlano out), SYN_PAT_CONST);
+  total = total + 1; pass = pass + eq_num("pat macro", pat_print("vec![x]", &bodlano err, &bodlano out), SYN_PAT_MACRO);
+  dhoro bodlano bad_p1: SynPat = syn_parse_pat("x: i32", &bodlano err);
+  total = total + 1; pass = pass + eq_num("pat type standalone err", is_err(&err), 1);
+
+  // ---- Step 3: Stmt / Block ----
+  total = total + 1; pass = pass + eq_num("stmt let typed", stmt_print("let x: i32 = 1;", &bodlano err, &bodlano out), SYN_STMT_LOCAL);
+  total = total + 1; pass = pass + eq_text("stmt let print", &out, "let x: i32 = 1;");
+  dhoro bodlano s1: SynStmt = syn_parse_stmt("let x: i32 = 1;", &bodlano err);
+  dhoro bodlano s1p: SynPat = s1.pat();
+  total = total + 1; pass = pass + eq_num("stmt let pat type", s1p.kind(), SYN_PAT_TYPE);
+  total = total + 1; pass = pass + eq_num("stmt let semi", bul_num(s1.semi()), 1);
+  total = total + 1; pass = pass + eq_num("stmt let else", stmt_print("let Some(x) = y else { return };", &bodlano err, &bodlano out), SYN_STMT_LOCAL);
+  total = total + 1; pass = pass + eq_text("stmt let else print", &out, "let Some(x) = y else { return };");
+  dhoro bodlano s2: SynStmt = syn_parse_stmt("let Some(x) = y else { return };", &bodlano err);
+  dhoro bodlano s2b: SynBlock = s2.else_block();
+  total = total + 1; pass = pass + eq_num("stmt let else block stmts", s2b.stmt_count(), 1);
+  total = total + 1; pass = pass + eq_num("stmt let tuple", stmt_print("let (a, b) = pair;", &bodlano err, &bodlano out), SYN_STMT_LOCAL);
+  total = total + 1; pass = pass + eq_num("stmt expr semi", stmt_print("x += 1;", &bodlano err, &bodlano out), SYN_STMT_EXPR);
+  dhoro bodlano s3: SynStmt = syn_parse_stmt("x + 1", &bodlano err);
+  total = total + 1; pass = pass + eq_num("stmt expr no semi kind", s3.kind(), SYN_STMT_EXPR);
+  total = total + 1; pass = pass + eq_num("stmt expr no semi flag", bul_num(s3.semi()), 0);
+  total = total + 1; pass = pass + eq_num("stmt item fn", stmt_print("fn inner() -> i32 { 1 }", &bodlano err, &bodlano out), SYN_STMT_ITEM);
+  dhoro bodlano s4: SynStmt = syn_parse_stmt("fn inner() -> i32 { 1 }", &bodlano err);
+  dhoro bodlano s4i: SynItem = s4.item();
+  total = total + 1; pass = pass + eq_num("stmt item fn kind", s4i.kind(), SYN_ITEM_FN);
+  total = total + 1; pass = pass + eq_num("stmt item struct", stmt_print("struct S;", &bodlano err, &bodlano out), SYN_STMT_ITEM);
+  total = total + 1; pass = pass + eq_num("stmt item use", stmt_print("use std::fmt;", &bodlano err, &bodlano out), SYN_STMT_ITEM);
+  total = total + 1; pass = pass + eq_num("stmt macro brace", stmt_print("foo!{ x }", &bodlano err, &bodlano out), SYN_STMT_MACRO);
+  total = total + 1; pass = pass + eq_num("stmt macro brace semi", stmt_print("foo!{ x };", &bodlano err, &bodlano out), SYN_STMT_MACRO);
+  total = total + 1; pass = pass + eq_num("stmt macro paren expr", stmt_print("println!(\"{}\", x);", &bodlano err, &bodlano out), SYN_STMT_EXPR);
+  total = total + 1; pass = pass + eq_num("block basic", block_print("{ let x = 1; x + 1 }", &bodlano err, &bodlano out), 2);
+  total = total + 1; pass = pass + eq_text("block print", &out, "{ let x = 1; x + 1 }");
+  total = total + 1; pass = pass + eq_num("block empty", block_print("{}", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_text("block empty print", &out, "{}");
+  total = total + 1; pass = pass + eq_num("block item if", block_print("{ fn f() -> i32 { 1 } if f() > 0 { g(); } }", &bodlano err, &bodlano out), 2);
+  dhoro bodlano bad_s1: SynStmt = syn_parse_stmt("let x = ;", &bodlano err);
+  total = total + 1; pass = pass + eq_num("stmt let err", is_err(&err), 1);
+  dhoro bodlano bad_b1: SynBlock = syn_parse_block("{ let x = 1 }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("block let no semi err", is_err(&err), 1);
+  dhoro bodlano bad_e3: SynExpr = syn_parse_expr("a +", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr trailing op err", is_err(&err), 1);
+  dhoro bodlano bad_e4: SynExpr = syn_parse_expr("a b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("expr trailing tokens err", is_err(&err), 1);
+
+  // ---- Step 3: item integration ----
+  dhoro bodlano file5: SynFile = syn_parse_file("pub fn f(x: i32) -> i32 { let y = x + 1; y * 2 }\npub const N: usize = 1 + 2 * 3;\nstatic P: Point = Point { x: 1, y: 2 };\npub enum E { A = 1 << 4, B = 2 }\nimpl Point { fn len(&self) -> i32 { self.x } }\ntrait Tr { const M: usize = 4; }\npub fn g((a, b): (i32, i32), mut y: i32) {}\n", &bodlano err);
+  total = total + 1; pass = pass + eq_num("file5 ok", err.kind(), 0);
+  total = total + 1; pass = pass + eq_num("file5 items", file5.item_count(), 7);
+  dhoro bodlano f5: SynItem = file5.item(0);
+  dhoro bodlano f5b: SynBlock = f5.body_block();
+  total = total + 1; pass = pass + eq_num("fn body stmts", f5b.stmt_count(), 2);
+  dhoro bodlano f5s0: SynStmt = f5b.stmt_at(0);
+  total = total + 1; pass = pass + eq_num("fn body first local", f5s0.kind(), SYN_STMT_LOCAL);
+  dhoro bodlano f5s1: SynStmt = f5b.stmt_at(1);
+  dhoro bodlano f5e: SynExpr = f5s1.expr();
+  total = total + 1; pass = pass + eq_num("fn body tail binary", f5e.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano c5: SynItem = file5.item(1);
+  dhoro bodlano c5e: SynExpr = c5.expr_node();
+  total = total + 1; pass = pass + eq_num("const init kind", c5e.kind(), SYN_EXPR_BINARY);
+  dhoro zi20: songkhya = nijlekha_khali(&bodlano out);
+  dhoro c5p: songkhya = c5e.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("const init print", &out, "1 + 2 * 3");
+  dhoro bodlano st5: SynItem = file5.item(2);
+  dhoro bodlano st5e: SynExpr = st5.expr_node();
+  total = total + 1; pass = pass + eq_num("static init struct", st5e.kind(), SYN_EXPR_STRUCT);
+  dhoro bodlano en5: SynItem = file5.item(3);
+  dhoro bodlano en5d: SynExpr = en5.member_expr_node(0);
+  total = total + 1; pass = pass + eq_num("discriminant kind", en5d.kind(), SYN_EXPR_BINARY);
+  dhoro zi21: songkhya = nijlekha_khali(&bodlano out);
+  dhoro en5p: songkhya = en5d.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("discriminant print", &out, "1 << 4");
+  dhoro bodlano im5: SynItem = file5.item(4);
+  dhoro bodlano im5b: SynBlock = im5.member_body_block(0);
+  total = total + 1; pass = pass + eq_num("member fn body stmts", im5b.stmt_count(), 1);
+  dhoro bodlano tr5: SynItem = file5.item(5);
+  dhoro bodlano tr5e: SynExpr = tr5.member_expr_node(0);
+  total = total + 1; pass = pass + eq_num("assoc const default kind", tr5e.kind(), SYN_EXPR_LIT);
+  dhoro bodlano g5: SynItem = file5.item(6);
+  dhoro bodlano g5p: SynPat = g5.input_pat(0);
+  total = total + 1; pass = pass + eq_num("fn input tuple pat", g5p.kind(), SYN_PAT_TUPLE);
+  dhoro bodlano g5p2: SynPat = g5.input_pat(1);
+  total = total + 1; pass = pass + eq_num("fn input mut pat", g5p2.kind(), SYN_PAT_IDENT);
+  dhoro zi22: songkhya = nijlekha_khali(&bodlano out);
+  dhoro g5n: bul = g5.input_name(1, &bodlano out);
+  total = total + 1; pass = pass + eq_text("fn input mut name kept", &out, "y");
+  dhoro bodlano arrty: SynType = syn_parse_type("[u8; N + 1]", &bodlano err);
+  dhoro bodlano arrlen: SynExpr = arrty.len_expr();
+  total = total + 1; pass = pass + eq_num("array len expr kind", arrlen.kind(), SYN_EXPR_BINARY);
+  dhoro zi23: songkhya = nijlekha_khali(&bodlano out);
+  dhoro arrp: songkhya = arrty.to_string(&bodlano out);
+  total = total + 1; pass = pass + eq_text("array len print", &out, "[u8; N + 1]");
+
+  // ---- Step 3: trilingual entry points + kind names ----
+  dhoro bodlano ebl: SynExpr = syn_expr_parse_koro("a + b", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish expr parse", ebl.kind(), SYN_EXPR_BINARY);
+  dhoro bodlano ebn: SynExpr = সিন_এক্সপ্র_পার্স_করো("f(x)", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla expr parse", ebn.kind(), SYN_EXPR_CALL);
+  dhoro bodlano pbn: SynPat = সিন_প্যাটার্ন_পার্স_করো("Some(x)", &bodlano err);
+  total = total + 1; pass = pass + eq_num("bangla pat parse", pbn.kind(), SYN_PAT_TUPLE_STRUCT);
+  dhoro bodlano bbl: SynBlock = syn_block_parse_koro("{ x }", &bodlano err);
+  total = total + 1; pass = pass + eq_num("banglish block parse", bbl.stmt_count(), 1);
+  dhoro zi24: songkhya = nijlekha_khali(&bodlano out);
+  dhoro ekn: bul = syn_expr_kind_name(SYN_EXPR_BINARY, &bodlano out);
+  total = total + 1; pass = pass + eq_text("expr kind name", &out, "Binary");
+  dhoro zi25: songkhya = nijlekha_khali(&bodlano out);
+  dhoro pkn: bul = syn_pat_kind_name(SYN_PAT_TUPLE_STRUCT, &bodlano out);
+  total = total + 1; pass = pass + eq_text("pat kind name", &out, "TupleStruct");
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 2 (0.2.0)
+# API — pirbaba-syn Step 3 (0.3.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -19,9 +19,15 @@ pattern).
 | `syn_parse_path(src, err) -> SynPath` | `syn_path_parse_koro` | `সিন_পথ_পার্স_করো` | `parse_str::<Path>` |
 | `syn_parse_generics(src, err) -> SynGenerics` | `syn_generics_parse_koro` | `সিন_জেনেরিক্স_পার্স_করো` | `parse_str::<Generics>` (+ optional where) |
 | `syn_parse_bound(src, err) -> SynBound` | `syn_bound_parse_koro` | — | `parse_str::<TypeParamBound>` |
+| `syn_parse_expr(src, err) -> SynExpr` | `syn_expr_parse_koro` | `সিন_এক্সপ্র_পার্স_করো` | `parse_str::<Expr>` |
+| `syn_parse_pat(src, err) -> SynPat` | `syn_pat_parse_koro` | `সিন_প্যাটার্ন_পার্স_করো` | `parse_str::<Pat>` (multi/or) |
+| `syn_parse_stmt(src, err) -> SynStmt` | `syn_stmt_parse_koro` | `সিন_স্টেটমেন্ট_পার্স_করো` | `parse_str::<Stmt>` |
+| `syn_parse_block(src, err) -> SynBlock` | `syn_block_parse_koro` | `সিন_ব্লক_পার্স_করো` | `parse_str::<Block>` (braces required) |
 | `syn_error_notun() -> SynError` | `syn_bhul_notun` | — | — |
 | `syn_item_kind_name(kind, out) -> bul` | — | — | `Item` variant name |
 | `syn_type_kind_name(kind, out) -> bul` | — | — | `Type` variant name |
+| `syn_expr_kind_name(kind, out) -> bul` | — | — | `Expr` variant name |
+| `syn_pat_kind_name(kind, out) -> bul` | — | — | `Pat` variant name |
 
 ## TokenStream
 
@@ -68,6 +74,11 @@ pattern).
   `member_type(i, out)`, `member_vis(i)`,
   `member_extra(i, out)` — fields, variants (extra =
   discriminant), impl/trait/foreign/mod members
+- Step 3 structured: `body_block()` (fn body `SynBlock`),
+  `expr_node()` (const/static initializer), `input_pat(i)`
+  (fn argument pattern), `member_expr_node(i)` (variant
+  discriminant / assoc const default),
+  `member_body_block(i)` (member fn body)
 - Step 2 structured: `generics_node()`, `where_node()`
   (-> `SynGenerics`), `type_node()` (fn return / const
   type / alias target / impl self), `trait_type_node()`,
@@ -95,6 +106,7 @@ pattern).
 - `elem_count()`, `elem_at(i)`, `input_name(i, out)`,
   `output()` — tuple elements / fn-pointer inputs + output
 - `qself_type()`, `qself_position()` — qualified paths
+- `len_expr()` — structured array length `SynExpr` (Step 3)
 
 ## SynPath
 
@@ -127,11 +139,71 @@ pattern).
   `captured_name(i, out)` (precise capturing),
   `lifetimes_text(out)` (`for<...>` binder)
 
+## SynExpr
+
+- `kind()` / `dhoron()` — `SYN_EXPR_*` (upstream order,
+  40 variants); `flags()` — `SYN_NFLAG_*` + `SYN_EFLAG_*`
+  (move/async/const closure, closed range, struct rest,
+  turbofish, has-else); `attr_count()`; `is_empty()`
+- `to_string(out)` / `lekha_koro(out)` — canonical printed
+  form; re-parsing it yields the same structure (macro
+  tokens print token-spaced)
+- `name(out)` / `label(out)` — field/method name, literal
+  text, loop/break/continue label; `op(out)`, `binop()`
+  (`SYN_BINOP_*`), `unop()` (`SYN_UNOP_*`), `lit_kind()`
+  (`SYN_LIT_*` incl. `SYN_LIT_BOOL`)
+- `child1()` / `child2()` — primary/secondary child expr
+  (lhs/rhs, base/index, inner, cond/else, scrutinee,
+  range start/end, repeat elem/len, struct rest)
+- `elem_count()`, `elem_at(i)` — array/tuple elements,
+  call/method arguments
+- `path()` — path/struct/macro path; `macro_tokens(out)`
+- `type_node()` — cast target / closure output type
+- `pat()` — for/let pattern; `block()` — block-like body
+  (if: then branch); `else_expr()` — if else branch
+- `arm_count()`, `arm_pat(i)`, `arm_body(i)`, `arm_text(i, out)`
+  — match arms (guard is `SYN_PAT_GUARD` pat)
+- `field_count()`, `field_name(i, out)`, `field_expr(i)`,
+  `field_shorthand(i)`, `has_rest()`, `rest_expr()` —
+  struct literal
+- `param_count()`, `param_pat(i)` — closure inputs
+  (`SYN_PAT_TYPE` when typed)
+
+## SynPat
+
+- `kind()` / `dhoron()` — `SYN_PAT_*` (18 variants);
+  `flags()` (ref/mut, leading or, struct rest, closed
+  range); `attr_count()`; `to_string(out)`; `name(out)` —
+  binding/literal name
+- `child()` — subpattern/inner; `elem_count()`,
+  `elem_at(i)` — or cases, tuple/slice/tuple-struct elems
+- `path()`, `guard_expr()`, `type_node()` (ascription),
+  `range_start()` / `range_end()` (endpoint `SynExpr`s,
+  upstream shape), `block()` (const block)
+- `field_count()`, `field_name(i, out)`, `field_pat(i)`,
+  `has_rest()` — struct pattern
+
+## SynStmt
+
+- `kind()` — `SYN_STMT_LOCAL/ITEM/EXPR/MACRO`; `semi()`;
+  `attr_count()`; `to_string(out)` (item statements print
+  token-spaced source text)
+- `pat()`, `init_expr()`, `else_block()` — local let
+  (type ascription is a `SYN_PAT_TYPE` pat)
+- `expr()` — expression statement; `item()` — item
+  statement's `SynItem`; `path()` — macro statement path
+
+## SynBlock
+
+- `stmt_count()`, `stmt_at(i)`, `attr_count()` (inner
+  attrs), `to_string(out)`, `is_empty()`
+
 ## Constants
 
-Token/literal/item/visibility/meta/member/error/flag and
+Token/literal/item/visibility/meta/member/error/flag,
 Step 2 type/args/generic-arg/param/bound/predicate/arg/node-
-flag constants are `SYN_*` in English, with Banglish
+flag and Step 3 expr/pat/stmt/binop/unop/eflag constants
+are `SYN_*` in English, with Banglish
 (`token_porichoy`, ...) and Bangla (`টোকেন_পরিচয়`, ...)
 aliases for the token kinds. Type names stay English —
 Pirbaba has no type alias (pirbaba-clap CL1).

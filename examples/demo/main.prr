@@ -70,5 +70,20 @@ kaj mul() -> songkhya {
   dhoro q1: songkhya = chhapao("tokens: ");
   dhoro q2: songkhya = nijlekha_chhapao(&printed);
   dhoro q3: songkhya = chhapao_line("");
+  // Step 3: structured Expr / Block
+  dhoro bodlano expr: SynExpr = syn_parse_expr("match point { Point { x, y: 0 } => x + 1, _ => 0 }", &bodlano err);
+  dhoro bodlano expr_text: nijlekha = nijlekha_notun();
+  dhoro a5: songkhya = nijlekha_shuru(&bodlano expr_text);
+  dhoro ep: songkhya = expr.to_string(&bodlano expr_text);
+  dhoro r1: songkhya = chhapao("expr: ");
+  dhoro r2: songkhya = nijlekha_chhapao(&expr_text);
+  dhoro r3: songkhya = chhapao_line("");
+  dhoro bodlano blk: SynBlock = syn_parse_block("{ let total = values.iter().sum::<i32>(); total * 2 }", &bodlano err);
+  dhoro bodlano blk_text: nijlekha = nijlekha_notun();
+  dhoro a6: songkhya = nijlekha_shuru(&bodlano blk_text);
+  dhoro bp: songkhya = blk.to_string(&bodlano blk_text);
+  dhoro s1: songkhya = chhapao("block: ");
+  dhoro s2: songkhya = nijlekha_chhapao(&blk_text);
+  dhoro s3: songkhya = chhapao_line("");
   ferot 0;
 }
