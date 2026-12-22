@@ -624,3 +624,7 @@ over the snippet + real-crate corpus):
   are Unicode 15.0; upstream unicode-ident 1.0.18 is
   Unicode 16.0, so generated cases avoid 16.0-only
   codepoints and the delta is the documented remainder.
+
+Measured (CI run 51145769244, Pirbaba 0.13.1): step14
+cases exact **463/463**, print-file corpus exact
+**187/187**, divergent 0, allowlisted 0.

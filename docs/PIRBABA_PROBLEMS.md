@@ -501,4 +501,8 @@ the tables + printer/clone/float layers — CL52-class
 (~1 MB module source cap reported by pirbaba-clap) is
 worth the creator chat's attention if a cap error ever
 names this file; current size is recorded in the
-Step 14 verdict.
+Step 14 verdict: 19,908 lines / 850,674 bytes, no cap
+error hit. One checked-arithmetic note: FNV-1a 64 hash
+multiply traps on overflow, so the hash is FNV-1a 32
+masked — a wrapping-multiply std/builtin would remove
+that constraint.

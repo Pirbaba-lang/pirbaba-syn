@@ -33,11 +33,13 @@ documented PARTIAL deviation that a 1.0 could honestly ship
 
 ## Evidence base (CI, Pirbaba 0.13.1; Step 14 verdict recorded after CI)
 
-- In-binary cases **1182/1182** at Step 13 (run
-  51123872671); Step 14 adds 57 cases (1239 total) plus
-  the step14 differential (print/roundtrip/attr/eq/
-  float/xid cases + corpus-wide print-file) — CI verdict
-  recorded in the Step 14 verdict commit.
+- In-binary cases **1239/1239** (1182 + 57 Step 14),
+  run_tests **18/18** (CI run 51145769244, commit
+  987dd08, all 4 jobs green on Pirbaba 0.13.1).
+- Step 14 differential **463/463 exact** (30 print/
+  roundtrip, 12 attr, 8 eq/hash/clone, 48 float reprs,
+  200+100 float-fuzz digits, 34 XID) and corpus-wide
+  print-file **187/187 exact**, allowlisted 0.
 - Differential corpus **187 files / 66,905 lines exact
   187/187, allowlisted 0** vs real syn 3.0.10 (oracle,
   exact pins; docs/DIFF.md normalizations).
@@ -51,8 +53,8 @@ documented PARTIAL deviation that a 1.0 could honestly ship
   (clean HOME, released Pirbaba 0.13.1 installer, consumer
   program using derive+meta+quote+hooks against a copied
   package dir, exact output asserted). Added Step 13.
-- Library one file `src/lib.prr` (17,935 lines at
-  Step 13, grown by Step 14); upstream
+- Library one file `src/lib.prr`, 19,908 lines /
+  850,674 bytes at Step 14; upstream
   syn ~51,809 LOC + proc-macro2 lexer underneath.
 
 Exactness is scoped to that corpus/fuzz/templates. It is

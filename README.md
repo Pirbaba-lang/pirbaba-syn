@@ -27,11 +27,18 @@ corpus and seeded grammar/mutation differential fuzz +
 parse_quote template handle (placeholders + repetition)
 and custom_keyword/custom_punctuation cursor tokens +
 per-node hook registry (visit/visit-mut/fold callbacks
-per node kind or upstream method name).**
-Step 13 verdict (CI run 51131223769, commit 9c2974e, all
-four jobs green on Pirbaba 0.13.1 incl. the new
-consumer-proof job: clean HOME, consumer program output
-exact): hook cases exact
+per node kind or upstream method name) + item/file
+canonical printer + node attr accessors +
+clone/eq/hash/Debug free functions + correctly-rounded
+float parsing + XID validation + per-function API
+reference (1348/1348).**
+Step 14 verdict (CI run 51145769244, commit 987dd08, all
+four jobs green on Pirbaba 0.13.1 incl. consumer-proof:
+clean HOME, consumer program output exact): step14
+differential cases exact **463/463** (30 print/roundtrip
++ 12 attr + 8 eq/hash/clone + 48 float + 300 float-fuzz
++ 34 XID + header), corpus print-file exact **187/187**;
+hook cases exact
 **16/16** divergent **0**; quote/custom cases exact
 **30/30**; corpus **187 files / 66,905 lines** exact
 **187/187**, allowlisted **0**; grammar fuzz seed
@@ -40,9 +47,13 @@ seed 2026122202 agree-accept exact **454**, divergent
 **0**, agree-reject **810**, accept/reject mismatch
 **1236** (permissive 1235, strict 1 — documented
 raw-fallback deviation, counted not gated), crash **0**;
-in-binary cases **1182/1182** (1134 regression + 48
-new), run_tests **18/18**, library 17,935 lines,
-impl methods 475 (unchanged, CL36).
+in-binary cases **1239/1239** (1182 regression + 57
+new), run_tests **18/18**, library 19,908 lines /
+850,674 bytes, impl methods 475 (unchanged, CL36).
+1.0 verdict remains NOT_READY: every pirbaba-syn-fixable
+blocker is closed or PARTIAL-labelled; publish/signing,
+API freeze and 1:1:1 are user rulings, CL36/SY2/prebuilt
+size are compiler-owned (docs/READINESS.md).
 Scoped to this corpus and these fuzz seeds/templates —
 not a universal parity claim. This is
 not full syn parity. See [docs/PARITY.md](docs/PARITY.md)
