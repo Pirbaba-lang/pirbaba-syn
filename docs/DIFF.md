@@ -231,8 +231,18 @@ Pirbaba 0.12.0 pinned (`PIRBABA_VERSION=0.12.0`):
 - Regression: `run_tests.sh` 12/12, in-binary cases
   PASS 846/846 (757 + 89 derive cases).
 
-The Pirbaba 0.13.0 re-pin is a separate labelled slice
-after this close; its verdict is recorded when it runs.
+## Pirbaba 0.13.0 re-pin slice
+
+After the Step 6 close above, CI was re-pinned from
+Pirbaba 0.12.0 to released 0.13.0 (floor 0.13) in a
+separate labelled slice, with a third `sy1-probe` job
+(not a required gate) that builds a synthetic ~530-line
+branch-heavy consumer function over `SynExpr`
+(`tools/sy1-probe/`) and reports `SY1_PROBE_RESULT`
+(builds-and-runs / segfault exit 139 / diagnostic) for
+the SY1 large-function shape on 0.13.0. The re-pin
+verdict and probe result are recorded here once that
+run finishes; until then this section claims no numbers.
 
 ## How to run
 

@@ -7,9 +7,11 @@ layer + structured UseTree + differential harness vs real
 syn (canonical dump spec v1, byte-identical or divergent;
 see [DIFF.md](DIFF.md)) + DeriveInput / split_for_impl**.
 Package 0.6.0,
-requires Pirbaba >= 0.12 (Step 6 proven on pinned
-released Pirbaba 0.12.0; 0.13.0 was published mid-step
-and its re-pin is the next labelled slice). This is not full syn
+requires Pirbaba >= 0.13 (Step 6 proven on pinned
+released Pirbaba 0.12.0 first; 0.13.0 was published
+mid-step and CI was then re-pinned to 0.13.0 in a
+labelled slice with an SY1 probe job; verdict recorded
+in DIFF.md). This is not full syn
 parity. DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
 different API spelling, or implemented without a dedicated
@@ -332,7 +334,7 @@ bound, unit struct).
 3. Corpus widening / differential fuzzing (more snippets,
    generated cases, closing the Step 5 dump gaps above
    with real accessors).
-4. Pirbaba 0.13 re-pin when released (this step stayed on
-   released 0.12.0; pirbaba-syn was not in the 0.13
-   consumer re-pin list).
+4. ~~Pirbaba 0.13 re-pin~~ done as a labelled slice after
+   the Step 6 close on 0.12.0 (floor now 0.13, SY1 probe
+   job added; verdict in DIFF.md).
 5. Freeze at 0.6.0 / registry publish + signing.

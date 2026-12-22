@@ -61,9 +61,17 @@
   Library 10,828 lines; dump main.prr 916 lines; oracle
   2,047 lines of Rust.
 - Stayed on released Pirbaba 0.12.0 for the Step 6
-  proof (CI pinned after 0.13.0 published mid-step; the
-  0.13.0 re-pin + SY1-vs-0.13 probe is the next labelled
-  slice). No registry publish/signing in this step.
+  proof (CI pinned after 0.13.0 published mid-step).
+  Then, as a separate labelled slice in the same step
+  report: CI re-pinned to Pirbaba 0.13.0 (floor 0.13,
+  package now requires >= 0.13) plus an `sy1-probe` CI
+  job (not a gate) building a synthetic ~530-line
+  branch-heavy consumer function to isolate SY1 against
+  0.13.0; verdict recorded in `docs/DIFF.md` /
+  `docs/PIRBABA_PROBLEMS.md` once that run finishes.
+  The <90-line workaround stays in shipped code
+  regardless until the creator chat rules. No registry
+  publish/signing in this step.
 
 ## 0.5.0 — Step 5 (2026-12-22)
 

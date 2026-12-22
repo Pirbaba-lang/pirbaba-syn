@@ -8,9 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Pirbaba 0.12.0 (Step 6 pin)
+      - name: Install Pirbaba 0.13.0 (re-pin slice)
         env:
-          PIRBABA_VERSION: "0.12.0"
+          PIRBABA_VERSION: "0.13.0"
         run: |
           curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -19,12 +19,10 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
-      # Step 6 is proven on released Pirbaba 0.12.0 first
-      # (explicit PIRBABA_VERSION pin above; 0.13.0 was
-      # published mid-step). The 0.13.0 re-pin is a separate
-      # labelled slice after Step 6 is green. Floor check
-      # still fails loudly below 0.12.
-      - name: Pirbaba floor check (>= 0.12, no upper pin)
+      # Re-pin slice: Step 6 was proven on pinned Pirbaba
+      # 0.12.0 first (runs 51040911016/51041191554); CI now
+      # pins released 0.13.0 and the floor is 0.13.
+      - name: Pirbaba floor check (>= 0.13)
         run: |
           ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
           if [ -z "$ver" ]; then
@@ -32,9 +30,9 @@ jobs:
             exit 1
           fi
           set -- $ver
-          echo "Pirbaba $1.$2 (floor 0.12, Step 6 pin 0.12.0)"
-          if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
-            echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-syn requires"
+          echo "Pirbaba $1.$2 (floor 0.13, re-pin 0.13.0)"
+          if [ "$1" -eq 0 ] && [ "$2" -lt 13 ]; then
+            echo "::error::Pirbaba $1.$2 is below the 0.13 floor pirbaba-syn requires"
             exit 1
           fi
       - name: Build demo + cases, run tests
@@ -45,9 +43,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Pirbaba 0.12.0 (Step 6 pin)
+      - name: Install Pirbaba 0.13.0 (re-pin slice)
         env:
-          PIRBABA_VERSION: "0.12.0"
+          PIRBABA_VERSION: "0.13.0"
         run: |
           curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -56,8 +54,8 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
-      # Same 0.12.0 pin + floor check as the pirbaba-syn job.
-      - name: Pirbaba floor check (>= 0.12, no upper pin)
+      # Same 0.13.0 pin + floor check as the pirbaba-syn job.
+      - name: Pirbaba floor check (>= 0.13)
         run: |
           ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
           if [ -z "$ver" ]; then
@@ -65,9 +63,9 @@ jobs:
             exit 1
           fi
           set -- $ver
-          echo "Pirbaba $1.$2 (floor 0.12, Step 6 pin 0.12.0)"
-          if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
-            echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-syn requires"
+          echo "Pirbaba $1.$2 (floor 0.13, re-pin 0.13.0)"
+          if [ "$1" -eq 0 ] && [ "$2" -lt 13 ]; then
+            echo "::error::Pirbaba $1.$2 is below the 0.13 floor pirbaba-syn requires"
             exit 1
           fi
       - name: Build Pirbaba dump tool (tools/dump)
@@ -117,3 +115,44 @@ jobs:
           name: diff-out
           path: /tmp/diff-out
           if-no-files-found: ignore
+
+  # SY1 probe (not a required gate): does the large-function
+  # shape that segfaulted Pirbaba 0.12.0 (279-line dump_expr,
+  # docs/PIRBABA_PROBLEMS.md SY1) build on 0.13.0? The probe
+  # package is a synthetic ~400-line branch-heavy consumer
+  # function over SynExpr. The step always reports
+  # SY1_PROBE_RESULT and exits 0 so a still-segfaulting
+  # compiler cannot break the required gates above; the
+  # <90-line workaround stays in shipped code regardless
+  # until the Pirbaba creator chat rules.
+  sy1-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pirbaba 0.13.0 (SY1 probe)
+        env:
+          PIRBABA_VERSION: "0.13.0"
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Pirbaba version (state which release CI got)
+        run: |
+          PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
+          echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
+          "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
+      - name: SY1 large-function probe on Pirbaba 0.13.0 (probe, not a gate)
+        run: |
+          export PIRBABA_HOME=$(dirname "$PIRBABA_BIN")
+          set +e
+          (cd tools/sy1-probe && rm -rf vendor pirbaba.lock && "$PIRBABA_BIN" fetch && "$PIRBABA_BIN" build) > /tmp/sy1-probe.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sy1-probe.log
+          if [ "$rc" -eq 0 ]; then
+            ./tools/sy1-probe/sy1-probe
+            echo "SY1_PROBE_RESULT=builds-and-runs pirbaba=0.13.0 exit=0"
+          elif [ "$rc" -eq 139 ]; then
+            echo "SY1_PROBE_RESULT=segfault pirbaba=0.13.0 exit=139"
+          else
+            echo "SY1_PROBE_RESULT=diagnostic pirbaba=0.13.0 exit=$rc"
+          fi

@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 6 done (package 0.6.0, requires Pirbaba >= 0.12) —
+**Status: Step 6 done (package 0.6.0, requires Pirbaba >= 0.13) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
 (fn bodies as Block AST) + literal value layer +
@@ -205,11 +205,14 @@ names stay English because Pirbaba has no type alias
 ## Build & test
 
 Verification is GitHub Actions CI only (workspace law): CI
-installs the latest released Pirbaba (floor 0.12), builds
-`examples/demo`, `tests/cases` and `tools/dump`, runs
-`scripts/run_tests.sh`, and runs the differential harness
-(`differential` job, see [docs/DIFF.md](docs/DIFF.md)).
-No Python anywhere in this repo.
+pins released Pirbaba 0.13.0 (floor 0.13; Step 6 itself
+was proven on pinned 0.12.0 first, then re-pinned in a
+labelled slice), builds `examples/demo`, `tests/cases`
+and `tools/dump`, runs `scripts/run_tests.sh`, and runs
+the differential harness (`differential` job, see
+[docs/DIFF.md](docs/DIFF.md)). A third `sy1-probe` job
+(not a gate) reports whether the SY1 large-function shape
+builds on 0.13.0. No Python anywhere in this repo.
 
 ## License
 

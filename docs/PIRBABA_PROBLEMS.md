@@ -4,8 +4,9 @@ Protocol: minimal repro, expected vs actual, version,
 severity, workaround. Parent forwards to the Pirbaba
 creator chat (queued; must not derail its current
 priority); this repo never patches the compiler. All on
-released Pirbaba **0.12.0** unless stated (0.13.0-dev is
-unreleased and not depended on).
+released Pirbaba **0.12.0** for Steps 1-6 unless stated;
+after the Step 6 close CI was re-pinned to released
+**0.13.0** (floor 0.13) with an SY1 probe job.
 
 Inherited context from pirbaba-clap (already reported
 there, not re-filed): CL1 no type alias (type names stay
@@ -270,6 +271,13 @@ capturing in a where bound, one wrong test expectation)
 and incidentally ran on Pirbaba 0.13.0, published
 mid-step, because CI then installed the latest release;
 CI was then pinned to 0.12.0 to finish Step 6 as
-briefed. SY1 remains open upstream and is not re-filed;
-its 0.13.0 isolation probe belongs to the re-pin slice.
-Inherited CL1/CL36/CL45 unchanged.
+briefed. SY1 remains open upstream and is not re-filed.
+Re-pin slice: CI floor/pin moved to Pirbaba 0.13.0 and
+an `sy1-probe` job (not a gate) builds
+`tools/sy1-probe/` — a synthetic ~530-line branch-heavy
+recursive consumer function over `SynExpr`, the SY1
+shape class — reporting `SY1_PROBE_RESULT`
+(builds-and-runs / segfault 139 / diagnostic). Result
+recorded here once that run finishes; the <90-line
+workaround stays in shipped code regardless until the
+creator chat rules. Inherited CL1/CL36/CL45 unchanged.
