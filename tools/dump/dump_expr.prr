@@ -380,12 +380,16 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
       dhoro bodlano dtext: nijlekha = notun();
       dhoro dok: bul = gen.param_default_text(i, &bodlano dtext);
       jodi nijlekha_doirgho(&dtext) > 0 {
-        // const default is an Expr upstream; reparse the
-        // default text so both sides dump the expr tree.
-        // DEFAULTTEXT (hex) only when the reparse fails.
-        dhoro dview: &lekha = nijlekha_lekha(&dtext);
+        // const default is an Expr upstream; prefer the
+        // structured node (a negative default is Expr::Lit
+        // upstream, which a text reparse would read as
+        // Unary). DEFAULTTEXT (hex) only on failure.
+        dhoro bodlano dexpr: SynExpr = gen.param_default_expr(i);
         dhoro bodlano derr: SynError = syn_error_notun();
-        dhoro bodlano dexpr: SynExpr = syn_parse_expr(dview, &bodlano derr);
+        jodi dexpr.is_empty() {
+          dhoro dview: &lekha = nijlekha_lekha(&dtext);
+          dexpr = syn_parse_expr(dview, &bodlano derr);
+        }
         jodi derr.is_ok() {
           dhoro p13: songkhya = line1(out, depth + 2, "DEFAULT");
           dhoro p14: songkhya = dump_expr(out, depth + 3, &dexpr, item_code, item_env);

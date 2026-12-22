@@ -5582,6 +5582,16 @@ bastobayon SynGenerics {
     dhoro z: songkhya = sy_jog_ptr(out, sy_w(param, 3), sy_w(param, 4));
     ferot sotto;
   }
+  // structured const default Expr (empty when the param
+  // carries attrs, whose holder rides the same word)
+  kaj param_default_expr(&ami, i: songkhya) -> SynExpr {
+    dhoro param: songkhya = sy_node_at(ami.st, i);
+    jodi param == 0 { ferot SynExpr { st: 0 }; }
+    jodi sy_w(param, 0) != 43 { ferot SynExpr { st: 0 }; }
+    jodi (sy_w(param, 5) & SYN_NFLAG_HAS_DEFAULT) == 0 { ferot SynExpr { st: 0 }; }
+    jodi sy_w(param, 22) != 0 { ferot SynExpr { st: 0 }; }
+    ferot SynExpr { st: sy_w(param, 23) };
+  }
   kaj where_node(&ami) -> SynGenerics {
     jodi sy_w(ami.st, 0) == 71 { ferot SynGenerics { st: ami.st }; }
     ferot SynGenerics { st: sy_w(ami.st, 6) };
@@ -6508,26 +6518,31 @@ kaj sy3_binop_name(node: songkhya, op: songkhya) -> songkhya {
 kaj sy3_parse_expr(p: songkhya, ctx: songkhya) -> songkhya {
   ferot sy3_parse_expr_prec(p, ctx, 0);
 }
+// ctx: 0 struct literals allowed, 1 no struct literals
+// (condition/scrutinee), +2 earlier-boundary rule
+// (statement / match-arm body position, upstream
+// parse_with_earlier_boundary_rule): a block-like LHS
+// ends the expression there unless a ./ ? trailer already
+// applied. Everywhere else a block-like expr is a normal
+// binary/assign/cast operand (`if unsafe { *p } == b'-'`).
 kaj sy3_parse_expr_prec(p: songkhya, ctx: songkhya, base: songkhya) -> songkhya {
-  dhoro lhs: songkhya = sy3_parse_unary(p, ctx);
+  dhoro bodlano boundary: songkhya = 0;
+  dhoro bodlano base_ctx: songkhya = ctx;
+  jodi ctx >= 2 { boundary = 1; base_ctx = ctx - 2; }
+  dhoro lhs: songkhya = sy3_parse_unary(p, base_ctx);
   jodi lhs == 0 { ferot 0; }
-  ferot sy3_parse_expr_rest(p, lhs, ctx, base);
+  ferot sy3_parse_expr_rest(p, lhs, base_ctx, base, boundary);
 }
-kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkhya) -> songkhya {
+kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkhya, boundary: songkhya) -> songkhya {
   dhoro bodlano lhs: songkhya = lhs0;
   jotokkhon sotto {
     // a range cannot be the LHS of another operator
     jodi sy_w(lhs, 0) == 100 + SYN_EXPR_RANGE { thamo; }
-    // a block-like LHS (if/match/loop/block/...) is not a
-    // binary/assign/range/cast operand, except && / ||
-    // (condition position: `if match .. {} && x {}`); the
-    // statement/arm then ends at the closing brace, so a
-    // following `*x = ..;` is its own statement
-    jodi sy3_expr_block_like(lhs) == 1 {
-      dhoro bop: songkhya = sy3_peek_binop(p);
-      jodi bop != SYN_BINOP_AND {
-        jodi bop != SYN_BINOP_OR { thamo; }
-      }
+    // earlier-boundary rule: in statement/arm position a
+    // block-like LHS ends the expression at the closing
+    // brace, so a following `*x = ..;` is its own statement
+    jodi boundary == 1 {
+      jodi sy3_expr_boundary_like(lhs) == 1 { thamo; }
     }
     dhoro op: songkhya = sy3_peek_binop(p);
     jodi op != 0 {
@@ -7008,7 +7023,7 @@ kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
       dhoro e3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected => in match arm");
       ferot 0;
     }
-    dhoro body: songkhya = sy3_parse_expr(sp, 0);
+    dhoro body: songkhya = sy3_parse_expr(sp, 2);
     jodi body == 0 {
       dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid match arm body");
       ferot 0;
@@ -7611,6 +7626,21 @@ kaj sy3_expr_block_like(e: songkhya) -> songkhya {
   }
   ferot 0;
 }
+// upstream continue_parsing_early=false set (async and
+// macro are not in it: binary parsing continues after them)
+kaj sy3_expr_boundary_like(e: songkhya) -> songkhya {
+  dhoro k: songkhya = sy_w(e, 0) - 100;
+  jodi k == SYN_EXPR_BLOCK { ferot 1; }
+  jodi k == SYN_EXPR_IF { ferot 1; }
+  jodi k == SYN_EXPR_MATCH { ferot 1; }
+  jodi k == SYN_EXPR_WHILE { ferot 1; }
+  jodi k == SYN_EXPR_FOR_LOOP { ferot 1; }
+  jodi k == SYN_EXPR_LOOP { ferot 1; }
+  jodi k == SYN_EXPR_UNSAFE { ferot 1; }
+  jodi k == SYN_EXPR_CONST { ferot 1; }
+  jodi k == SYN_EXPR_TRY_BLOCK { ferot 1; }
+  ferot 0;
+}
 kaj sy3_parse_stmt(p: songkhya) -> songkhya {
   dhoro stream: songkhya = sy_w(p, 0);
   dhoro start: songkhya = sy_w(p, 1);
@@ -7692,8 +7722,8 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
     dhoro fl4: songkhya = sy_node_flag(node4, SYN_EFLAG_SEMI);
     ferot node4;
   }
-  // expression statement
-  dhoro expr: songkhya = sy3_parse_expr(p, 0);
+  // expression statement (earlier-boundary rule)
+  dhoro expr: songkhya = sy3_parse_expr(p, 2);
   jodi expr == 0 { ferot 0; }
   dhoro node5: songkhya = sy_node_new(300 + SYN_STMT_EXPR);
   dhoro z22c: songkhya = sy_node_attrs_add(expr, attrs);

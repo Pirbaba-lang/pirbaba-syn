@@ -25,7 +25,7 @@
   Rust generator + `scripts/fuzz_compare.sh`, 2s
   per-file timeout, first-20 divergent artifacts.
   Methodology and gates in docs/DIFF.md.
-- +16 in-binary cases (1057 -> 1073).
+- +18 in-binary cases (1057 -> 1075).
 
 ## 0.9.0 — Step 9: remaining gaps (2026-12-22)
 

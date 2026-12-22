@@ -1066,7 +1066,7 @@ kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhy
   ferot pass;
 }
 
-// Step 10 corpus/fuzz regression cases (16): thin-area
+// Step 10 corpus/fuzz regression cases (18): thin-area
 // snippets 32-35 shapes at the library API level.
 kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
@@ -1099,6 +1099,11 @@ kaj step10_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano neg_type: SynType = syn_parse_type("Consts<4, false, 'y', -2>", err);
   pass = pass + eq_num("step10 negative const arg ok", err.kind(), 0);
   pass = pass + eq_num("step10 negative const arg kind", neg_type.kind(), SYN_TYPE_PATH);
+  dhoro bodlano unsafe_file: SynFile = syn_parse_file("fn f(buffer: &[u8]) -> bool { if unsafe { *buffer.get_unchecked(0) } == b'-' { return true; } false }", err);
+  pass = pass + eq_num("step10 unsafe compare ok", err.kind(), 0);
+  dhoro bodlano unsafe_item: SynItem = unsafe_file.item(0);
+  dhoro bodlano unsafe_block: SynBlock = unsafe_item.body_block();
+  pass = pass + eq_num("step10 unsafe compare block", bul_num(unsafe_block.is_empty() == mittha), 1);
   ferot pass;
 }
 
@@ -2334,7 +2339,7 @@ kaj mul() -> songkhya {
   total = total + 11; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
   total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
   total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
-  total = total + 16; pass = pass + step10_cases(&bodlano err, &bodlano out);
+  total = total + 18; pass = pass + step10_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
