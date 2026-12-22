@@ -62,3 +62,30 @@ expectation (`\u{41_42}` is one codepoint, U+4142).
 ## Step 5
 
 DIFF-RESULTS-PENDING
+
+### SY1: compiler segfault building large consumer
+
+- Version: Pirbaba 0.12.0 (released).
+- Severity: high (no diagnostic; blocks the Step 5
+  differential harness).
+- Repro: checkout c9f0a3e..84494ba of this repo, then
+  `cd tools/dump && pirbaba fetch && pirbaba build`.
+  The compiler dies with SIGSEGV (exit 139, core dumped)
+  and prints no diagnostic. Seen in CI run 51027842142:
+  regression job green, differential job failed at this
+  build step. Earlier runs of the same code failed with
+  ordinary immutable-variable errors, so the compiler
+  gets through at least part of checking before crashing.
+- Expected: compile successfully, or fail with a
+  positioned error.
+- Actual: SIGSEGV, exit 139, no diagnostic.
+- Size notes: tools/dump was a single main.prr of 2,259
+  lines (2,281 with imports/header) on top of the syn
+  library (~9.5k lines). The tests/cases binary (same
+  library + ~1.4k-line test file) compiles fine, so the
+  trigger may be per-file size rather than total program
+  size; not isolated further (no local builds here, CI
+  is the judge).
+- Workaround being tried: split tools/dump/main.prr into
+  local modules dump_core.prr / dump_expr.prr / main.prr
+  (code otherwise identical). CI verdict pending.

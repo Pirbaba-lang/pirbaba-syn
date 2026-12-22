@@ -1,0 +1,365 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar syn;
+// dump_core.prr -- syn-dump small helpers, token dumpers
+// and literal dumpers (Step 5). Split out of main.prr:
+// Pirbaba 0.12.0 segfaults building the single-file dump
+// (SY1 in docs/PIRBABA_PROBLEMS.md); code unchanged.
+// Calls nothing in dump_expr/main.
+
+// ---------- small helpers ----------
+kaj notun() -> nijlekha {
+  dhoro bodlano s: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano s);
+  ferot s;
+}
+kaj add(out: &bodlano nijlekha, t: &lekha) -> songkhya {
+  dhoro ok: bul = lekha_jog(out, t);
+  ferot 0;
+}
+kaj addn(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
+  dhoro ok: bul = nijlekha_jora_porishor(out, s, 0, nijlekha_doirgho(s));
+  ferot 0;
+}
+kaj addslice(out: &bodlano nijlekha, s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya {
+  jodi hi > lo {
+    dhoro ok: bul = nijlekha_jora_porishor(out, s, lo, hi - lo);
+  }
+  ferot 0;
+}
+kaj addbyte(out: &bodlano nijlekha, b: songkhya) -> songkhya {
+  dhoro ok: bul = bait_jog(out, b);
+  ferot 0;
+}
+kaj addnum(out: &bodlano nijlekha, n: songkhya) -> songkhya {
+  dhoro bodlano x: songkhya = n;
+  jodi x < 0 {
+    dhoro m: songkhya = add(out, "-");
+    x = 0 - x;
+  }
+  jodi x == 0 { ferot add(out, "0"); }
+  dhoro bodlano rev: nijlekha = notun();
+  jotokkhon x > 0 {
+    dhoro d: songkhya = addbyte(&bodlano rev, 48 + (x % 10));
+    x = x / 10;
+  }
+  dhoro bodlano i: songkhya = nijlekha_doirgho(&rev);
+  jotokkhon i > 0 {
+    i = i - 1;
+    dhoro d2: songkhya = addbyte(out, nijlekha_bait_e(&rev, i));
+  }
+  ferot 0;
+}
+kaj ln(out: &bodlano nijlekha, depth: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < depth {
+    dhoro a: songkhya = add(out, "  ");
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj nl(out: &bodlano nijlekha) -> songkhya { ferot add(out, "\n"); }
+kaj line1(out: &bodlano nijlekha, depth: songkhya, t: &lekha) -> songkhya {
+  dhoro a: songkhya = ln(out, depth);
+  dhoro b: songkhya = add(out, t);
+  ferot nl(out);
+}
+kaj hexslice(out: &bodlano nijlekha, s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya {
+  dhoro hexd: &lekha = "0123456789abcdef";
+  dhoro bodlano i: songkhya = lo;
+  jotokkhon i < hi {
+    dhoro c: songkhya = nijlekha_bait_e(s, i);
+    dhoro bodlano h1: songkhya = 0;
+    dhoro bodlano h2: songkhya = 0;
+    onirapod { h1 = poro8(lekha_thikana(hexd), c / 16); }
+    onirapod { h2 = poro8(lekha_thikana(hexd), c % 16); }
+    dhoro a: songkhya = addbyte(out, h1);
+    dhoro b: songkhya = addbyte(out, h2);
+    i = i + 1;
+  }
+  ferot 0;
+}
+// trim spaces/tabs only (spec), bounds within [lo, hi)
+kaj trim_lo(s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = lo;
+  jotokkhon i < hi {
+    dhoro c: songkhya = nijlekha_bait_e(s, i);
+    jodi c == 32 { i = i + 1; }
+    nahole jodi c == 9 { i = i + 1; }
+    nahole { thamo; }
+  }
+  ferot i;
+}
+kaj trim_hi(s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = hi;
+  jotokkhon i > lo {
+    dhoro c: songkhya = nijlekha_bait_e(s, i - 1);
+    jodi c == 32 { i = i - 1; }
+    nahole jodi c == 9 { i = i - 1; }
+    nahole { thamo; }
+  }
+  ferot i;
+}
+kaj starts_lit(s: &nijlekha, lo: songkhya, t: &lekha) -> bul {
+  jodi lo + t.doirgho() > nijlekha_doirgho(s) { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < t.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(t), i); }
+    jodi nijlekha_bait_e(s, lo + i) != c { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj slice_eq_lit(s: &nijlekha, lo: songkhya, hi: songkhya, t: &lekha) -> bul {
+  jodi hi - lo != t.doirgho() { ferot mittha; }
+  ferot starts_lit(s, lo, t);
+}
+kaj find_byte(s: &nijlekha, lo: songkhya, hi: songkhya, b: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = lo;
+  jotokkhon i < hi {
+    jodi nijlekha_bait_e(s, i) == b { ferot i; }
+    i = i + 1;
+  }
+  ferot 0 - 1;
+}
+kaj sub_text(s: &nijlekha, lo: songkhya, hi: songkhya) -> nijlekha {
+  dhoro bodlano r: nijlekha = notun();
+  dhoro a: songkhya = addslice(&bodlano r, s, lo, hi);
+  ferot r;
+}
+kaj flag01(out: &bodlano nijlekha, flags: songkhya, bit: songkhya) -> songkhya {
+  jodi (flags & bit) != 0 { ferot add(out, "1"); }
+  ferot add(out, "0");
+}
+kaj vis_name(out: &bodlano nijlekha, vis: songkhya) -> songkhya {
+  jodi vis == SYN_VIS_PUBLIC { ferot add(out, "public"); }
+  jodi vis == SYN_VIS_RESTRICTED { ferot add(out, "restricted"); }
+  ferot add(out, "inherited");
+}
+kaj delim_name(out: &bodlano nijlekha, delim: songkhya) -> songkhya {
+  jodi delim == SYN_DELIM_PAREN { ferot add(out, "paren"); }
+  jodi delim == SYN_DELIM_BRACKET { ferot add(out, "bracket"); }
+  jodi delim == SYN_DELIM_BRACE { ferot add(out, "brace"); }
+  ferot add(out, "none");
+}
+// name text or "-" when empty
+kaj name_or_dash(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
+  jodi nijlekha_doirgho(s) == 0 { ferot add(out, "-"); }
+  ferot addn(out, s);
+}
+// lifetime text, ensuring the leading quote (accessors
+// already include it; this only guards the spec rule)
+kaj lifetime_or_dash(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
+  jodi nijlekha_doirgho(s) == 0 { ferot add(out, "-"); }
+  jodi nijlekha_bait_e(s, 0) != 39 {
+    dhoro q: songkhya = add(out, "'");
+  }
+  ferot addn(out, s);
+}
+
+// ---------- tokens ----------
+kaj dump_stream(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < ts.len() {
+    dhoro kind: songkhya = ts.token_kind(i);
+    dhoro bodlano text: nijlekha = notun();
+    dhoro ok: bul = ts.token_text(i, &bodlano text);
+    jodi kind == SYN_TOK_IDENT {
+      dhoro a: songkhya = ln(out, depth);
+      dhoro b: songkhya = add(out, "I ");
+      dhoro c: songkhya = addn(out, &text);
+      dhoro d: songkhya = nl(out);
+    } nahole jodi kind == SYN_TOK_LIFETIME {
+      dhoro a2: songkhya = ln(out, depth);
+      dhoro b2: songkhya = add(out, "L ");
+      dhoro c2: songkhya = addn(out, &text);
+      dhoro d2: songkhya = nl(out);
+    } nahole jodi kind == SYN_TOK_PUNCT {
+      // one P line per punct char (proc-macro2 Punct shape)
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < nijlekha_doirgho(&text) {
+        dhoro a3: songkhya = ln(out, depth);
+        dhoro b3: songkhya = add(out, "P ");
+        dhoro c3: songkhya = addbyte(out, nijlekha_bait_e(&text, j));
+        dhoro d3: songkhya = nl(out);
+        j = j + 1;
+      }
+    } nahole jodi kind == SYN_TOK_LITERAL {
+      dhoro a4: songkhya = ln(out, depth);
+      dhoro b4: songkhya = add(out, "T ");
+      dhoro c4: songkhya = addn(out, &text);
+      dhoro d4: songkhya = nl(out);
+    } nahole jodi kind == SYN_TOK_DOC {
+      dhoro lo: songkhya = trim_lo(&text, 0, nijlekha_doirgho(&text));
+      dhoro hi: songkhya = trim_hi(&text, lo, nijlekha_doirgho(&text));
+      dhoro a5: songkhya = ln(out, depth);
+      dhoro b5: songkhya = add(out, "D ");
+      dhoro c5: songkhya = addnum(out, ts.token_extra(i));
+      dhoro d5: songkhya = add(out, " ");
+      dhoro e5: songkhya = hexslice(out, &text, lo, hi);
+      dhoro f5: songkhya = nl(out);
+    } nahole jodi kind == SYN_TOK_GROUP {
+      dhoro a6: songkhya = ln(out, depth);
+      dhoro b6: songkhya = add(out, "G ");
+      dhoro c6: songkhya = delim_name(out, ts.token_extra(i));
+      dhoro d6: songkhya = nl(out);
+      dhoro bodlano inner: TokenStream = ts.group_stream(i);
+      dhoro e6: songkhya = dump_stream(out, depth + 1, &inner);
+      dhoro f6: songkhya = line1(out, depth, "/G");
+    } nahole {
+      dhoro a7: songkhya = line1(out, depth, "?");
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+// retokenize a text slice and dump its token lines
+kaj dump_tokens_text(out: &bodlano nijlekha, depth: songkhya, s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya {
+  dhoro bodlano sub: nijlekha = sub_text(s, lo, hi);
+  dhoro view: &lekha = nijlekha_lekha(&sub);
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano ts: TokenStream = syn_tokenize(view, &bodlano err);
+  jodi err.is_ok() == mittha {
+    ferot line1(out, depth, "TOKEN_ERROR");
+  }
+  ferot dump_stream(out, depth, &ts);
+}
+kaj dump_bound_text(out: &bodlano nijlekha, depth: songkhya, text: &nijlekha) -> songkhya {
+  dhoro a: songkhya = line1(out, depth, "BOUND");
+  ferot dump_tokens_text(out, depth + 1, text, 0, nijlekha_doirgho(text));
+}
+// macro body: text includes the outer delimiter pair
+// (range_text of the group token); strip it, name the delim
+kaj dump_macro_text(out: &bodlano nijlekha, depth: songkhya, text: &nijlekha) -> songkhya {
+  dhoro n: songkhya = nijlekha_doirgho(text);
+  dhoro bodlano delim: songkhya = SYN_DELIM_NONE;
+  dhoro bodlano lo: songkhya = 0;
+  dhoro bodlano hi: songkhya = n;
+  jodi n >= 2 {
+    dhoro first: songkhya = nijlekha_bait_e(text, 0);
+    dhoro last: songkhya = nijlekha_bait_e(text, n - 1);
+    jodi first == 40 { jodi last == 41 { delim = SYN_DELIM_PAREN; lo = 1; hi = n - 1; } }
+    jodi first == 91 { jodi last == 93 { delim = SYN_DELIM_BRACKET; lo = 1; hi = n - 1; } }
+    jodi first == 123 { jodi last == 125 { delim = SYN_DELIM_BRACE; lo = 1; hi = n - 1; } }
+  }
+  dhoro a: songkhya = ln(out, depth);
+  dhoro b: songkhya = add(out, "MACRO ");
+  dhoro c: songkhya = delim_name(out, delim);
+  dhoro d: songkhya = nl(out);
+  ferot dump_tokens_text(out, depth + 1, text, lo, hi);
+}
+// GAP: SynPat/SynStmt macro have no macro_tokens accessor;
+// recover "<delim>...<delim>" from to_string by stripping
+// the printed path and the bang.
+kaj dump_macro_printed(out: &bodlano nijlekha, depth: songkhya, whole: &nijlekha, path: &SynPath) -> songkhya {
+  dhoro bodlano ptext: nijlekha = notun();
+  dhoro pr: songkhya = path.to_string(&bodlano ptext);
+  dhoro plen: songkhya = nijlekha_doirgho(&ptext);
+  dhoro bodlano lo: songkhya = 0;
+  jodi plen > 0 {
+    jodi nijlekha_doirgho(whole) > plen {
+      jodi nijlekha_bait_e(whole, plen) == 33 {
+        dhoro bodlano same: songkhya = 1;
+        dhoro bodlano i: songkhya = 0;
+        jotokkhon i < plen {
+          jodi nijlekha_bait_e(whole, i) != nijlekha_bait_e(&ptext, i) { same = 0; }
+          i = i + 1;
+        }
+        jodi same == 1 { lo = plen + 1; }
+      }
+    }
+  }
+  dhoro bodlano rest: nijlekha = sub_text(whole, lo, nijlekha_doirgho(whole));
+  ferot dump_macro_text(out, depth, &rest);
+}
+
+// ---------- literals ----------
+kaj lit_kind_name(out: &bodlano nijlekha, kind: songkhya) -> songkhya {
+  // syn Lit variant names; raw strings are Lit::Str upstream
+  jodi kind == SYN_LIT_STR { ferot add(out, "Str"); }
+  jodi kind == SYN_LIT_RAW_STR { ferot add(out, "Str"); }
+  jodi kind == SYN_LIT_BYTE_STR { ferot add(out, "ByteStr"); }
+  jodi kind == SYN_LIT_C_STR { ferot add(out, "CStr"); }
+  jodi kind == SYN_LIT_CHAR { ferot add(out, "Char"); }
+  jodi kind == SYN_LIT_BYTE { ferot add(out, "Byte"); }
+  jodi kind == SYN_LIT_INT { ferot add(out, "Int"); }
+  jodi kind == SYN_LIT_FLOAT { ferot add(out, "Float"); }
+  jodi kind == SYN_LIT_BOOL { ferot add(out, "Bool"); }
+  ferot add(out, "Verbatim");
+}
+kaj dump_lit(out: &bodlano nijlekha, depth: songkhya, lit: &SynLit) -> songkhya {
+  jodi lit.is_empty() {
+    ferot line1(out, depth, "LIT Verbatim suffix=- value=ERROR");
+  }
+  dhoro kind: songkhya = lit.kind();
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano sfx: nijlekha = notun();
+  dhoro sok: bul = lit.suffix(&bodlano sfx, &bodlano err);
+  dhoro a: songkhya = ln(out, depth);
+  dhoro b: songkhya = add(out, "LIT ");
+  dhoro c: songkhya = lit_kind_name(out, kind);
+  dhoro d: songkhya = add(out, " suffix=");
+  jodi sok == mittha {
+    dhoro d2: songkhya = add(out, "-");
+  } nahole {
+    dhoro d3: songkhya = name_or_dash(out, &sfx);
+  }
+  dhoro e: songkhya = add(out, " value=");
+  dhoro bodlano val: nijlekha = notun();
+  dhoro bodlano verr: SynError = syn_error_notun();
+  jodi kind == SYN_LIT_STR {
+    dhoro ok: bul = lit.value_string(&bodlano val, &bodlano verr);
+    jodi ok { dhoro h: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h2: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_RAW_STR {
+    dhoro ok2: bul = lit.value_string(&bodlano val, &bodlano verr);
+    jodi ok2 { dhoro h3: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h4: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_C_STR {
+    dhoro ok3: bul = lit.value_string(&bodlano val, &bodlano verr);
+    jodi ok3 { dhoro h5: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h6: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_CHAR {
+    dhoro ok4: bul = lit.value_string(&bodlano val, &bodlano verr);
+    jodi ok4 { dhoro h7: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h8: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_BYTE_STR {
+    dhoro ok5: bul = lit.value_bytes(&bodlano val, &bodlano verr);
+    jodi ok5 { dhoro h9: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h10: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_BYTE {
+    dhoro ok6: bul = lit.value_bytes(&bodlano val, &bodlano verr);
+    jodi ok6 { dhoro h11: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val)); }
+    nahole { dhoro h12: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_INT {
+    dhoro ok7: bul = lit.base10_digits(&bodlano val, &bodlano verr);
+    jodi ok7 { dhoro h13: songkhya = addn(out, &val); }
+    nahole { dhoro h14: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_FLOAT {
+    dhoro ok8: bul = lit.base10_digits(&bodlano val, &bodlano verr);
+    jodi ok8 { dhoro h15: songkhya = addn(out, &val); }
+    nahole { dhoro h16: songkhya = add(out, "ERROR"); }
+  } nahole jodi kind == SYN_LIT_BOOL {
+    dhoro bv: bul = lit.value_bool(&bodlano verr);
+    jodi verr.is_ok() == mittha {
+      dhoro h17: songkhya = add(out, "ERROR");
+    } nahole jodi bv {
+      dhoro h18: songkhya = add(out, "true");
+    } nahole {
+      dhoro h19: songkhya = add(out, "false");
+    }
+  } nahole {
+    // Verbatim: value is the repr text, hex encoded
+    dhoro ok9: bul = lit.text(&bodlano val);
+    dhoro h20: songkhya = hexslice(out, &val, 0, nijlekha_doirgho(&val));
+  }
+  ferot nl(out);
+}
