@@ -115,8 +115,7 @@ kaj dump_member(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, i: song
   dhoro mk: songkhya = item.member_kind(i);
   dhoro bodlano name: nijlekha = notun();
   dhoro nok: bul = item.member_name(i, &bodlano name);
-  dhoro a: songkhya = ln(out, depth);
-  dhoro b: songkhya = add(out, "MEMBER ");
+  dhoro a: songkhya = begin1(out, depth, "MEMBER ");
   dhoro c: songkhya = member_kind_name(out, mk);
   dhoro d: songkhya = add(out, " name=");
   dhoro e: songkhya = name_or_dash(out, &name);
@@ -266,12 +265,7 @@ kaj dump_fn_input(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, i: so
         k = k + 1;
       }
     }
-    dhoro a: songkhya = ln(out, depth);
-    dhoro b: songkhya = add(out, "INPUT receiver ref=");
-    dhoro c: songkhya = addnum(out, is_ref);
-    dhoro d: songkhya = add(out, " mut=");
-    dhoro e: songkhya = addnum(out, is_mut);
-    dhoro f: songkhya = add(out, " lifetime=");
+    dhoro a: songkhya = begin2n(out, depth, "INPUT receiver ref=", is_ref, " mut=", is_mut, " lifetime=");
     jodi lt_hi > lt_lo {
       dhoro g: songkhya = addslice(out, &text, lt_lo, lt_hi);
     } nahole {
@@ -294,10 +288,7 @@ kaj dump_fn_input(out: &bodlano nijlekha, depth: songkhya, item: &SynItem, i: so
     dhoro bodlano iname: nijlekha = notun();
     dhoro inok: bul = item.input_name(i, &bodlano iname);
     jodi nijlekha_doirgho(&iname) > 0 {
-      dhoro p2: songkhya = ln(out, depth + 1);
-      dhoro p3: songkhya = add(out, "NAME ");
-      dhoro p4: songkhya = addn(out, &iname);
-      dhoro p5: songkhya = nl(out);
+      dhoro p2: songkhya = emit2s(out, depth + 1, "NAME ", &iname);
     }
   }
   dhoro bodlano ity: SynType = item.input_type(i);
@@ -314,8 +305,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
   dhoro kok: bul = syn_item_kind_name(kind, &bodlano kname);
   dhoro bodlano name: nijlekha = notun();
   dhoro nok: bul = item.name(&bodlano name);
-  dhoro a: songkhya = ln(out, depth);
-  dhoro b: songkhya = add(out, "ITEM ");
+  dhoro a: songkhya = begin1(out, depth, "ITEM ");
   jodi kok {
     dhoro b2: songkhya = addn(out, &kname);
   } nahole {
@@ -345,8 +335,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
   dhoro bodlano extra: nijlekha = notun();
   dhoro eok: bul = item.extra(&bodlano extra);
   jodi kind == SYN_ITEM_USE {
-    dhoro u1: songkhya = ln(out, depth + 1);
-    dhoro u2: songkhya = add(out, "USE leading=");
+    dhoro u1: songkhya = begin1(out, depth + 1, "USE leading=");
     jodi item.use_leading_colon() {
       dhoro u3: songkhya = add(out, "1");
     } nahole {
@@ -363,12 +352,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
         dhoro fpok: bul = tree.flatten_path(i, &bodlano fpath);
         dhoro bodlano fren: nijlekha = notun();
         dhoro frokk: bul = tree.flatten_rename(i, &bodlano fren);
-        dhoro u7: songkhya = ln(out, depth + 2);
-        dhoro u8: songkhya = add(out, "FLAT ");
-        dhoro u9: songkhya = name_or_dash(out, &fpath);
-        dhoro u10: songkhya = add(out, " rename=");
-        dhoro u11: songkhya = name_or_dash(out, &fren);
-        dhoro u12: songkhya = nl(out);
+        dhoro u7: songkhya = emit2dd(out, depth + 2, "FLAT ", &fpath, " rename=", &fren);
         i = i + 1;
       }
     }
@@ -398,12 +382,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     jotokkhon i3 < item.member_count() {
       dhoro bodlano mname: nijlekha = notun();
       dhoro mnok: bul = item.member_name(i3, &bodlano mname);
-      dhoro s1: songkhya = ln(out, depth + 1);
-      dhoro s2: songkhya = add(out, "MEMBER Field name=");
-      dhoro s3: songkhya = name_or_dash(out, &mname);
-      dhoro s4: songkhya = add(out, " vis=");
-      dhoro s5: songkhya = vis_name(out, item.member_vis(i3));
-      dhoro s6: songkhya = nl(out);
+      dhoro s1: songkhya = emitnv(out, depth + 1, "MEMBER Field name=", &mname, " vis=", item.member_vis(i3));
       dhoro bodlano mty: SynType = item.member_type_node(i3);
       dhoro bodlano mtext: nijlekha = notun();
       dhoro mtok: bul = item.member_type(i3, &bodlano mtext);
@@ -415,12 +394,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     jotokkhon i4 < item.member_count() {
       dhoro bodlano mname2: nijlekha = notun();
       dhoro mnok2: bul = item.member_name(i4, &bodlano mname2);
-      dhoro s8: songkhya = ln(out, depth + 1);
-      dhoro s9: songkhya = add(out, "MEMBER Field name=");
-      dhoro s10: songkhya = name_or_dash(out, &mname2);
-      dhoro s11: songkhya = add(out, " vis=");
-      dhoro s12: songkhya = vis_name(out, item.member_vis(i4));
-      dhoro s13: songkhya = nl(out);
+      dhoro s8: songkhya = emitnv(out, depth + 1, "MEMBER Field name=", &mname2, " vis=", item.member_vis(i4));
       dhoro bodlano mty2: SynType = item.member_type_node(i4);
       dhoro bodlano mtext2: nijlekha = notun();
       dhoro mtok2: bul = item.member_type(i4, &bodlano mtext2);
@@ -432,22 +406,13 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     jotokkhon i5 < item.member_count() {
       dhoro bodlano vname: nijlekha = notun();
       dhoro vnok: bul = item.member_name(i5, &bodlano vname);
-      dhoro v1: songkhya = ln(out, depth + 1);
-      dhoro v2: songkhya = add(out, "MEMBER Variant name=");
-      dhoro v3: songkhya = name_or_dash(out, &vname);
-      dhoro v4: songkhya = add(out, " vis=");
-      dhoro v5: songkhya = vis_name(out, item.member_vis(i5));
-      dhoro v6: songkhya = nl(out);
+      dhoro v1: songkhya = emitnv(out, depth + 1, "MEMBER Variant name=", &vname, " vis=", item.member_vis(i5));
       jodi item.variant_field_count(i5) > 0 {
         dhoro bodlano j: songkhya = 0;
         jotokkhon j < item.variant_field_count(i5) {
           dhoro bodlano fname: nijlekha = notun();
           dhoro fnok: bul = item.variant_field_name(i5, j, &bodlano fname);
-          dhoro v7: songkhya = ln(out, depth + 2);
-          dhoro v8: songkhya = add(out, "MEMBER Field name=");
-          dhoro v9: songkhya = name_or_dash(out, &fname);
-          dhoro v10: songkhya = add(out, " vis=inherited");
-          dhoro v11: songkhya = nl(out);
+          dhoro v7: songkhya = emit3d(out, depth + 2, "MEMBER Field name=", &fname, " vis=inherited");
           dhoro bodlano fty: SynType = item.variant_field_type_node(i5, j);
           dhoro bodlano ftext: nijlekha = notun();
           dhoro ftok: bul = item.variant_field_type(i5, j, &bodlano ftext);
@@ -574,18 +539,14 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     // macro_rules: detail = inner body, count1 = delim.
     // GAP: `macro name() {}` and macro invocation items
     // keep detail = last group / whole text, count1 = 0.
-    dhoro m2: songkhya = ln(out, depth + 1);
-    dhoro m3: songkhya = add(out, "MACRO ");
-    dhoro m4: songkhya = delim_name(out, item.count1());
-    dhoro m5: songkhya = nl(out);
+    dhoro m2: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
     dhoro m6: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
   } nahole jodi kind == SYN_ITEM_EXTERN_CRATE {
     dhoro dn: songkhya = nijlekha_doirgho(&detail);
     dhoro bodlano lo: songkhya = trim_lo(&detail, 0, dn);
     dhoro hi: songkhya = trim_hi(&detail, lo, dn);
     jodi starts_lit(&detail, lo, "as ") { lo = trim_lo(&detail, lo + 3, hi); }
-    dhoro x1: songkhya = ln(out, depth + 1);
-    dhoro x2: songkhya = add(out, "RENAME ");
+    dhoro x1: songkhya = begin1(out, depth + 1, "RENAME ");
     jodi hi > lo {
       dhoro x3: songkhya = addslice(out, &detail, lo, hi);
     } nahole {
@@ -593,8 +554,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     }
     dhoro x5: songkhya = nl(out);
   } nahole jodi kind == SYN_ITEM_FOREIGN_MOD {
-    dhoro x6: songkhya = ln(out, depth + 1);
-    dhoro x7: songkhya = add(out, "ABI ");
+    dhoro x6: songkhya = begin1(out, depth + 1, "ABI ");
     jodi nijlekha_doirgho(&detail) == 0 {
       dhoro x8: songkhya = add(out, "-");
     } nahole {

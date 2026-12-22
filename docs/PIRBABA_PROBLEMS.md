@@ -165,4 +165,24 @@ DIFF-RESULTS-PENDING
   depth + 1, ref_addr(&item))` inside `onirapod`
   (code + env + 3 args; `ref_addr(out)` /
   `ref_addr(&item)` follow std/crypto.prr usage).
-  CI verdict pending.
+- Raw-callback outcome: segfaulted again (CI run
+  51030375363, exit 139 at the syn-dump build) once the
+  checks passed -- so the callback form was not the
+  trigger; total program/codegen size is (dump total
+  ~2,330 lines + syn lib; the cases binary, lib +
+  ~1,413-line test file, compiles). Shrink now applied:
+  emit/begin helpers in dump_core.prr collapse every
+  `ln + add/... + nl` header sequence (and `ln + add`
+  prefixes before control flow) into one call, output
+  byte-identical: 57 sequences collapsed, dump total
+  2,331 -> 2,204 lines (dump_core 358 -> 371 with the
+  helpers, dump_expr 1,234 -> 1,134, main 739 -> 699).
+  Note the assumed pure `add`-only sequences barely
+  exist -- real headers mix flag01/name_or_dash/
+  vis_name/delim_name/hexslice, so the helpers match
+  those shapes (emitf/emit2d/emitnv/...); emit1..emit4/
+  emit2n are defined but have no call sites yet. The
+  ~1,500-line target is not reachable by this collapse
+  alone: what remains is dump logic statements
+  (~1,030 `dhoro` bindings), control structure and
+  comments, not header verbosity. CI verdict pending.

@@ -158,6 +158,39 @@ kaj lifetime_or_dash(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
   ferot addn(out, s);
 }
 
+// ---------- emit helpers (SY1 shrink) ----------
+// One call per header line: ln + parts + nl (emit*), or
+// ln + parts with control flow after (begin*). Output is
+// byte-identical to the sequences they replace; they exist
+// only to cut call/statement count in the dump modules
+// (compiler segfaults building the larger form, SY1).
+// emit1..emit4/emit2n have no call sites yet: no pure
+// add-only header sequences exist in the dump today.
+kaj emit1(out: &bodlano nijlekha, depth: songkhya, a: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); ferot nl(out); }
+kaj emit2(out: &bodlano nijlekha, depth: songkhya, a: &lekha, b: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = add(out, b); ferot nl(out); }
+kaj emit3(out: &bodlano nijlekha, depth: songkhya, a: &lekha, b: &lekha, c: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = add(out, b); dhoro w: songkhya = add(out, c); ferot nl(out); }
+kaj emit4(out: &bodlano nijlekha, depth: songkhya, a: &lekha, b: &lekha, c: &lekha, d: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = add(out, b); dhoro w: songkhya = add(out, c); dhoro v: songkhya = add(out, d); ferot nl(out); }
+kaj emitn(out: &bodlano nijlekha, depth: songkhya, a: &lekha, n: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = addnum(out, n); ferot nl(out); }
+kaj emit2n(out: &bodlano nijlekha, depth: songkhya, a: &lekha, b: &lekha, n: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = add(out, b); dhoro w: songkhya = addnum(out, n); ferot nl(out); }
+kaj emit2s(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = addn(out, s); ferot nl(out); }
+kaj emit2d(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); ferot nl(out); }
+kaj emit3d(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, b: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); dhoro w: songkhya = add(out, b); ferot nl(out); }
+kaj emit2dd(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, b: &lekha, t: &nijlekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); dhoro w: songkhya = add(out, b); dhoro v: songkhya = name_or_dash(out, t); ferot nl(out); }
+kaj emitdn(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, b: &lekha, n: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); dhoro w: songkhya = add(out, b); dhoro v: songkhya = addnum(out, n); ferot nl(out); }
+kaj emitnv(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, b: &lekha, vis: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); dhoro w: songkhya = add(out, b); dhoro v: songkhya = vis_name(out, vis); ferot nl(out); }
+kaj emitf(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya, bit: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = flag01(out, flags, bit); ferot nl(out); }
+kaj emit2f(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya, bit: songkhya, b: &lekha, bit2: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = flag01(out, flags, bit); dhoro w: songkhya = add(out, b); dhoro v: songkhya = flag01(out, flags, bit2); ferot nl(out); }
+kaj emit3f(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya, bit: songkhya, b: &lekha, bit2: songkhya, c: &lekha, bit3: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = flag01(out, flags, bit); dhoro w: songkhya = add(out, b); dhoro v: songkhya = flag01(out, flags, bit2); dhoro u: songkhya = add(out, c); dhoro t: songkhya = flag01(out, flags, bit3); ferot nl(out); }
+kaj emitflife(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya, bit: songkhya, b: &lekha, s: &nijlekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = flag01(out, flags, bit); dhoro w: songkhya = add(out, b); dhoro v: songkhya = lifetime_or_dash(out, s); ferot nl(out); }
+kaj emitlife(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = lifetime_or_dash(out, s); ferot nl(out); }
+kaj emitdelim(out: &bodlano nijlekha, depth: songkhya, a: &lekha, delim: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = delim_name(out, delim); ferot nl(out); }
+kaj emithex(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, lo: songkhya, hi: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = hexslice(out, s, lo, hi); ferot nl(out); }
+kaj emitbyte(out: &bodlano nijlekha, depth: songkhya, a: &lekha, b: songkhya) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = addbyte(out, b); ferot nl(out); }
+kaj begin1(out: &bodlano nijlekha, depth: songkhya, a: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); ferot add(out, a); }
+kaj begin2d(out: &bodlano nijlekha, depth: songkhya, a: &lekha, s: &nijlekha, b: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = name_or_dash(out, s); ferot add(out, b); }
+kaj begin2f(out: &bodlano nijlekha, depth: songkhya, a: &lekha, flags: songkhya, bit: songkhya, b: &lekha, bit2: songkhya, c: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = flag01(out, flags, bit); dhoro w: songkhya = add(out, b); dhoro v: songkhya = flag01(out, flags, bit2); ferot add(out, c); }
+kaj begin2n(out: &bodlano nijlekha, depth: songkhya, a: &lekha, n: songkhya, b: &lekha, n2: songkhya, c: &lekha) -> songkhya { dhoro x: songkhya = ln(out, depth); dhoro y: songkhya = add(out, a); dhoro z: songkhya = addnum(out, n); dhoro w: songkhya = add(out, b); dhoro v: songkhya = addnum(out, n2); ferot add(out, c); }
+
 // ---------- tokens ----------
 kaj dump_stream(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream) -> songkhya {
   dhoro bodlano i: songkhya = 0;
@@ -166,44 +199,28 @@ kaj dump_stream(out: &bodlano nijlekha, depth: songkhya, ts: &TokenStream) -> so
     dhoro bodlano text: nijlekha = notun();
     dhoro ok: bul = ts.token_text(i, &bodlano text);
     jodi kind == SYN_TOK_IDENT {
-      dhoro a: songkhya = ln(out, depth);
-      dhoro b: songkhya = add(out, "I ");
-      dhoro c: songkhya = addn(out, &text);
-      dhoro d: songkhya = nl(out);
+      dhoro a: songkhya = emit2s(out, depth, "I ", &text);
     } nahole jodi kind == SYN_TOK_LIFETIME {
-      dhoro a2: songkhya = ln(out, depth);
-      dhoro b2: songkhya = add(out, "L ");
-      dhoro c2: songkhya = addn(out, &text);
-      dhoro d2: songkhya = nl(out);
+      dhoro a2: songkhya = emit2s(out, depth, "L ", &text);
     } nahole jodi kind == SYN_TOK_PUNCT {
       // one P line per punct char (proc-macro2 Punct shape)
       dhoro bodlano j: songkhya = 0;
       jotokkhon j < nijlekha_doirgho(&text) {
-        dhoro a3: songkhya = ln(out, depth);
-        dhoro b3: songkhya = add(out, "P ");
-        dhoro c3: songkhya = addbyte(out, nijlekha_bait_e(&text, j));
-        dhoro d3: songkhya = nl(out);
+        dhoro a3: songkhya = emitbyte(out, depth, "P ", nijlekha_bait_e(&text, j));
         j = j + 1;
       }
     } nahole jodi kind == SYN_TOK_LITERAL {
-      dhoro a4: songkhya = ln(out, depth);
-      dhoro b4: songkhya = add(out, "T ");
-      dhoro c4: songkhya = addn(out, &text);
-      dhoro d4: songkhya = nl(out);
+      dhoro a4: songkhya = emit2s(out, depth, "T ", &text);
     } nahole jodi kind == SYN_TOK_DOC {
       dhoro lo: songkhya = trim_lo(&text, 0, nijlekha_doirgho(&text));
       dhoro hi: songkhya = trim_hi(&text, lo, nijlekha_doirgho(&text));
-      dhoro a5: songkhya = ln(out, depth);
-      dhoro b5: songkhya = add(out, "D ");
+      dhoro a5: songkhya = begin1(out, depth, "D ");
       dhoro c5: songkhya = addnum(out, ts.token_extra(i));
       dhoro d5: songkhya = add(out, " ");
       dhoro e5: songkhya = hexslice(out, &text, lo, hi);
       dhoro f5: songkhya = nl(out);
     } nahole jodi kind == SYN_TOK_GROUP {
-      dhoro a6: songkhya = ln(out, depth);
-      dhoro b6: songkhya = add(out, "G ");
-      dhoro c6: songkhya = delim_name(out, ts.token_extra(i));
-      dhoro d6: songkhya = nl(out);
+      dhoro a6: songkhya = emitdelim(out, depth, "G ", ts.token_extra(i));
       dhoro bodlano inner: TokenStream = ts.group_stream(i);
       dhoro e6: songkhya = dump_stream(out, depth + 1, &inner);
       dhoro f6: songkhya = line1(out, depth, "/G");
@@ -243,10 +260,7 @@ kaj dump_macro_text(out: &bodlano nijlekha, depth: songkhya, text: &nijlekha) ->
     jodi first == 91 { jodi last == 93 { delim = SYN_DELIM_BRACKET; lo = 1; hi = n - 1; } }
     jodi first == 123 { jodi last == 125 { delim = SYN_DELIM_BRACE; lo = 1; hi = n - 1; } }
   }
-  dhoro a: songkhya = ln(out, depth);
-  dhoro b: songkhya = add(out, "MACRO ");
-  dhoro c: songkhya = delim_name(out, delim);
-  dhoro d: songkhya = nl(out);
+  dhoro a: songkhya = emitdelim(out, depth, "MACRO ", delim);
   ferot dump_tokens_text(out, depth + 1, text, lo, hi);
 }
 // GAP: SynPat/SynStmt macro have no macro_tokens accessor;
@@ -296,8 +310,7 @@ kaj dump_lit(out: &bodlano nijlekha, depth: songkhya, lit: &SynLit) -> songkhya 
   dhoro bodlano err: SynError = syn_error_notun();
   dhoro bodlano sfx: nijlekha = notun();
   dhoro sok: bul = lit.suffix(&bodlano sfx, &bodlano err);
-  dhoro a: songkhya = ln(out, depth);
-  dhoro b: songkhya = add(out, "LIT ");
+  dhoro a: songkhya = begin1(out, depth, "LIT ");
   dhoro c: songkhya = lit_kind_name(out, kind);
   dhoro d: songkhya = add(out, " suffix=");
   jodi sok == mittha {
