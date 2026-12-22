@@ -1062,8 +1062,8 @@ kaj mul() -> songkhya {
   dhoro zi23: songkhya = nijlekha_khali(&bodlano out);
   dhoro arrp: songkhya = arrty.to_string(&bodlano out);
   total = total + 1; pass = pass + eq_text("array len print", &out, "[u8; N + 1]");
-  dhoro bodlano cgty: SynType = syn_parse_type("Foo<{1 + 2}>", &bodlano err);
-  dhoro bodlano cgpath: SynPath = cgty.path();
+  dhoro bodlano cgpath: SynPath = syn_parse_path("Foo<{1 + 2}>", &bodlano err);
+  total = total + 1; pass = pass + eq_num("const generic arg kind", cgpath.arg_kind(0, 0), SYN_GARG_CONST);
   dhoro bodlano cgexpr: SynExpr = cgpath.arg_expr(0, 0);
   total = total + 1; pass = pass + eq_num("const generic arg expr kind", cgexpr.kind(), SYN_EXPR_BLOCK);
   dhoro zi24: songkhya = nijlekha_khali(&bodlano out);
