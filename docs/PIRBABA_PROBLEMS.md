@@ -96,9 +96,9 @@ DIFF-RESULTS-PENDING
   (CI run 51028625826) -- a circular import of the
   entry module does not make its functions visible for
   mutual recursion, at least on 0.12.0.
-- Workaround now being tried: item/member/fn-input
-  dumpers merged into dump_expr.prr (so dump_stmt and
-  dump_item are in one module; main.prr keeps only the
+- Merge outcome: item/member/fn-input dumpers merged
+  into dump_expr.prr (so dump_stmt and dump_item were
+  in one module, 1,798 lines; main.prr kept only the
   header comment, imports and the `mul` entry), plus
   lean imports for CL36 method-cap hygiene (dump_core
   and dump_expr import only alloc/string/syn, dump_expr
@@ -106,4 +106,19 @@ DIFF-RESULTS-PENDING
   env/syn plus both dump modules; vec/unicode/fs/
   process dropped everywhere, io/file/env dropped from
   core/expr after grep showed no direct identifier use
-  there). Code otherwise identical. CI verdict pending.
+  there). The merged 1,798-line module segfaulted
+  again (CI run 51029051113), so per-file size around
+  ~1.8k lines still triggers it even with lean imports.
+- Workaround now being tried: back to the 3-module
+  split (dump_core.prr 358 lines / dump_expr.prr
+  1,227 / main.prr 721, item dumpers in main), with
+  the stmt->item cycle broken by a function-pointer
+  callback instead of a circular import: dump_stmt
+  calls an `item_fn: kaj(&bodlano nijlekha, songkhya,
+  &SynItem) -> songkhya` parameter, threaded through
+  every dump_expr function that can reach dump_stmt
+  (dump_path, dump_type, dump_type_or_text,
+  dump_generics, dump_expr, dump_pat, dump_stmt,
+  dump_block, dump_attr); main passes its own
+  dump_item as that callback. Lean imports kept.
+  Code otherwise identical. CI verdict pending.
