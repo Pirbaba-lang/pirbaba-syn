@@ -806,10 +806,19 @@ kaj sy_lex_number(lx: songkhya) -> songkhya {
     dhoro d2: songkhya = sy_lx_bump(lx);
     jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d3: songkhya = sy_lx_bump(lx); }
   }
-  // fraction: '.' only when a digit follows (not `1..2`,
-  // not `1.method()`)
+  // fraction: '.' when a digit follows, or trailing dot
+  // (`2.` / `2.e3` are floats; not `1..2`, not `1.method()`)
   jodi sy_lx_peek(lx, 0) == 46 {
-    jodi sy_is_digit(sy_lx_peek(lx, 1)) {
+    dhoro bodlano frac: songkhya = 0;
+    jodi sy_is_digit(sy_lx_peek(lx, 1)) { frac = 1; }
+    jodi sy_lx_peek(lx, 1) != 46 {
+      jodi sy_is_ident_start(sy_lx_peek(lx, 1)) == mittha { frac = 1; }
+      jodi sy_lx_peek(lx, 1) == 101 { jodi sy_is_digit(sy_lx_peek(lx, 2)) { frac = 1; } }
+      jodi sy_lx_peek(lx, 1) == 69 { jodi sy_is_digit(sy_lx_peek(lx, 2)) { frac = 1; } }
+      jodi sy_lx_peek(lx, 2) == 43 { jodi sy_is_digit(sy_lx_peek(lx, 3)) { jodi sy_lx_peek(lx, 1) == 101 { frac = 1; } } }
+      jodi sy_lx_peek(lx, 2) == 45 { jodi sy_is_digit(sy_lx_peek(lx, 3)) { jodi sy_lx_peek(lx, 1) == 101 { frac = 1; } } }
+    }
+    jodi frac == 1 {
       is_float = 1;
       dhoro d4: songkhya = sy_lx_bump(lx);
       jotokkhon sy_is_digit(sy_lx_peek(lx, 0)) { dhoro d5: songkhya = sy_lx_bump(lx); }
@@ -1491,9 +1500,18 @@ kaj sy_range_text(stream: songkhya, a: songkhya, b: songkhya, buf: songkhya, pid
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
   dhoro bodlano i: songkhya = a;
+  dhoro bodlano prev_doc: songkhya = 0;
   jotokkhon i < b {
-    jodi i > a { dhoro sp: songkhya = sy_jog(&bodlano out, " "); }
+    // doc tokens print as `/// body`: the next token must
+    // start a new line or re-lexing swallows it (and any
+    // closing delimiter) into the comment
+    jodi i > a {
+      jodi prev_doc == 1 { dhoro sp: songkhya = sy_jog(&bodlano out, "\n"); }
+      nahole { dhoro sp2: songkhya = sy_jog(&bodlano out, " "); }
+    }
     dhoro rec: songkhya = sy_tok_rec(stream, i);
+    prev_doc = 0;
+    jodi rec != 0 { jodi sy_w(rec, 0) == SYN_TOK_DOC { prev_doc = 1; } }
     jodi rec != 0 {
       jodi sy_w(rec, 0) == SYN_TOK_GROUP {
         dhoro delim: songkhya = sy_w(rec, 9);
@@ -1504,6 +1522,10 @@ kaj sy_range_text(stream: songkhya, a: songkhya, b: songkhya, buf: songkhya, pid
         dhoro tmp: songkhya = sy_buf(2);
         dhoro rt: songkhya = sy_range_text(sy_w(rec, 10), 0, inner_n, tmp, 0, 1);
         dhoro j1: songkhya = sy_jog_ptr(&bodlano out, sy_w(tmp, 0), sy_w(tmp, 1));
+        jodi inner_n > 0 {
+          dhoro last_rec: songkhya = sy_tok_rec(sy_w(rec, 10), inner_n - 1);
+          jodi sy_w(last_rec, 0) == SYN_TOK_DOC { dhoro nl1: songkhya = sy_jog(&bodlano out, "\n"); }
+        }
         jodi delim == SYN_DELIM_PAREN { dhoro c1: songkhya = sy_jog(&bodlano out, ")"); }
         jodi delim == SYN_DELIM_BRACKET { dhoro c2: songkhya = sy_jog(&bodlano out, "]"); }
         jodi delim == SYN_DELIM_BRACE { dhoro c3: songkhya = sy_jog(&bodlano out, "}"); }
@@ -1981,10 +2003,15 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
     ferot 1;
   }
   jodi kind == 74 {
-    // fn argument (NamedArg)
-    jodi sy_w(n, 2) > 0 {
-      dhoro a: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+    // fn argument (NamedArg): pattern node (word 7) when
+    // structured, else [mut] name; both as written
+    jodi sy_w(n, 7) != 0 {
+      dhoro a: songkhya = sy_node_print(sy_w(n, 7), out);
       dhoro c: songkhya = sy_jog(out, ": ");
+    } nahole jodi sy_w(n, 2) > 0 {
+      jodi (flags & SYN_NFLAG_MUT) != 0 { dhoro m: songkhya = sy_jog(out, "mut "); }
+      dhoro a2: songkhya = sy_jog_ptr(out, sy_w(n, 1), sy_w(n, 2));
+      dhoro c2: songkhya = sy_jog(out, ": ");
     }
     ferot sy_node_print(sy_w(n, 6), out);
   }
@@ -2884,6 +2911,8 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       }
       dhoro z6i: songkhya = sy_wset(node16, 6, trait_path);
     } nahole {
+      // <T>::Assoc: upstream path carries a leading colon
+      dhoro fl11b: songkhya = sy_node_flag(rest, SYN_NFLAG_LEADING_COLON);
       dhoro z6j: songkhya = sy_wset(node16, 6, rest);
     }
     dhoro z15: songkhya = sy_wset(node16, 15, position);
@@ -3655,6 +3684,45 @@ kaj sy_items_to_members(item: songkhya, sub: songkhya) -> songkhya {
   dhoro z: songkhya = sy_wset(item, 13, n);
   ferot n;
 }
+// trait alias lookahead: parser sits on the trait name;
+// alias iff `Name = ...` or `Name<...> = ...` (angle scan
+// counts only punct tokens made solely of < / > chars)
+kaj sy_trait_alias_ahead(p: songkhya) -> songkhya {
+  jodi sy_p_is_punct(p, 1, "=") { ferot 1; }
+  jodi sy_p_is_lt_at(p, 1) == mittha { ferot 0; }
+  dhoro bodlano depth: songkhya = 0;
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon sotto {
+    dhoro rec: songkhya = sy_p_rec(p, i);
+    jodi rec == 0 { ferot 0; }
+    jodi sy_w(rec, 0) == SYN_TOK_PUNCT {
+      dhoro tp: songkhya = sy_w(rec, 1);
+      dhoro tl: songkhya = sy_w(rec, 2);
+      dhoro bodlano pure: songkhya = 1;
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < tl {
+        dhoro ch: songkhya = sy_b(tp, j);
+        jodi ch != 60 { jodi ch != 62 { pure = 0; } }
+        j = j + 1;
+      }
+      jodi pure == 1 {
+        dhoro bodlano j2: songkhya = 0;
+        jotokkhon j2 < tl {
+          jodi sy_b(tp, j2) == 60 { depth = depth + 1; }
+          nahole { depth = depth - 1; }
+          j2 = j2 + 1;
+        }
+        jodi depth == 0 {
+          jodi sy_p_is_punct(p, i + 1, "=") { ferot 1; }
+          ferot 0;
+        }
+        jodi depth < 0 { ferot 0; }
+      }
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
 kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
   dhoro start_idx: songkhya = sy_w(p, 1);
   dhoro first_rec: songkhya = sy_p_rec(p, 0);
@@ -3907,8 +3975,8 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     jodi r3 != 0 { ferot 1; }
   } nahole jodi sy_p_is_ident(p, 0, "trait") {
     dhoro bb2: songkhya = sy_p_bump(p);
-    jodi sy_p_is_ident(p, 1, "=") {
-      // trait alias: trait X = Bounds;
+    jodi sy_trait_alias_ahead(p) == 1 {
+      // trait alias: trait X = Bounds; (where after bounds)
       dhoro z5: songkhya = sy_wset(item, 0, SYN_ITEM_TRAIT_ALIAS);
       dhoro rn3: songkhya = sy_item_name(p, item);
       jodi rn3 != 0 { ferot 1; }
@@ -3920,7 +3988,10 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       dhoro holder4: songkhya = sy_node_new(72);
       dhoro nb4: songkhya = sy_parse_bounds_into(p, holder4, 0);
       jodi nb4 > 0 {
-        jodi sy_p_is_punct(p, 0, ";") {
+        dhoro bodlano alias_ok: songkhya = 0;
+        jodi sy_p_is_punct(p, 0, ";") { alias_ok = 1; }
+        jodi sy_p_is_ident(p, 0, "where") { alias_ok = 1; }
+        jodi alias_ok == 1 {
           dhoro z30: songkhya = sy_wset(item, 30, holder4);
           dhoro rt8: songkhya = sy_node_text_into(holder4, item, 9, 10);
         } nahole {
@@ -3933,6 +4004,7 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
         dhoro a4b: songkhya = sy_capture(p, 1);
         dhoro rt8c: songkhya = sy_range_text(stream, a4b, sy_w(p, 1), item, 9, 10);
       }
+      dhoro rw4b: songkhya = sy_parse_where(p, item);
       dhoro e4: songkhya = sy_expect_punct(p, ";");
       jodi e4 != 0 { ferot 1; }
     } nahole {
@@ -5317,6 +5389,8 @@ kaj sy3_parse_qpath(p: songkhya, holder: songkhya) -> songkhya {
       }
       dhoro z6: songkhya = sy_wset(holder, 6, trait_path);
     } nahole {
+      // <T>::Assoc: upstream path carries a leading colon
+      dhoro flb: songkhya = sy_node_flag(rest, SYN_NFLAG_LEADING_COLON);
       dhoro z6b: songkhya = sy_wset(holder, 6, rest);
     }
     dhoro z15: songkhya = sy_wset(holder, 15, position);
@@ -6938,8 +7012,10 @@ kaj sy3_stmt_is_item(p: songkhya) -> songkhya {
   }
   ferot 0;
 }
-// brace-delimiter macro statement lookahead: path ! { ... }
-// not followed by . or ? trailer (upstream stmt_mac rule)
+// macro statement lookahead (upstream stmt_mac rule):
+// path ! { ... } not followed by . or ? trailer, or
+// path ! (...) / path ! [...] followed by ';'. Without
+// the semi a paren/bracket macro is an Expr statement.
 kaj sy3_stmt_is_macro(p: songkhya) -> songkhya {
   dhoro bodlano ahead: songkhya = 0;
   jotokkhon sy_p_kind(p, ahead) == SYN_TOK_DOC { ahead = ahead + 1; }
@@ -6963,10 +7039,15 @@ kaj sy3_stmt_is_macro(p: songkhya) -> songkhya {
     } nahole { thamo; }
   }
   jodi sy_p_is_punct(p, j + 1, "!") == mittha { ferot 0; }
-  jodi sy3_group_delim(p, j + 2) != SYN_DELIM_BRACE { ferot 0; }
-  jodi sy_p_is_punct(p, j + 3, ".") { ferot 0; }
-  jodi sy_p_is_punct(p, j + 3, "?") { ferot 0; }
-  ferot 1;
+  dhoro delim: songkhya = sy3_group_delim(p, j + 2);
+  jodi delim == 0 { ferot 0; }
+  jodi delim == SYN_DELIM_BRACE {
+    jodi sy_p_is_punct(p, j + 3, ".") { ferot 0; }
+    jodi sy_p_is_punct(p, j + 3, "?") { ferot 0; }
+    ferot 1;
+  }
+  jodi sy_p_is_punct(p, j + 3, ";") { ferot 1; }
+  ferot 0;
 }
 kaj sy3_expr_block_like(e: songkhya) -> songkhya {
   dhoro k: songkhya = sy_w(e, 0) - 100;
@@ -6991,8 +7072,9 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
   // empty statement
   jodi sy_p_is_punct(p, 0, ";") {
     dhoro b: songkhya = sy_p_bump(p);
+    // upstream: Stmt::Expr(Expr::Verbatim(empty), semi)
     dhoro verbatim: songkhya = sy3_expr_node(SYN_EXPR_VERBATIM);
-    dhoro tx: songkhya = sy_node_text(verbatim, sy_lekha_ptr(";"), 1);
+    dhoro tx: songkhya = sy_node_text(verbatim, sy_lekha_ptr(""), 0);
     dhoro node: songkhya = sy_node_new(300 + SYN_STMT_EXPR);
     dhoro fl: songkhya = sy_node_flag(node, SYN_EFLAG_SEMI);
     dhoro z6: songkhya = sy_wset(node, 6, verbatim);
@@ -7011,7 +7093,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
     ferot node2;
   }
   dhoro attrs: songkhya = sy_p_attrs_count(p);
-  // brace macro statement
+  // macro statement (brace, or paren/bracket with semi)
   jodi sy3_stmt_is_macro(p) == 1 {
     dhoro path: songkhya = sy3_parse_path_parts(p);
     jodi path == 0 { ferot 0; }

@@ -288,6 +288,37 @@ kaj dump_macro_printed(out: &bodlano nijlekha, depth: songkhya, whole: &nijlekha
   ferot dump_macro_text(out, depth, &rest);
 }
 
+// item macro invocation: detail is the whole invocation
+// text ("path ! ( inner ) ;"); upstream ItemMacro dumps
+// only MACRO <delim> + inner tokens. Retokenize and take
+// the first group after the bang.
+kaj dump_item_macro_detail(out: &bodlano nijlekha, depth: songkhya, detail: &nijlekha) -> songkhya {
+  dhoro view: &lekha = nijlekha_lekha(detail);
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano ts: TokenStream = syn_tokenize(view, &bodlano err);
+  jodi err.is_ok() == mittha {
+    dhoro a: songkhya = line1(out, depth, "MACRO none");
+    ferot line1(out, depth + 1, "TOKEN_ERROR");
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + 1 < ts.len() {
+    jodi ts.token_kind(i) == SYN_TOK_PUNCT {
+      dhoro bodlano text: nijlekha = notun();
+      dhoro ok: bul = ts.token_text(i, &bodlano text);
+      jodi slice_eq_lit(&text, 0, nijlekha_doirgho(&text), "!") {
+        jodi ts.token_kind(i + 1) == SYN_TOK_GROUP {
+          dhoro b: songkhya = emitdelim(out, depth, "MACRO ", ts.token_extra(i + 1));
+          dhoro bodlano inner: TokenStream = ts.group_stream(i + 1);
+          ferot dump_stream(out, depth + 1, &inner);
+        }
+      }
+    }
+    i = i + 1;
+  }
+  dhoro c: songkhya = line1(out, depth, "MACRO none");
+  ferot dump_stream(out, depth + 1, &ts);
+}
+
 // ---------- literals ----------
 kaj lit_kind_name(out: &bodlano nijlekha, kind: songkhya) -> songkhya {
   // syn Lit variant names; raw strings are Lit::Str upstream

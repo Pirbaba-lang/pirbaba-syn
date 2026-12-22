@@ -54,7 +54,7 @@ library covers the slice below in one file, `src/lib.prr`
 | Path | `Path`, generic arguments | PARTIAL | Leading `::`, segments, `self`/`Self`/`super`/`crate`/`$crate`, qualified `<T as Trait>::Assoc` (qself + position), angle + turbofish + parenthesized Fn-sugar arguments, all 6 `GenericArgument` forms; parenthesized args attach in bound position only, like upstream |
 | Expr | `Expr` (40 variants) | PARTIAL | 38/40 structured + printed (array/assign/async/await/binary/block/break/call/cast/closure/const/continue/field/for/if/index/infer/let/lit/loop/macro/match/method-call/paren/path/range/raw-addr/reference/repeat/return/struct/try/try-block/tuple/unary/unsafe/while/yield); `Group` (invisible delimiter) and `Verbatim` cannot arise from source text in this lexer (empty statement `;` yields a Verbatim node); attrs counted, not kept; macro tokens token-spaced |
 | Pat | `Pat` (18 variants) | PARTIAL | 17/18 structured + printed (const/guard/ident/lit/macro/or/paren/path/range/reference/rest/slice/struct/tuple/tuple-struct/type/wild); `Verbatim` not produced; guard only in match-arm position like upstream; type ascription only in let/closure/fn-arg position |
-| Stmt/Block | `Stmt`, `Block`, `Local` | PARTIAL | All 4 `Stmt` variants (local with let-else + type ascription, item, expr with semi flag, brace macro) + `Block`; item statements print token-spaced text; inner block attrs counted, not kept |
+| Stmt/Block | `Stmt`, `Block`, `Local` | PARTIAL | All 4 `Stmt` variants (local with let-else + type ascription, item, expr with semi flag, macro: brace, or paren/bracket with semi) + `Block`; item statements print token-spaced text; inner block attrs counted, not kept |
 | DeriveInput | `DeriveInput`, `Data` | MISSING | Struct/enum item data is the Step-1 stand-in |
 | Punctuated | `Punctuated<T,P>` | PARTIAL | Indexed access over params/args/bounds/elems/predicates; no iterator protocol, trailing punct not exposed |
 | visit / visit-mut / fold | generated traversal traits | MISSING | — |
@@ -176,8 +176,7 @@ lossy form and the gap is named here instead of faked:
   (const/async/unsafe/default/extern, static mut), attrs,
   restricted-vis path and structured fn inputs, so member
   headers dump `flags=-`, no attr lines, and fn INPUT lines
-  wrap canonical input tokens (a `mut`/ref/subpattern in a
-  member argument pattern is lost in that text). Foreign
+  wrap canonical input tokens. Foreign
   static converts to a Const member; foreign type has no
   bounds/target node. Macro members lose name/delimiter
   (`MACRO none` + whole-invocation tokens); non-member

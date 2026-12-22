@@ -174,6 +174,91 @@ kaj is_err(err: &SynError) -> songkhya {
   jodi err.kind() != 0 { ferot 1; }
   ferot 0;
 }
+// Step 5 fix batch 1 regressions (31 cases; mul adds 31)
+kaj fix_batch1_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  // B: stmt macro paren/bracket with semi, expr without
+  pass = pass + eq_num("stmt macro paren semi", stmt_print("println!(\"{}\", x);", err, out), SYN_STMT_MACRO);
+  pass = pass + eq_text("stmt macro paren print", out, "println!(\"{}\" , x);");
+  pass = pass + eq_num("stmt macro bracket semi", stmt_print("vec![1, 2];", err, out), SYN_STMT_MACRO);
+  pass = pass + eq_num("stmt macro paren no semi", stmt_print("todo!()", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_num("stmt macro trailer expr", stmt_print("foo!().bar();", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_num("stmt macro path semi", stmt_print("a::b!(x);", err, out), SYN_STMT_MACRO);
+  // B: empty statement verbatim is empty upstream
+  pass = pass + eq_num("stmt empty kind", stmt_print(";", err, out), SYN_STMT_EXPR);
+  pass = pass + eq_text("stmt empty print", out, ";");
+  dhoro bodlano es: SynStmt = syn_parse_stmt(";", err);
+  dhoro bodlano ee: SynExpr = es.expr();
+  pass = pass + eq_num("stmt empty verbatim", ee.kind(), SYN_EXPR_VERBATIM);
+  // E: trait alias, plain/generics/where; trait guards
+  dhoro bodlano af: SynFile = syn_parse_file("trait Alias = Clone + Send;", err);
+  pass = pass + eq_num("trait alias ok", err.kind(), 0);
+  dhoro bodlano ai: SynItem = af.item(0);
+  pass = pass + eq_num("trait alias kind", ai.kind(), SYN_ITEM_TRAIT_ALIAS);
+  pass = pass + eq_num("trait alias bounds", ai.bound_count(), 2);
+  dhoro za1: songkhya = nijlekha_khali(out);
+  dhoro ab0: bul = ai.bound_text(0, out);
+  pass = pass + eq_text("trait alias bound0", out, "Clone");
+  dhoro bodlano af2: SynFile = syn_parse_file("trait A<T> = Clone where T: Send;", err);
+  dhoro bodlano ai2: SynItem = af2.item(0);
+  pass = pass + eq_num("trait alias gen kind", ai2.kind(), SYN_ITEM_TRAIT_ALIAS);
+  dhoro bodlano aw: SynGenerics = ai2.where_node();
+  pass = pass + eq_num("trait alias where", aw.where_count(), 1);
+  dhoro bodlano af3: SynFile = syn_parse_file("trait T<U>: Clone {}", err);
+  dhoro bodlano ai3: SynItem = af3.item(0);
+  pass = pass + eq_num("trait gen still trait", ai3.kind(), SYN_ITEM_TRAIT);
+  // F: trailing-dot float token; range/method unaffected
+  dhoro bodlano fts: TokenStream = syn_tokenize("2.", err);
+  pass = pass + eq_num("float dot count", fts.len(), 1);
+  pass = pass + eq_num("float dot kind", fts.token_extra(0), SYN_LIT_FLOAT);
+  dhoro tf1: songkhya = tok_text(&fts, 0, out);
+  pass = pass + eq_text("float dot text", out, "2.");
+  dhoro bodlano rts: TokenStream = syn_tokenize("2..3", err);
+  pass = pass + eq_num("range int count", rts.len(), 3);
+  dhoro bodlano mts: TokenStream = syn_tokenize("2.method()", err);
+  dhoro tf2: songkhya = tok_text(&mts, 0, out);
+  pass = pass + eq_text("method int text", out, "2");
+  dhoro bodlano ff: SynFile = syn_parse_file("fn f() { let k = 2.; }", err);
+  dhoro bodlano fi: SynItem = ff.item(0);
+  dhoro bodlano fb: SynBlock = fi.body_block();
+  pass = pass + eq_num("float dot body stmts", fb.stmt_count(), 1);
+  // D: qself without trait carries leading colon
+  dhoro bodlano qe: SynExpr = syn_parse_expr("<String>::new", err);
+  dhoro bodlano qp: SynPath = qe.path();
+  pass = pass + eq_num("qself expr leading", bul_num(qp.leading_colon()), 1);
+  dhoro bodlano qt: SynType = syn_parse_type("<T>::Assoc", err);
+  dhoro bodlano qtp: SynPath = qt.path();
+  pass = pass + eq_num("qself type leading", bul_num(qtp.leading_colon()), 1);
+  dhoro bodlano qe2: SynExpr = syn_parse_expr("<i32 as Default>::default", err);
+  dhoro bodlano qp2: SynPath = qe2.path();
+  pass = pass + eq_num("qself trait no leading", bul_num(qp2.leading_colon()), 0);
+  // G: member/item fn input text keeps mut/ref/subpattern
+  dhoro bodlano mf: SynFile = syn_parse_file("impl S { fn f(&mut self, mut x: u8, ref y: u8, (a, mut b): (u8, u8)) {} }", err);
+  dhoro bodlano mi: SynItem = mf.item(0);
+  dhoro zm1: songkhya = nijlekha_khali(out);
+  dhoro mm1: bul = mi.member_input_text(0, 1, out);
+  pass = pass + eq_text("member mut input", out, "mut x: u8");
+  dhoro zm2: songkhya = nijlekha_khali(out);
+  dhoro mm2: bul = mi.member_input_text(0, 2, out);
+  pass = pass + eq_text("member ref input", out, "ref y: u8");
+  dhoro zm3: songkhya = nijlekha_khali(out);
+  dhoro mm3: bul = mi.member_input_text(0, 3, out);
+  pass = pass + eq_text("member subpat input", out, "(a, mut b): (u8, u8)");
+  dhoro bodlano mf2: SynFile = syn_parse_file("fn f(mut x: u8) {}", err);
+  dhoro bodlano mi2: SynItem = mf2.item(0);
+  dhoro zm4: songkhya = nijlekha_khali(out);
+  dhoro mm4: bul = mi2.input_text(0, out);
+  pass = pass + eq_text("item mut input", out, "mut x: u8");
+  // H: doc token in captured detail ends its line, so the
+  // detail re-lexes (syntax_tree! shape)
+  dhoro bodlano hf: SynFile = syn_parse_file("syntax_tree! { /// Doc.\n pub struct S; }", err);
+  pass = pass + eq_num("macro doc detail ok", err.kind(), 0);
+  dhoro bodlano hi: SynItem = hf.item(0);
+  dhoro zh1: songkhya = nijlekha_khali(out);
+  dhoro hd: bul = hi.detail(out);
+  pass = pass + has_text("macro doc detail newline", out, "/// Doc.\n");
+  ferot pass;
+}
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -1035,7 +1120,7 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("stmt item use", stmt_print("use std::fmt;", &bodlano err, &bodlano out), SYN_STMT_ITEM);
   total = total + 1; pass = pass + eq_num("stmt macro brace", stmt_print("foo!{ x }", &bodlano err, &bodlano out), SYN_STMT_MACRO);
   total = total + 1; pass = pass + eq_num("stmt macro brace semi", stmt_print("foo!{ x };", &bodlano err, &bodlano out), SYN_STMT_MACRO);
-  total = total + 1; pass = pass + eq_num("stmt macro paren expr", stmt_print("println!(\"{}\", x);", &bodlano err, &bodlano out), SYN_STMT_EXPR);
+  total = total + 1; pass = pass + eq_num("stmt macro paren semi kind", stmt_print("println!(\"{}\", x);", &bodlano err, &bodlano out), SYN_STMT_MACRO);
   total = total + 1; pass = pass + eq_num("block basic", block_print("{ let x = 1; x + 1 }", &bodlano err, &bodlano out), 2);
   total = total + 1; pass = pass + eq_text("block print", &out, "{ let x = 1; x + 1 }");
   total = total + 1; pass = pass + eq_num("block empty", block_print("{}", &bodlano err, &bodlano out), 0);
@@ -1388,6 +1473,8 @@ kaj mul() -> songkhya {
   dhoro z5a: songkhya = nijlekha_khali(&bodlano out);
   dhoro min1: bul = mod_in1.name(&bodlano out);
   total = total + 1; pass = pass + eq_text("mod inner 1 name", &out, "S");
+
+  total = total + 31; pass = pass + fix_batch1_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

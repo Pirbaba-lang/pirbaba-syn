@@ -1031,8 +1031,10 @@ kaj dump_stmt(out: &bodlano nijlekha, depth: songkhya, s: &SynStmt, item_code: s
     }
     dhoro bodlano els: SynBlock = s.else_block();
     jodi els.is_empty() == mittha {
+      // let-else diverge is an Expr::Block upstream
       dhoro d4: songkhya = line1(out, depth + 1, "ELSE");
-      dhoro d5: songkhya = dump_block(out, depth + 2, &els, item_code, item_env);
+      dhoro d4b: songkhya = line1(out, depth + 2, "EXPR Block label=-");
+      dhoro d5: songkhya = dump_block(out, depth + 3, &els, item_code, item_env);
     }
   } nahole jodi kind == SYN_STMT_ITEM {
     dhoro bodlano item: SynItem = s.item();

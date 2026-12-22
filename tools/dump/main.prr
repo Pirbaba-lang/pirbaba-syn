@@ -352,7 +352,7 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
         dhoro fpok: bul = tree.flatten_path(i, &bodlano fpath);
         dhoro bodlano fren: nijlekha = notun();
         dhoro frokk: bul = tree.flatten_rename(i, &bodlano fren);
-        dhoro u7: songkhya = emit2dd(out, depth + 2, "FLAT ", &fpath, " rename=", &fren);
+        dhoro u7: songkhya = emit2dd(out, depth + 1, "FLAT ", &fpath, " rename=", &fren);
         i = i + 1;
       }
     }
@@ -537,10 +537,21 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     }
   } nahole jodi kind == SYN_ITEM_MACRO {
     // macro_rules: detail = inner body, count1 = delim.
-    // GAP: `macro name() {}` and macro invocation items
-    // keep detail = last group / whole text, count1 = 0.
-    dhoro m2: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
-    dhoro m6: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
+    // Invocation (name=-, count1=0): detail is the whole
+    // invocation text; extract delim + inner tokens.
+    // GAP: `macro name() {}` keeps detail = last group
+    // inner, count1 = 0.
+    jodi nijlekha_doirgho(&name) == 0 {
+      jodi item.count1() == 0 {
+        dhoro m1: songkhya = dump_item_macro_detail(out, depth + 1, &detail);
+      } nahole {
+        dhoro m2: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
+        dhoro m6: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
+      }
+    } nahole {
+      dhoro m3: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
+      dhoro m7: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
+    }
   } nahole jodi kind == SYN_ITEM_EXTERN_CRATE {
     dhoro dn: songkhya = nijlekha_doirgho(&detail);
     dhoro bodlano lo: songkhya = trim_lo(&detail, 0, dn);
