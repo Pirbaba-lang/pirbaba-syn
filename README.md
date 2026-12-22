@@ -28,8 +28,10 @@ parse_quote template handle (placeholders + repetition)
 and custom_keyword/custom_punctuation cursor tokens +
 per-node hook registry (visit/visit-mut/fold callbacks
 per node kind or upstream method name).**
-Step 12 verdict (CI run 51123872671, commit 676465d, all
-three jobs green on Pirbaba 0.13.1): hook cases exact
+Step 13 verdict (CI run 51131223769, commit 9c2974e, all
+four jobs green on Pirbaba 0.13.1 incl. the new
+consumer-proof job: clean HOME, consumer program output
+exact): hook cases exact
 **16/16** divergent **0**; quote/custom cases exact
 **30/30**; corpus **187 files / 66,905 lines** exact
 **187/187**, allowlisted **0**; grammar fuzz seed
