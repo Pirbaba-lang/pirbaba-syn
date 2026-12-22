@@ -4003,6 +4003,7 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
   dhoro a0: songkhya = sy_wset(item, 6, sy_w(holder, 6));
   dhoro a1: songkhya = sy_wset(item, 7, sy_w(holder, 7));
   dhoro a2: songkhya = sy_wset(item, 8, sy_w(holder, 8));
+  dhoro vis_idx: songkhya = sy_w(p, 1);
   dhoro vis: songkhya = sy_parse_vis(p, item);
   dhoro bodlano flags: songkhya = 0;
   // modifiers
@@ -4407,7 +4408,9 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     // goes to extra, params to generics text, body to
     // where text, detail is the whole token text.
     dhoro z10: songkhya = sy_wset(item, 0, SYN_ITEM_VERBATIM);
-    dhoro macro_idx: songkhya = sy_w(p, 1);
+    // upstream verbatim tokens include the visibility
+    dhoro macro_idx: songkhya = vis_idx;
+    dhoro zv: songkhya = sy_wset(item, 3, SYN_VIS_INHERITED);
     dhoro bk: songkhya = sy_p_bump(p);
     dhoro rn8: songkhya = sy_item_name(p, item);
     jodi rn8 != 0 { ferot 1; }

@@ -39,7 +39,7 @@
 - Differential: FILE frontmatter field + VISITMUT
   total/counts/hash vs real `syn::visit_mut` (oracle
   features visit-mut + fold), corpus 96 -> 98 files.
-- +68 in-binary cases (994 -> 1062), demo `step9:` line,
+- +63 in-binary cases (994 -> 1057), demo `step9:` line,
   `run_tests.sh` 15 -> 16 checks. SY2 workaround kept.
 
 ## 0.8.0 — Step 8: Meta structured parsing (2026-12-22)

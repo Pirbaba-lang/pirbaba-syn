@@ -914,7 +914,7 @@ kaj cb_meta_error_0(ctx: songkhya, i: songkhya, kind: songkhya) -> songkhya {
   jodi i == 0 { ferot SYN_MUT_ERROR; }
   ferot SYN_MUT_KEEP;
 }
-// Step 9 frontmatter + macro declarative cases (16)
+// Step 9 frontmatter + macro declarative cases (15)
 kaj frontmatter_macro_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano z: songkhya = 0;
@@ -952,7 +952,7 @@ kaj frontmatter_macro_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> s
   pass = pass + eq_num("macro declarative no body rejected", bul_num(err.kind() != 0), 1);
   ferot pass;
 }
-// Step 9 visit hook cases (12)
+// Step 9 visit hook cases (11)
 kaj visit_hook_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano z: songkhya = 0;
@@ -976,7 +976,7 @@ kaj visit_hook_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya
   pass = pass + eq_num("visit frontmatter kind absent", vis.count_kind(SYN_VISIT_FRONTMATTER), 0);
   ferot pass;
 }
-// Step 9 visit-mut + fold hook cases (22)
+// Step 9 visit-mut + fold hook cases (21)
 kaj mut_fold_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano z: songkhya = 0;
@@ -1026,7 +1026,7 @@ kaj mut_fold_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("fold rename lifetime invalid", syn_fold_rename_lifetime_type(&ty2, "a", "'b", out, err), 0 - 1);
   ferot pass;
 }
-// Step 9 nested meta iterator/callback cases (18)
+// Step 9 nested meta iterator/callback cases (16)
 kaj nested_meta_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano z: songkhya = 0;
@@ -2294,10 +2294,10 @@ kaj mul() -> songkhya {
   total = total + 21; pass = pass + meta_cases1(&bodlano err, &bodlano out);
   total = total + 22; pass = pass + meta_cases2(&bodlano err, &bodlano out);
   total = total + 19; pass = pass + meta_cases3(&bodlano err, &bodlano out);
-  total = total + 16; pass = pass + frontmatter_macro_cases(&bodlano err, &bodlano out);
-  total = total + 12; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
-  total = total + 22; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
-  total = total + 18; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
+  total = total + 15; pass = pass + frontmatter_macro_cases(&bodlano err, &bodlano out);
+  total = total + 11; pass = pass + visit_hook_cases(&bodlano err, &bodlano out);
+  total = total + 21; pass = pass + mut_fold_cases(&bodlano err, &bodlano out);
+  total = total + 16; pass = pass + nested_meta_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
