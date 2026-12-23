@@ -7182,6 +7182,7 @@ kaj sy3_can_start_endpoint(p: songkhya) -> songkhya {
       jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") { ferot 1; }
       jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") { ferot 1; }
       jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") { ferot 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "gen") { ferot 1; }
       ferot 0;
     }
     ferot 1;
@@ -8506,6 +8507,10 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
     }
     ferot sy3_parse_loop_like(p, ctx, 0, 0);
   }
+  // Step 18: break/return/yield values parse as a full
+  // Expr upstream (struct literals allowed again), even
+  // in scrutinee position: `if break P = gen {}` reads
+  // gen {..} as a struct literal and rejects.
   jodi sy3_is_kw(p, 0, "break") == 1 {
     dhoro b6: songkhya = sy_p_bump(p);
     dhoro node7: songkhya = sy3_expr_node(SYN_EXPR_BREAK);
@@ -8515,7 +8520,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
       dhoro b7: songkhya = sy_p_bump(p);
     }
     jodi sy3_can_start_expr(p) == 1 {
-      dhoro value: songkhya = sy3_parse_expr(p, ctx);
+      dhoro value: songkhya = sy3_parse_expr(p, 0);
       jodi value == 0 { ferot 0; }
       dhoro z6e: songkhya = sy_wset(node7, 6, value);
     }
@@ -8535,7 +8540,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
     dhoro b10: songkhya = sy_p_bump(p);
     dhoro node9: songkhya = sy3_expr_node(SYN_EXPR_RETURN);
     jodi sy3_can_start_expr(p) == 1 {
-      dhoro value2: songkhya = sy3_parse_expr(p, ctx);
+      dhoro value2: songkhya = sy3_parse_expr(p, 0);
       jodi value2 == 0 { ferot 0; }
       dhoro z6f: songkhya = sy_wset(node9, 6, value2);
     }
@@ -8545,7 +8550,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
     dhoro b11: songkhya = sy_p_bump(p);
     dhoro node10: songkhya = sy3_expr_node(SYN_EXPR_YIELD);
     jodi sy3_can_start_expr(p) == 1 {
-      dhoro value3: songkhya = sy3_parse_expr(p, ctx);
+      dhoro value3: songkhya = sy3_parse_expr(p, 0);
       jodi value3 == 0 { ferot 0; }
       dhoro z6g: songkhya = sy_wset(node10, 6, value3);
     }
@@ -11931,7 +11936,11 @@ kaj sy6_derive_segment_valid(p: songkhya, a: songkhya, b: songkhya) -> songkhya 
       jodi sy_eq_lekha(p + lo, i - lo, "crate") == mittha {
         jodi sy_eq_lekha(p + lo, i - lo, "self") == mittha {
           jodi sy_eq_lekha(p + lo, i - lo, "super") == mittha {
-          jodi sy_eq_lekha(p + lo, i - lo, "Self") == mittha { ferot 0; }
+          jodi sy_eq_lekha(p + lo, i - lo, "Self") == mittha {
+          // Step 18: gen is a plain ident segment upstream
+          // (derive(gen) yields DERIVE_PATH gen)
+          jodi sy_eq_lekha(p + lo, i - lo, "gen") == mittha { ferot 0; }
+          }
         }
         }
       }

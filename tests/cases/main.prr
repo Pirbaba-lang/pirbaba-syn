@@ -1733,6 +1733,14 @@ kaj step18_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s18 ok gen scrutinee match", s15_accept(err, "fn f() { match gen { _ => {} } }"), 1);
   pass = pass + eq_num("s18 ok gen struct literal", s15_accept(err, "fn f() { let g = gen { x: 5 }; }"), 1);
   pass = pass + eq_num("s18 no gen block", s15_reject(err, "fn f() { let g = gen { yield 1 }; }"), 1);
+  pass = pass + eq_num("s18 no break scrutinee struct", s15_reject(err, "fn f() { if break P(x) = gen { g(); } }"), 1);
+  pass = pass + eq_num("s18 ok derive gen", s15_accept(err, "#[derive(gen)] struct S;"), 1);
+  dhoro bodlano df: SynFile = syn_parse_file("#[derive(gen, Debug)] struct S;", err);
+  dhoro bodlano di: SynDeriveInput = df.item(0).derive_input();
+  pass = pass + eq_num("s18 derive gen count", di.derive_count(), 2);
+  dhoro z3: songkhya = nijlekha_khali(out);
+  dhoro dp: bul = di.derive_path(0, out);
+  pass = pass + eq_text("s18 derive gen path", out, "gen");
   ferot pass;
 }
 
@@ -2976,7 +2984,7 @@ kaj mul() -> songkhya {
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
   total = total + 45; pass = pass + step17_cases(&bodlano err, &bodlano out);
-  total = total + 18; pass = pass + step18_cases(&bodlano err, &bodlano out);
+  total = total + 22; pass = pass + step18_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
