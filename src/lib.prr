@@ -19197,9 +19197,13 @@ kaj sy14_print_item_type(item: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro k: songkhya = sy_jog(out, "type ");
   dhoro nm: songkhya = sy_jog_ptr(out, sy_w(item, 1), sy_w(item, 2));
   dhoro gp: songkhya = sy6_print_generics_params(sy_w(item, 27), out);
+  // Step 16: empty assoc-type bounds print no colon
+  // (type Pair: where; prints as type Pair; upstream)
   jodi sy_w(item, 30) != 0 {
-    dhoro co: songkhya = sy_jog(out, ": ");
-    dhoro bp: songkhya = sy_node_print(sy_w(item, 30), out);
+    jodi sy_w(sy_w(item, 30), 9) > 0 {
+      dhoro co: songkhya = sy_jog(out, ": ");
+      dhoro bp: songkhya = sy_node_print(sy_w(item, 30), out);
+    }
   } nahole jodi sy_w(item, 12) > 0 {
     dhoro co2: songkhya = sy_jog(out, ": ");
     dhoro bp2: songkhya = sy_jog_ptr(out, sy_w(item, 11), sy_w(item, 12));
