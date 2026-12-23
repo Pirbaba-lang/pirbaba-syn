@@ -3183,7 +3183,9 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
               dhoro nm4: songkhya = sy_node_name(node6, sy_w(seg, 1), sy_w(seg, 2));
               dhoro mv3: songkhya = sy_node_move_args(seg, node6);
               dhoro bounds: songkhya = sy_parse_bounds_into(p, node6, 0);
-              jodi bounds <= 0 { ferot 0; }
+              // Step 16: empty assoc-constraint bounds
+              // accept upstream (loop breaks on , / >)
+              jodi bounds < 0 { ferot 0; }
               ferot node6;
             }
           }
@@ -3950,7 +3952,9 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
     dhoro b5: songkhya = sy_p_bump(p);
     jodi sy_p_eat_punct(p, ":") {
       dhoro bounds: songkhya = sy_parse_bounds_into(p, node3, 0);
-      jodi bounds <= 0 { ferot 0; }
+      // Step 16: empty generic-param bounds accept
+      // upstream (T: = u8 / T: > measured strict cases)
+      jodi bounds < 0 { ferot 0; }
     }
     jodi sy_p_eat_punct(p, "=") {
       dhoro def_ty: songkhya = sy_parse_type_node(p);
@@ -4052,7 +4056,9 @@ kaj sy_parse_where_predicate(p: songkhya) -> songkhya {
     ferot 0;
   }
   dhoro bounds: songkhya = sy_parse_bounds_into(p, node2, 0);
-  jodi bounds <= 0 { ferot 0; }
+  // Step 16: empty where-predicate bounds accept
+  // upstream (where Self: , measured strict case)
+  jodi bounds < 0 { ferot 0; }
   ferot node2;
 }
 // fn item inputs from the paren-group child stream:
@@ -5167,10 +5173,10 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       jodi r4 != 0 { ferot 1; }
     }
   } nahole jodi sy_p_is_ident(p, 0, "const") {
-    dhoro r5: songkhya = sy_parse_const_like(p, item, SYN_ITEM_CONST);
+    dhoro r5: songkhya = sy_parse_const_like(p, item, SYN_ITEM_CONST, start_idx);
     jodi r5 != 0 { ferot 1; }
   } nahole jodi sy_p_is_ident(p, 0, "static") {
-    dhoro r6: songkhya = sy_parse_const_like(p, item, SYN_ITEM_STATIC);
+    dhoro r6: songkhya = sy_parse_const_like(p, item, SYN_ITEM_STATIC, start_idx);
     jodi r6 != 0 { ferot 1; }
   } nahole jodi sy_p_is_ident(p, 0, "type") {
     dhoro z7: songkhya = sy_wset(item, 0, SYN_ITEM_TYPE);
@@ -5469,7 +5475,7 @@ kaj sy_parse_struct_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhy
   dhoro b4: songkhya = sy_p_bump(p);
   ferot 0;
 }
-kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya {
+kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya, start_idx: songkhya) -> songkhya {
   dhoro stream: songkhya = sy_w(p, 0);
   dhoro z: songkhya = sy_wset(item, 0, kind);
   dhoro b: songkhya = sy_p_bump(p);
@@ -5492,6 +5498,21 @@ kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya
   } nahole {
     dhoro rn: songkhya = sy_item_name(p, item);
     jodi rn != 0 { ferot 1; }
+  }
+  // Step 16: `static NAME = expr;` is an Item::Verbatim
+  // upstream (no type); measured strict case
+  jodi kind == SYN_ITEM_STATIC {
+    jodi sy_p_is_punct(p, 0, "=") {
+      dhoro bv: songkhya = sy_p_bump(p);
+      dhoro a2v: songkhya = sy_capture(p, 1);
+      dhoro init_v: songkhya = sy3_expr_from_range(stream, a2v, sy_w(p, 1));
+      jodi init_v == 0 {
+        ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected expression");
+      }
+      dhoro ev: songkhya = sy_expect_punct(p, ";");
+      jodi ev != 0 { ferot 1; }
+      ferot sy_item_verbatimize(p, item, stream, start_idx);
+    }
   }
   dhoro e: songkhya = sy_expect_punct(p, ":");
   jodi e != 0 { ferot 1; }
@@ -5520,9 +5541,31 @@ kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya) -> songkhya
       ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected expression");
     }
     dhoro z36: songkhya = sy_wset(item, 36, init_expr);
+  } nahole {
+    // Step 16: `const/static NAME: ty;` with no
+    // initializer is Item::Verbatim upstream
+    dhoro e2v: songkhya = sy_expect_punct(p, ";");
+    jodi e2v != 0 { ferot 1; }
+    ferot sy_item_verbatimize(p, item, stream, start_idx);
   }
   dhoro e2: songkhya = sy_expect_punct(p, ";");
   jodi e2 != 0 { ferot 1; }
+  ferot 0;
+}
+// Step 16: convert a parsed item into Item::Verbatim
+// shape: kind verbatim, inherited vis, no name/flags/
+// attrs, detail = whole item token text from start_idx
+// (attrs included, like upstream verbatim::between).
+kaj sy_item_verbatimize(p: songkhya, item: songkhya, stream: songkhya, start_idx: songkhya) -> songkhya {
+  dhoro z0v: songkhya = sy_wset(item, 0, SYN_ITEM_VERBATIM);
+  dhoro z1v: songkhya = sy_wset(item, 1, 0);
+  dhoro z2v: songkhya = sy_wset(item, 2, 0);
+  dhoro z3v: songkhya = sy_wset(item, 3, SYN_VIS_INHERITED);
+  dhoro z6v: songkhya = sy_wset(item, 6, 0);
+  dhoro z7v: songkhya = sy_wset(item, 7, 0);
+  dhoro z8v: songkhya = sy_wset(item, 8, 0);
+  dhoro z19v: songkhya = sy_wset(item, 19, 0);
+  dhoro rtv: songkhya = sy_range_text(stream, start_idx, sy_w(p, 1), item, 9, 10);
   ferot 0;
 }
 // brace group body -> parse sub-items -> members
@@ -7576,6 +7619,14 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
             dhoro fl: songkhya = sy_node_flag(node3, SYN_EFLAG_CLOSED_RANGE);
           }
           dhoro z6c: songkhya = sy_wset(node3, 6, lhs);
+          // Step 16: closed range requires an end
+          // (println!(..) ..= measured permissive case)
+          jodi closed == 1 {
+            jodi sy3_range_end_ok(p, ctx) == 0 {
+              dhoro er3: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected range end");
+              ferot 0;
+            }
+          }
           jodi sy3_range_end_ok(p, ctx) == 1 {
             dhoro end_expr: songkhya = sy3_parse_expr_prec(p, ctx, 3);
             jodi end_expr == 0 { ferot 0; }
@@ -7606,6 +7657,12 @@ kaj sy3_parse_expr_rest(p: songkhya, lhs0: songkhya, ctx: songkhya, base: songkh
           dhoro fl2: songkhya = sy_node_flag(node5, SYN_EFLAG_CLOSED_RANGE);
         }
         dhoro z6e: songkhya = sy_wset(node5, 6, lhs);
+        jodi closed2 == 1 {
+          jodi sy3_range_end_ok(p, ctx) == 0 {
+            dhoro er5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected range end");
+            ferot 0;
+          }
+        }
         jodi sy3_range_end_ok(p, ctx) == 1 {
           dhoro end_expr2: songkhya = sy3_parse_expr_prec(p, ctx, 3);
           jodi end_expr2 == 0 { ferot 0; }
@@ -15149,25 +15206,9 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
   jotokkhon i < b {
     dhoro rec: songkhya = sy_tok_rec(stream, i);
     jodi sy_w(rec, 0) != SYN_TOK_IDENT { thamo; }
-    // meta path segments are Idents upstream: strict
-    // keywords (impl/ref/move/return/...) reject, path
-    // keywords (crate/self/super) and unsafe (unsafe
-    // attributes) stay legal
-    jodi sy7_is_keyword(sy_w(rec, 1), sy_w(rec, 2)) {
-      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") == mittha {
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
-          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
-          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "unsafe") == mittha {
-          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") == mittha {
-            dhoro pf0: songkhya = nijlekha_mukto(&bodlano path);
-            dhoro e0: bul = sy8_err(err, "expected nested attribute");
-            ferot 0;
-          }
-          }
-          }
-        }
-      }
-    }
+    // Step 16: meta path segments accept keywords
+    // upstream (parse_meta_path uses Ident::parse_any;
+    // cfg_attr(.., gen(transparent)) measured divergent)
     jodi segs > 0 { dhoro j1: songkhya = sy_jog(&bodlano path, "::"); }
     dhoro j2: songkhya = sy_jog_ptr(&bodlano path, sy_w(rec, 1), sy_w(rec, 2));
     segs = segs + 1;

@@ -110,3 +110,16 @@ pub fn fn_arg_hack(Vec<i32>) {}
 
 pub type BoundFnPtrPlus =
     impl Fn(u8) -> unsafe extern "C" fn(u8) -> u8 + Send + use<'a>;
+
+pub(crate) static STATIC_NO_TYPE = &str = "syn";
+
+static STATIC_NO_INIT: &str;
+
+const CONST_NO_INIT: &str;
+
+pub struct EmptyBounds<T: = u8> {
+    pub value: T,
+}
+
+#[cfg_attr(all(feature = "x", unix), derive(Debug), gen(transparent))]
+pub struct MetaGenKeyword(pub i32);

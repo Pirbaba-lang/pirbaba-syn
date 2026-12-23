@@ -236,5 +236,12 @@ kaj step16_cases_print(out: &bodlano nijlekha) -> songkhya {
   dhoro r56: songkhya = s15_strict_case(out, "bound-fn-ptr-plus", "type X = impl Fn(u8) -> unsafe extern \"C\" fn(u8) -> u8 + Send + use<'a>;");
   dhoro r57: songkhya = s15_strict_case(out, "generic-param-empty-bounds", "struct S<T: = u8>;");
   dhoro r58: songkhya = s15_strict_case(out, "where-empty-bounds", "fn f<T>() where T: , {}");
+  dhoro r59: songkhya = s15_strict_case(out, "assoc-constraint-empty-bounds", "type X = dyn Iterator<Item:>;");
+  dhoro r60: songkhya = s15_strict_case(out, "static-no-type-verbatim", "pub(crate) static NAME = &str = \"syn\";");
+  dhoro r61: songkhya = s15_strict_case(out, "static-no-init-verbatim", "static NAME: &str;");
+  dhoro r62: songkhya = s15_strict_case(out, "const-no-init-verbatim", "const NAME: &str;");
+  dhoro r63: songkhya = s15_strict_case(out, "closed-range-no-end", "fn f() { println!(\"hi\") ..= }");
+  dhoro r64: songkhya = s15_strict_case(out, "closed-range-valid", "fn f() { let _ = 1..=9; }");
+  dhoro r65: songkhya = s15_strict_case(out, "meta-gen-keyword", "#[cfg_attr(all(feature = \"x\", unix), derive(Debug), gen(transparent))] pub struct G(pub i32);");
   ferot 0;
 }

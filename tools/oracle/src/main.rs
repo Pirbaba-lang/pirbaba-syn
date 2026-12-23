@@ -3943,6 +3943,13 @@ fn step16_cases() -> String {
     ("bound-fn-ptr-plus", "type X = impl Fn(u8) -> unsafe extern \"C\" fn(u8) -> u8 + Send + use<'a>;"),
     ("generic-param-empty-bounds", "struct S<T: = u8>;"),
     ("where-empty-bounds", "fn f<T>() where T: , {}"),
+    ("assoc-constraint-empty-bounds", "type X = dyn Iterator<Item:>;"),
+    ("static-no-type-verbatim", "pub(crate) static NAME = &str = \"syn\";"),
+    ("static-no-init-verbatim", "static NAME: &str;"),
+    ("const-no-init-verbatim", "const NAME: &str;"),
+    ("closed-range-no-end", "fn f() { println!(\"hi\") ..= }"),
+    ("closed-range-valid", "fn f() { let _ = 1..=9; }"),
+    ("meta-gen-keyword", "#[cfg_attr(all(feature = \"x\", unix), derive(Debug), gen(transparent))] pub struct G(pub i32);"),
     ];
     for (name, src) in strict_cases {
         match syn::parse_file(src) {
