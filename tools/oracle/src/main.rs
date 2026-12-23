@@ -3694,12 +3694,19 @@ fn s14_print_file(text: &str) -> String {
 // table error diverges the output.
 fn s15_xid_case(out: &mut String, cp: u32) {
     let ch = char::from_u32(cp).unwrap();
-    let one = ch.to_string();
-    let two = format!("a{}", ch);
-    let ident_ok = syn::parse_str::<Ident>(&one).is_ok();
-    let cont_ok = syn::parse_str::<Ident>(&two).is_ok();
+    // ident/cont_ident measure Ident validity (the
+    // proc_macro2 Ident::new property: XID_Start/Continue
+    // plus the Rust continue exceptions), not parse
+    // acceptance: syn::parse_str::<Ident>("a\u{1680}")
+    // succeeds by skipping trailing lexer whitespace,
+    // which conflates whitespace skipping with ident
+    // validity (measured: U+1680 and U+200E).
+    const CONT_EXCEPTIONS: [u32; 10] =
+        [183, 903, 4969, 4970, 4971, 6618, 8204, 8205, 12539, 65381];
     let start = unicode_ident::is_xid_start(ch);
     let cont = unicode_ident::is_xid_continue(ch);
+    let ident_ok = start;
+    let cont_ok = cont || CONT_EXCEPTIONS.contains(&cp);
     // "_" is not XID_Start and not an Ident, but the
     // Pirbaba ident-valid check accepts it as a Rust
     // ident token shape (Step 14 convention).

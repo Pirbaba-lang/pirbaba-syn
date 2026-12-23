@@ -624,6 +624,21 @@ kaj sy_is_space(c: songkhya) -> bul {
   jodi c == 9 { ferot sotto; }
   jodi c == 10 { ferot sotto; }
   jodi c == 13 { ferot sotto; }
+  // Step 15: Unicode White_Space plus LRM/RLM, skipped
+  // by the proc-macro2/rustc lexer (measured U+1680 and
+  // U+200E in the XID boundary differential)
+  jodi c == 11 { ferot sotto; }
+  jodi c == 12 { ferot sotto; }
+  jodi c == 133 { ferot sotto; }
+  jodi c == 5760 { ferot sotto; }
+  jodi c >= 8192 { jodi c <= 8202 { ferot sotto; } }
+  jodi c == 8206 { ferot sotto; }
+  jodi c == 8207 { ferot sotto; }
+  jodi c == 8232 { ferot sotto; }
+  jodi c == 8233 { ferot sotto; }
+  jodi c == 8239 { ferot sotto; }
+  jodi c == 8287 { ferot sotto; }
+  jodi c == 12288 { ferot sotto; }
   ferot mittha;
 }
 kaj sy_is_digit(c: songkhya) -> bul {
@@ -3800,16 +3815,9 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
   dhoro attrs: songkhya = sy_p_attrs_holder(p);
   jodi sy_p_kind(p, 0) == SYN_TOK_LIFETIME {
     dhoro rec: songkhya = sy_p_rec(p, 0);
-    // lifetime names are idents upstream ('static and '_
-    // stay legal, 'fn rejects)
-    jodi sy_w(rec, 2) > 1 {
-      jodi sy_is_keyword(sy_w(rec, 1) + 1, sy_w(rec, 2) - 1) == 1 {
-        jodi sy_eq_lekha(sy_w(rec, 1) + 1, sy_w(rec, 2) - 1, "static") == mittha {
-          dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected lifetime name");
-          ferot 0;
-        }
-      }
-    }
+    // LifetimeParam uses Lifetime::parse_any upstream:
+    // keyword lifetimes accept here (struct S<'fn>
+    // measured accept in syn)
     dhoro node: songkhya = sy_node_new(41);
     dhoro nm: songkhya = sy_node_name(node, sy_w(rec, 1), sy_w(rec, 2));
     dhoro sp: songkhya = sy_node_span(node, rec);
@@ -4483,7 +4491,9 @@ kaj sy6_member_named(item: songkhya, child: songkhya, head: songkhya, b: songkhy
 // expression parses exactly, nothing else in the range.
 kaj sy6_member_variant(item: songkhya, child: songkhya, head: songkhya, b: songkhya) -> songkhya {
   jodi sy_w(head, 5) != 0 { ferot 0 - 1; }
-  jodi sy_w(head, 1) != SYN_VIS_INHERITED { ferot 0 - 1; }
+  // upstream Variant parses and discards a visibility
+  // (enum E { pub A } accepts); restricted form was
+  // already validated in the member head
   dhoro j: songkhya = sy_w(head, 0);
   jodi j >= b { ferot 0 - 1; }
   dhoro rec: songkhya = sy_tok_rec(child, j);
@@ -4520,7 +4530,7 @@ kaj sy6_member_variant(item: songkhya, child: songkhya, head: songkhya, b: songk
   dhoro tmp: songkhya = sy_buf(6);
   dhoro rt: songkhya = sy_range_text(child, type_a, type_b, tmp, 2, 3);
   dhoro rt2: songkhya = sy_range_text(child, disc_a, b, tmp, 4, 5);
-  dhoro m: songkhya = sy_member_push(item, SYN_MEMBER_VARIANT, name_p, name_l, sy_w(tmp, 2), sy_w(tmp, 3), sy_w(head, 1), sy_w(tmp, 4), sy_w(tmp, 5));
+  dhoro m: songkhya = sy_member_push(item, SYN_MEMBER_VARIANT, name_p, name_l, sy_w(tmp, 2), sy_w(tmp, 3), SYN_VIS_INHERITED, sy_w(tmp, 4), sy_w(tmp, 5));
   dhoro fin: songkhya = sy6_member_finish(m, sy_w(head, 4), sy_w(head, 2), sy_w(head, 3));
   dhoro z19: songkhya = sy_wset(m, 19, SYN_FIELDS_UNIT);
   jodi disc_a < b {
@@ -5260,20 +5270,15 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
     }
     dhoro a8: songkhya = start_idx;
-    // path: optional :: or $crate::, segments ident
+    // path: optional leading ::, segments ident. $crate
+    // is not an item macro path upstream (measured:
+    // $crate::make_fn!(); rejects in syn)
     jodi sy_p_is_punct(p, 0, "::") {
       dhoro blc: songkhya = sy_p_bump(p);
     }
     dhoro bodlano segs: songkhya = 0;
     jotokkhon sotto {
-      jodi sy_p_is_punct(p, 0, "$") {
-        jodi sy_p_is_ident(p, 1, "crate") == mittha {
-          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
-        }
-        dhoro bd1: songkhya = sy_p_bump(p);
-        dhoro bd2: songkhya = sy_p_bump(p);
-        segs = segs + 1;
-      } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+      jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
         dhoro srec: songkhya = sy_p_rec(p, 0);
         jodi sy_rec_is_path_seg(srec) == 0 {
           ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
