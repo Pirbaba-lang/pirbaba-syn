@@ -15221,9 +15221,29 @@ kaj sy8_parse_meta_range(stream: songkhya, a: songkhya, b: songkhya, err: &bodla
   jotokkhon i < b {
     dhoro rec: songkhya = sy_tok_rec(stream, i);
     jodi sy_w(rec, 0) != SYN_TOK_IDENT { thamo; }
-    // Step 16: meta path segments accept keywords
-    // upstream (parse_meta_path uses Ident::parse_any;
-    // cfg_attr(.., gen(transparent)) measured divergent)
+    // meta path segments are Idents upstream
+    // (parse_outermost_meta_path / Meta::parse): strict
+    // keywords reject, path keywords (crate/self/super/
+    // Self), unsafe (unsafe attributes) and gen (not in
+    // syn Ident's reject list; cfg_attr(.., gen(..))
+    // measured divergent) stay legal
+    jodi sy7_is_keyword(sy_w(rec, 1), sy_w(rec, 2)) {
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") == mittha {
+        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "unsafe") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") == mittha {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "gen") == mittha {
+            dhoro pf0: songkhya = nijlekha_mukto(&bodlano path);
+            dhoro e0: bul = sy8_err(err, "expected nested attribute");
+            ferot 0;
+          }
+          }
+          }
+          }
+        }
+      }
+    }
     jodi segs > 0 { dhoro j1: songkhya = sy_jog(&bodlano path, "::"); }
     dhoro j2: songkhya = sy_jog_ptr(&bodlano path, sy_w(rec, 1), sy_w(rec, 2));
     segs = segs + 1;
