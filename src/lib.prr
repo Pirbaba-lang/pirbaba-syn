@@ -4768,7 +4768,28 @@ kaj sy_items_to_members(item: songkhya, sub: songkhya) -> songkhya {
     jodi ik == SYN_ITEM_STATIC { mk = SYN_MEMBER_CONST; }
     jodi ik == SYN_ITEM_TYPE { mk = SYN_MEMBER_TYPE; }
     jodi ik == SYN_ITEM_MACRO { mk = SYN_MEMBER_MACRO; }
-    dhoro m: songkhya = sy_member_push(item, mk, sy_w(it, 1), sy_w(it, 2), sy_w(it, 9), sy_w(it, 10), sy_w(it, 3), sy_w(it, 11), sy_w(it, 12));
+    // Step 18: a paren/bracket macro invocation member's
+    // semi is ImplItemMacro.semi_token upstream, not part
+    // of Macro tokens; the item detail keeps it for print
+    // (sub-item), the member detail drops it (darling_core
+    // / serde corpus). macro_rules (word 13 = delim) keeps
+    // its inner-body detail untouched.
+    dhoro bodlano det_p: songkhya = sy_w(it, 9);
+    dhoro bodlano det_l: songkhya = sy_w(it, 10);
+    jodi ik == SYN_ITEM_MACRO {
+      jodi sy_w(it, 13) == 0 {
+        jodi det_l >= 1 {
+          jodi sy_b(det_p, det_l - 1) == 59 {
+            det_l = det_l - 1;
+            jotokkhon det_l >= 1 {
+              jodi sy_b(det_p, det_l - 1) == 32 { det_l = det_l - 1; }
+              nahole { thamo; }
+            }
+          }
+        }
+      }
+    }
+    dhoro m: songkhya = sy_member_push(item, mk, sy_w(it, 1), sy_w(it, 2), det_p, det_l, sy_w(it, 3), sy_w(it, 11), sy_w(it, 12));
     // structured nodes ride along (Step 2): type node,
     // fn inputs as sub-array, generics/where/bounds
     dhoro z8: songkhya = sy_wset(m, 8, sy_w(it, 29));
