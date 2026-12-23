@@ -13,6 +13,12 @@ trait T {
     m!(x);
 }
 
+#[doc]
+struct BareDoc;
+
+#[derive(gen, Debug)]
+struct DeriveGen;
+
 fn visit_opt_lifetime(reference: &Token![&], lifetime: &mut Option<Lifetime>) {}
 
 fn f() {

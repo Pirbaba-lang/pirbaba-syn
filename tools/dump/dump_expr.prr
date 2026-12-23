@@ -1145,6 +1145,9 @@ kaj dump_meta_item(out: &bodlano nijlekha, depth: songkhya, m: &SynMeta) -> song
 kaj dump_meta_subtree(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, tokens: &nijlekha, meta: songkhya, inner: bul) -> songkhya {
   // doc-comment form: tokens are the body, not meta text
   dhoro bodlano is_doc_comment: songkhya = 0;
+  // Step 18: bare #[doc] records Meta::Path; only a
+  // NameValue record can be the comment form.
+  jodi meta == SYN_META_NAME_VALUE {
   jodi lekha_mil(path, "doc") {
     dhoro bodlano is_form: songkhya = 0;
     jodi starts_lit(tokens, 0, "doc =") { is_form = 1; }
@@ -1152,6 +1155,7 @@ kaj dump_meta_subtree(out: &bodlano nijlekha, depth: songkhya, path: &nijlekha, 
     jodi starts_lit(tokens, 0, "doc [") { is_form = 1; }
     jodi starts_lit(tokens, 0, "doc {") { is_form = 1; }
     jodi is_form == 0 { is_doc_comment = 1; }
+  }
   }
   dhoro a: songkhya = begin1(out, depth + 1, "META ");
   jodi is_doc_comment == 1 {
