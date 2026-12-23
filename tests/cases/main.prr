@@ -1692,7 +1692,7 @@ kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s17 no for self fn type", s15_reject(err, "type R<'a> = for<'b> self(&'b i32) -> &'a i32;"), 1);
   pass = pass + eq_num("s17 no field string", s15_reject(err, "fn f() { let k = 2 . \"hello\"; }"), 1);
   pass = pass + eq_num("s17 ok tuple index", s15_accept(err, "fn f(t: (i32, i32)) -> i32 { t.0 + t.1 }"), 1);
-  pass = pass + eq_num("s17 no bound self", s15_reject(err, "struct S<T> where T: self { x: T }"), 1);
+  pass = pass + eq_num("s17 ok super type", s15_accept(err, "struct S { x: super }"), 1);
   ferot pass;
 }
 

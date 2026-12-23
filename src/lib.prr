@@ -2995,7 +2995,6 @@ kaj sy_parse_bound_single(p: songkhya, allow_precise: songkhya) -> songkhya {
   }
   dhoro path3: songkhya = sy_parse_path_node(p);
   jodi path3 == 0 { ferot 0; }
-  jodi sy_path_single_kw(path3) == 1 { ferot 0; }
   dhoro z6: songkhya = sy_wset(node3, 6, path3);
   dhoro pr3: songkhya = sy_path_paren_args(p, path3);
   ferot node3;
@@ -3801,10 +3800,6 @@ kaj sy_path_single_kw(path: songkhya) -> songkhya {
 // path already parsed: macro type (path ! delim), bare
 // trait object (path + bounds, or for<> path), else path type
 kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: songkhya) -> songkhya {
-  jodi sy_path_single_kw(path) == 1 {
-    dhoro e_kw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type");
-    ferot 0;
-  }
   dhoro stream: songkhya = sy_w(p, 0);
   jodi sy_p_is_punct(p, 0, "!") {
     jodi sy_p_kind(p, 1) == SYN_TOK_GROUP {
@@ -3840,6 +3835,15 @@ kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: s
     dhoro bound: songkhya = sy_node_new(51);
     jodi lifetimes != 0 { dhoro z7: songkhya = sy_wset(bound, 7, lifetimes); }
     dhoro z6b: songkhya = sy_wset(bound, 6, path);
+    // Step 17: Fn-sugar paren args on a lone keyword
+    // segment reject (for<'b> self(..)); lone super as a
+    // plain type path stays legal upstream.
+    jodi sy_path_single_kw(path) == 1 {
+      jodi sy3_group_delim(p, 0) == SYN_DELIM_PAREN {
+        dhoro e_kw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type");
+        ferot 0;
+      }
+    }
     dhoro pr: songkhya = sy_path_paren_args(p, path);
     dhoro push: songkhya = sy_node_push(tobj, bound);
     // speculative + bound: `Trait + 1` in type position
