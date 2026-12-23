@@ -345,11 +345,11 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
         jodi nijlekha_doirgho(&printed) <= 6 {
           jodi starts_lit(&printed, 0, "where") { is_bare_where = 1; }
         }
-        jodi nijlekha_doirgho(&printed) == 8 {
-          jodi starts_lit(&printed, 0, "<> where") { is_bare_where = 1; }
-        }
-        jodi nijlekha_doirgho(&printed) == 7 {
-          jodi starts_lit(&printed, 0, "<>where") { is_bare_where = 1; }
+        jodi nijlekha_doirgho(&printed) <= 9 {
+          jodi starts_lit(&printed, 0, "<>") {
+            jodi starts_lit(&printed, 2, "where") { is_bare_where = 1; }
+            jodi starts_lit(&printed, 3, "where") { is_bare_where = 1; }
+          }
         }
         jodi nijlekha_doirgho(&printed) > 2 {
           jodi is_bare_where == 0 {
