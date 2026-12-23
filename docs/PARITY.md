@@ -1,6 +1,6 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Current state (Step 16 strictness remainder, package 0.15.0, requires
+Current state (Step 17 harder fuzz evidence, package 0.16.0, requires
 Pirbaba >= 0.13.1): lexer/TokenStream + AST items +
 structured Type/Path/Generics + Expr/Stmt/Pat + literal
 values + UseTree + DeriveInput/split_for_impl + visit
@@ -11,7 +11,7 @@ seeded differential fuzz + parse_quote/custom tokens +
 per-node hook registry (189/190/191 registrable) +
 item/file canonical printer + node attr accessors +
 clone/eq/hash/Debug free functions + correctly-rounded
-float parsing + Unicode 16.0 XID validation + accept/reject strictness (mutation mismatch 0 on four measured seeds).
+float parsing + Unicode 16.0 XID validation + accept/reject strictness (mutation mismatch 0 on ten measured seeds).
 1.0 verdict: NOT_READY — see [READINESS.md](READINESS.md)
 for blockers by owner. This is not full syn parity.
 DONE = implemented and covered by a passing test in
@@ -76,8 +76,9 @@ library covers the slice below in one file, `src/lib.prr`
   `TraitBoundModifiers` is an empty struct; `[const]` /
   `const` bounds parse to `TypeParamBound::Verbatim`
   upstream, and there is no `~const` or `async` modifier
-  field. Step 2 mirrors that: all four forms become
-  verbatim bounds (printed token-spaced). `?Sized` (`maybe`)
+  field. Step 17 mirrors that exactly: `[const]`/`const`
+  become verbatim bounds (printed token-spaced), while
+  `~const`/`async` bounds reject like upstream. `?Sized` (`maybe`)
   and precise capturing `use<...>` are structured.
 - Const arguments/defaults accept a negative literal
   (`const N: i32 = -1`) in addition to upstream's
@@ -576,3 +577,28 @@ bracket scan.
   step15 3319/3319, step14 463/463, quote 30/30,
   hooks 16/16, cases 1283/1283, lib 20,602 lines /
   879,815 bytes, impl methods 475.
+
+## Step 17: harder fuzz evidence (2026-12-23)
+
+- Evidence widened to **ten grammar + ten mutation
+  seeds** (25,000 + 25,000 files): four legacy rounds
+  unchanged plus six hard17 rounds (twelve rotating
+  grammar families, ten rotating mutation operators,
+  hard17 mismatch gated at zero). Grammar exact
+  2500/2500 and mutation mismatch 0/2500 on every seed;
+  parity claimed seed-scoped only, strictness row stays
+  PARTIAL.
+- Acceptance changes (package 0.16.0): late where
+  clauses, const-verbatim items, auto trait, bare
+  struct rest, definition-less type verbatim, empty
+  lifetime bounds (loosened to syn); duplicate/
+  out-of-order modifiers, let-else trailing-brace init,
+  async/~const bounds, non-member items in impl/trait,
+  variadic without comma, keyword macro names,
+  Fn-sugar on keyword segments, non-index field
+  literals (tightened to syn).
+- Measured (CI run 51270231641, all 4 jobs green,
+  Pirbaba 0.13.1): corpus 187/187 + print 187/187,
+  step16 66/66, step15 3319/3319, step14 463/463,
+  quote 30/30, hooks 16/16, cases 1328/1328, lib
+  20,833 lines / 892,053 bytes, impl methods 475.

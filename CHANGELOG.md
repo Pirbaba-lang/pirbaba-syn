@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.16.0 — Step 17: harder fuzz evidence (2026-12-23)
+
+Acceptance changes found by the harder fuzz profile;
+impl methods 475 -> 475 (CL36 untouched, all new code
+is free functions, no new public API). Library 20,833
+lines / 892,053 bytes (CL52 ~1 MB cap, ~108 KB
+headroom, no split).
+
+- Evidence: six fresh hard17 grammar + mutation seed
+  rounds (twelve rotating grammar families, ten
+  rotating mutation operators, 2500 files each, hard17
+  mismatch gated at zero) on top of the four legacy
+  rounds: grammar exact **2500/2500 on all ten seeds**
+  (25,000 files), mutation mismatch **0/2500 on all
+  ten seeds** (25,000 files; agree-accept exact 3,497,
+  agree-reject 21,503, divergent 0, crash 0). Parity
+  claimed seed-scoped only. CI run 51270231641, all 4
+  jobs green on Pirbaba 0.13.1; corpus/print 187/187,
+  quote 30/30, hooks 16/16, in-binary cases 1328/1328
+  (45 new Step 17 regressions).
+- Loosened to syn: late where clause after assoc-type/
+  alias target; const/default-const impl/trait/auto
+  trait as Item::Verbatim; structured auto/unsafe-auto
+  trait; bare struct-literal `..` rest; definition-less
+  type as Verbatim (trait/foreign stay structured);
+  empty lifetime-parameter bounds; async/const extern
+  fn; while-let match call trailer.
+- Tightened to syn: duplicate/out-of-order item
+  modifiers (duplicated extern ABI previously aliased
+  the mut flag); let-else trailing-brace init;
+  async/~const bounds; non-member items inside
+  impl/trait; variadic tail without a preceding comma;
+  keyword macro-invocation names; Fn-sugar paren args
+  on lone keyword segments; non-index field-member
+  literals.
+- Dump/visit normalization: empty `<> where` generics
+  omitted; struct `rest=` keys off the rest expression;
+  verbatim items carry only token detail; trailing `+`
+  bounds retained; `#[doc = 1]` visit literal kind;
+  named-variadic visit shape.
+
 ## 0.15.0 — Step 16: strictness remainder (2026-12-23)
 
 BREAKING acceptance changes are the point of this step:

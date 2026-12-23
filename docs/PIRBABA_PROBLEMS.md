@@ -529,3 +529,15 @@ is free functions; SY2 define-callee-first kept, SY1
 split kept deferred, sy1-probe builds-and-runs on
 0.13.1). Mutation mismatch measured 0/2500 on four
 seeds (docs/DIFF.md); no dogfood repro to file.
+
+## Step 17 (2026-12-23): harder fuzz evidence
+
+No new compiler/stdlib problems. CL52: library is now
+20,833 lines / 892,053 bytes in one module (cap ~1 MB
+reported by pirbaba-clap); no split needed yet, headroom
+~108 KB. CL36: impl methods 475 -> 475 (all Step 17 code
+is free functions; SY2 define-callee-first kept, SY1
+split kept deferred, sy1-probe builds-and-runs on
+0.13.1). Grammar exact 2500/2500 and mutation mismatch
+0/2500 on ten seeds each (docs/DIFF.md); no dogfood
+repro to file.

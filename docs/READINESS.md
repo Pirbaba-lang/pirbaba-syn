@@ -1,4 +1,4 @@
-# 1.0 readiness audit — pirbaba-syn (Step 16, 2026-12-23)
+# 1.0 readiness audit — pirbaba-syn (Step 17, 2026-12-23)
 
 ## Verdict: NOT_READY for 1.0
 
@@ -83,7 +83,7 @@ not a universal parity claim.
 | Clone / Debug / Eq / Hash (extra-traits) | PARTIAL | DONE Step 14 as free functions per handle: deep clone (print+reparse, spans reset — upstream preserves spans), structural eq (span-insensitive + eq_spans), FNV-1a hash over Debug dump (eq implies equal hash; values differ from upstream), Debug-style structured dump (not byte-identical to derived Debug) |
 | Serde impls | N/A | Upstream syn 3.0.10 has no serde feature/impls (checked Cargo.toml + lib.rs) |
 | syn-3 extras (Safety, gen fn, contracts) | PARTIAL | Frontmatter exact; gen fn verbatim fallback |
-| Accept/reject strictness | PARTIAL | Mutation mismatch 0/2500 on four measured seeds Step 16 (2026122202 22->0, 2026122302 35->0, fresh 2026122402 27->0, fresh 2026122502 3->0; crash/divergent 0), counted not gated, parity claimed seed-scoped only |
+| Accept/reject strictness | PARTIAL | Mutation mismatch 0/2500 on ten measured seeds Step 17 (four legacy + six hard17, 25,000 files; grammar exact 25,000/25,000; crash/divergent 0; hard17 mismatch gated at zero), parity claimed seed-scoped only |
 | Distribution | MISSING | No registry publish/signing; prebuilt .prlib unproven at this size; path/git dependency only |
 | Docs | DONE | Per-function API reference DONE Step 14: docs/API.md lists 1348/1348 public entry points (326 free + 37 Bangla + 475 methods + 486 constants + 24 handles) |
 
@@ -252,3 +252,27 @@ Step 17 options: (a) freeze+publish on user rulings,
 (b) SY2 re-pin when its release lands, (c) 1:1:1 /
 CL36 headroom work, (d) more fresh mutation seeds /
 grammar templates to widen the strictness evidence.
+
+## Step 17 update (2026-12-23)
+
+Harder fuzz evidence (the Step 17 option (d) above) is
+DONE as measured: grammar exact **2500/2500 on all ten
+seeds** and mutation mismatch **0/2500 on all ten
+seeds** (four legacy + six hard17 rounds, 25,000 +
+25,000 files; agree-accept exact 3,497, agree-reject
+21,503, divergent 0, crash 0; hard17 mismatch gated at
+zero), corpus/print 187/187, step16 66/66, step15
+3319/3319, step14 463/463, quote 30/30, hooks 16/16,
+cases 1328/1328, library 20,833 lines / 892,053 bytes
+(CL52 headroom ~108 KB), impl methods 475 (CL36
+unchanged). CI run 51270231641 all 4 jobs green on
+Pirbaba 0.13.1; final verdict on the docs commit.
+Accept/reject parity is seed-scoped, not universal, so
+the strictness row stays PARTIAL. Verdict remains
+**NOT_READY** for 1.0: remaining blockers are
+user-owned (publish/signing, freeze + PARTIAL
+acceptance, 1:1:1 ruling) and compiler-owned (CL36
+headroom 37, SY2 re-pin, prebuilt size, CL52).
+Step 18 options: (a) freeze+publish on user rulings,
+(b) SY2 re-pin when its release lands, (c) 1:1:1 /
+CL36 headroom work.

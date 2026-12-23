@@ -733,3 +733,40 @@ cases exact **463/463**, print-file corpus exact
   Hard17 mutation rounds gate mismatch at zero via
   `MUTATION_MAX_MISMATCH=0`; legacy rounds keep their
   historical counted-not-gated rule. No allowlist.
+- Measured (CI run 51270231641, all 4 jobs green,
+  Pirbaba 0.13.1): grammar exact **2500/2500 on all ten
+  seeds** (legacy 2026122201, 2026122301, 2026122401,
+  2026122501; hard17 2026122601, 2026122701, 2026122801,
+  2026122901, 2026123001, 2026123101; 25,000 files,
+  divergent/reject/crash 0). Mutation mismatch **0/2500
+  on all ten seeds** (25,000 files; agree-accept exact
+  3,497, agree-reject 21,503, divergent 0, crash 0):
+  legacy agree-accept/reject 456/2044, 403/2097,
+  419/2081, 436/2064; hard17 289/2211, 321/2179,
+  286/2214, 287/2213, 311/2189, 289/2211. Corpus
+  187/187 + print 187/187, step16 66/66, step15
+  3319/3319, step14 463/463, quote 30/30, hooks 16/16,
+  in-binary cases 1328/1328, consumer-proof pass.
+  Accept/reject parity is claimed seed-scoped only.
+- Findings fixed by class (each with regression cases,
+  45 new in-binary cases): late where clause after an
+  assoc-type/alias target; const/default-const
+  impl/trait/auto-trait as Item::Verbatim and structured
+  auto/unsafe-auto trait; duplicate/out-of-order item
+  modifiers (incl. duplicated extern ABI aliasing the
+  mut flag bit) with async/const extern fn accepted;
+  bare struct-literal `..` rest (`has_rest` keys off the
+  rest expression); empty `<> where` generics dump;
+  non-path trait impl and definition-less type as
+  Verbatim (verbatim items carry only token detail);
+  trailing `+` bounds before a brace body; let-else
+  trailing-brace init rejection; async/~const bound
+  rejection; impl/trait member-kind restriction;
+  variadic comma requirement; keyword macro-invocation
+  name rejection; Fn-sugar paren args on a lone keyword
+  segment and non-index field-member literals rejected;
+  `#[doc = 1]` visit literal kind; while-let match call
+  trailer binding; named-variadic visit shape; empty
+  lifetime-parameter bounds. No allowlist growth, no
+  generator artifacts: every divergence was a genuine
+  pirbaba-syn bug or dump normalization gap.
