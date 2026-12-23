@@ -11465,7 +11465,7 @@ kaj syn_use_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul {
 kaj sy6_is_doc_attr_form(rec: songkhya) -> songkhya {
   // #[doc = "..."] tokens text starts: doc = "
   dhoro p: songkhya = sy_w(rec, 3);
-  jodi sy_w(rec, 4) < 8 { ferot 0; }
+  jodi sy_w(rec, 4) < 7 { ferot 0; }
   jodi sy_b(p, 0) != 100 { ferot 0; }
   jodi sy_b(p, 1) != 111 { ferot 0; }
   jodi sy_b(p, 2) != 99 { ferot 0; }

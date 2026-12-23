@@ -1693,6 +1693,7 @@ kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s17 no field string", s15_reject(err, "fn f() { let k = 2 . \"hello\"; }"), 1);
   pass = pass + eq_num("s17 ok tuple index", s15_accept(err, "fn f(t: (i32, i32)) -> i32 { t.0 + t.1 }"), 1);
   pass = pass + eq_num("s17 ok super type", s15_accept(err, "struct S { x: super }"), 1);
+  pass = pass + eq_num("s17 ok doc int attr", s15_accept(err, "#![doc = 1] struct S;"), 1);
   ferot pass;
 }
 
@@ -2935,7 +2936,7 @@ kaj mul() -> songkhya {
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
-  total = total + 39; pass = pass + step17_cases(&bodlano err, &bodlano out);
+  total = total + 40; pass = pass + step17_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
