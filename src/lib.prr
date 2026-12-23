@@ -1940,7 +1940,7 @@ kaj sy_p_restore(p: songkhya, cell: songkhya) -> songkhya {
 // split puncts, 9 token limit (0 = none), 10 cast no-plus
 // flag (sy3_parse_cast_type; sy_type_from_path reads it)
 kaj sy_sub_parser(stream: songkhya, idx: songkhya) -> songkhya {
-  dhoro p: songkhya = sy_buf(11);
+  dhoro p: songkhya = sy_buf(12);
   dhoro z0: songkhya = sy_wset(p, 0, stream);
   dhoro z1: songkhya = sy_wset(p, 1, idx);
   ferot p;
@@ -3038,7 +3038,12 @@ kaj sy_parse_bounds_into(p: songkhya, holder: songkhya, allow_precise: songkhya)
     jodi sy_p_is_punct(p, 0, "?") { can = 1; }
     jodi sy_p_is_punct(p, 0, "::") { can = 1; }
     jodi sy_p_is_punct(p, 0, "~") { can = 1; }
-    jodi sy_p_kind(p, 0) == SYN_TOK_GROUP { can = 1; }
+    jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
+      // a brace group is a body, not a bound: trailing
+      // '+' before it is retained upstream (where T: Send + {})
+      dhoro grec2: songkhya = sy_p_rec(p, 0);
+      jodi sy_w(grec2, 9) != SYN_DELIM_BRACE { can = 1; }
+    }
     jodi can == 0 {
       dhoro tf: songkhya = sy_node_flag(holder, SYN_NFLAG_TRAILING_PLUS);
       thamo;
@@ -4044,6 +4049,10 @@ kaj sy_parse_where_predicate(p: songkhya) -> songkhya {
         dhoro push: songkhya = sy_node_push(node, bound);
         dhoro b3: songkhya = sy_p_bump(p);
         jodi sy_p_eat_punct(p, "+") == mittha { thamo; }
+        jodi sy_p_kind(p, 0) != SYN_TOK_LIFETIME {
+          dhoro tf3: songkhya = sy_node_flag(node, SYN_NFLAG_TRAILING_PLUS);
+          thamo;
+        }
       }
       ferot node;
     }
@@ -5142,6 +5151,11 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro first_ty: songkhya = sy_parse_type_node(p);
     jodi first_ty != 0 {
       jodi sy_p_is_ident(p, 0, "for") {
+        // Step 17: a non-path trait type (Wrapper + Clone,
+        // (T), qself path) makes the impl Item::Verbatim
+        // upstream; structured parse still validates it.
+        jodi sy_w(first_ty, 0) != SYN_TYPE_PATH { verbatim_item = 1; }
+        jodi (sy_w(first_ty, 5) & SYN_NFLAG_HAS_QSELF) != 0 { verbatim_item = 1; }
         dhoro bf: songkhya = sy_p_bump(p);
         dhoro self_ty: songkhya = sy_parse_type_node(p);
         jodi self_ty != 0 {
@@ -5289,6 +5303,12 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     }
     dhoro e5: songkhya = sy_expect_punct(p, ";");
     jodi e5 != 0 { ferot 1; }
+    // Step 17: impl assoc type without a definition
+    // (type X;) is ImplItem::Verbatim upstream; trait
+    // assoc type without a definition stays structured.
+    jodi sy_w(p, 11) == SYN_ITEM_IMPL {
+      jodi sy_w(item, 29) == 0 { verbatim_item = 1; }
+    }
   } nahole jodi sy_p_is_ident(p, 0, "mod") {
     dhoro z8: songkhya = sy_wset(item, 0, SYN_ITEM_MOD);
     dhoro bf: songkhya = sy_p_bump(p);
@@ -5654,12 +5674,17 @@ kaj sy_parse_body_members(p: songkhya, item: songkhya) -> songkhya {
   }
   dhoro child: songkhya = sy_w(grec, 10);
   dhoro sub: songkhya = sy_buf(10);
-  dhoro sp: songkhya = sy_buf(11);
+  dhoro sp: songkhya = sy_buf(12);
   dhoro z0: songkhya = sy_wset(sp, 0, child);
   jodi sy_w(item, 0) != SYN_ITEM_MOD {
     dhoro z10m: songkhya = sy_wset(sp, 10, sy_w(p, 10) + 1);
+    // Step 17: parser word 11 = enclosing member-item kind
+    // (impl vs trait vs foreign), for member-only rules
+    // like impl assoc type without a definition.
+    dhoro z11m: songkhya = sy_wset(sp, 11, sy_w(item, 0));
   } nahole {
     dhoro z10n: songkhya = sy_wset(sp, 10, sy_w(p, 10));
+    dhoro z11n: songkhya = sy_wset(sp, 11, sy_w(p, 11));
   }
   // Step 14: body inner attrs merge into the item attrs
   // with the inner flag, like upstream parse_inner
@@ -5741,7 +5766,7 @@ kaj syn_parse_file(src: &lekha, err: &bodlano SynError) -> SynFile {
     err.st = sy_w(err_cell, 0);
     ferot SynFile { st: file };
   }
-  dhoro p: songkhya = sy_buf(11);
+  dhoro p: songkhya = sy_buf(12);
   dhoro zp: songkhya = sy_wset(p, 0, stream);
   dhoro ra: songkhya = sy_parse_attrs(p, file, 5, 1);
   dhoro bodlano r: songkhya = ra;
@@ -8799,6 +8824,31 @@ kaj sy3_expr_block_like(e: songkhya) -> songkhya {
   }
   ferot 0;
 }
+// Step 17: upstream classify::expr_trailing_brace, for
+// let-else: a trailing-brace init takes no else diverge
+// (let e = { 1 } else { 2 }; rejects upstream).
+kaj sy3_expr_trailing_brace(e0: songkhya) -> songkhya {
+  dhoro bodlano e: songkhya = e0;
+  jotokkhon sotto {
+    jodi e == 0 { ferot 0; }
+    dhoro k: songkhya = sy_w(e, 0) - 100;
+    jodi k == SYN_EXPR_STRUCT { ferot 1; }
+    jodi sy3_expr_block_like(e) == 1 { ferot 1; }
+    jodi k == SYN_EXPR_ASSIGN { e = sy_w(e, 7); }
+    nahole jodi k == SYN_EXPR_BINARY { e = sy_w(e, 7); }
+    nahole jodi k == SYN_EXPR_BREAK { e = sy_w(e, 6); }
+    nahole jodi k == SYN_EXPR_RETURN { e = sy_w(e, 6); }
+    nahole jodi k == SYN_EXPR_YIELD { e = sy_w(e, 6); }
+    nahole jodi k == SYN_EXPR_CLOSURE { e = sy_w(e, 7); }
+    nahole jodi k == SYN_EXPR_LET { e = sy_w(e, 7); }
+    nahole jodi k == SYN_EXPR_RANGE { e = sy_w(e, 7); }
+    nahole jodi k == SYN_EXPR_RAW_ADDR { e = sy_w(e, 6); }
+    nahole jodi k == SYN_EXPR_REFERENCE { e = sy_w(e, 6); }
+    nahole jodi k == SYN_EXPR_UNARY { e = sy_w(e, 6); }
+    nahole { ferot 0; }
+  }
+  ferot 0;
+}
 // upstream continue_parsing_early=false set (async and
 // macro are not in it: binary parsing continues after them)
 kaj sy3_expr_boundary_like(e: songkhya) -> songkhya {
@@ -8880,12 +8930,14 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
       dhoro init: songkhya = sy3_parse_expr(p, 0);
       jodi init == 0 { ferot 0; }
       dhoro z6e: songkhya = sy_wset(node4, 6, init);
+      jodi sy3_expr_trailing_brace(init) == 0 {
       jodi sy3_is_kw(p, 0, "else") == 1 {
         dhoro b6: songkhya = sy_p_bump(p);
         dhoro fl3: songkhya = sy_node_flag(node4, SYN_EFLAG_HAS_ELSE);
         dhoro else_blk: songkhya = sy3_parse_block_group(p);
         jodi else_blk == 0 { ferot 0; }
         dhoro z7e: songkhya = sy_wset(node4, 7, else_blk);
+      }
       }
     }
     jodi sy_p_eat_punct(p, ";") == mittha {

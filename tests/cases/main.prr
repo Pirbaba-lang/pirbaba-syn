@@ -1678,6 +1678,12 @@ kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s17 no extern unsafe fn", s15_reject(err, "extern \"C\" unsafe fn f() {}"), 1);
   pass = pass + eq_num("s17 no async const fn", s15_reject(err, "async const fn f() {}"), 1);
   pass = pass + eq_num("s17 no const async impl", s15_reject(err, "const async impl S {}"), 1);
+  pass = pass + eq_num("s17 ok impl plus trait verbatim", s15_accept(err, "impl Wrapper + Clone for S {}"), 1);
+  pass = pass + eq_num("s17 ok impl type no def", s15_accept(err, "impl S { type X; }"), 1);
+  pass = pass + eq_num("s17 ok trait type no def", s15_accept(err, "trait T { type X; }"), 1);
+  pass = pass + eq_num("s17 ok where trailing plus", s15_accept(err, "impl<T> Wrap<T> where T: Send + {}"), 1);
+  pass = pass + eq_num("s17 no let block else", s15_reject(err, "fn f() { let e = { 1 } else { 2 }; }"), 1);
+  pass = pass + eq_num("s17 no let struct else", s15_reject(err, "fn f() { let e = P { x: 1 } else { return; }; }"), 1);
   ferot pass;
 }
 
@@ -2920,7 +2926,7 @@ kaj mul() -> songkhya {
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
-  total = total + 24; pass = pass + step17_cases(&bodlano err, &bodlano out);
+  total = total + 30; pass = pass + step17_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
