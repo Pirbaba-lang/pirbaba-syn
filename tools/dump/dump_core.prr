@@ -370,10 +370,16 @@ kaj dump_item_macro_detail(out: &bodlano nijlekha, depth: songkhya, detail: &nij
       dhoro bodlano text: nijlekha = notun();
       dhoro ok: bul = ts.token_text(i, &bodlano text);
       jodi slice_eq_lit(&text, 0, nijlekha_doirgho(&text), "!") {
-        jodi ts.token_kind(i + 1) == SYN_TOK_GROUP {
-          dhoro b: songkhya = emitdelim(out, depth, "MACRO ", ts.token_extra(i + 1));
-          dhoro bodlano inner: TokenStream = ts.group_stream(i + 1);
-          ferot dump_stream(out, depth + 1, &inner);
+        // optional macro ident between bang and group
+        // (crate ! name { ... })
+        dhoro bodlano gi: songkhya = i + 1;
+        jodi ts.token_kind(gi) == SYN_TOK_IDENT { gi = gi + 1; }
+        jodi gi < ts.len() {
+          jodi ts.token_kind(gi) == SYN_TOK_GROUP {
+            dhoro b: songkhya = emitdelim(out, depth, "MACRO ", ts.token_extra(gi));
+            dhoro bodlano inner: TokenStream = ts.group_stream(gi);
+            ferot dump_stream(out, depth + 1, &inner);
+          }
         }
       }
     }

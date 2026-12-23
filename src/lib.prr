@@ -2447,11 +2447,17 @@ kaj sy_node_print(n: songkhya, out: &bodlano nijlekha) -> songkhya {
       jodi (flags & SYN_NFLAG_TURBOFISH) != 0 { dhoro t: songkhya = sy_jog(out, "::"); }
       dhoro l: songkhya = sy_jog(out, "<");
       dhoro j: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+      jodi (flags & SYN_PFLAG_TRAILING_COMMA) != 0 {
+        dhoro tc: songkhya = sy_jog(out, ",");
+      }
       dhoro g: songkhya = sy_jog(out, ">");
     }
     jodi sy_w(n, 15) == SYN_ARGS_PAREN {
       dhoro l2: songkhya = sy_jog(out, "(");
       dhoro j2: songkhya = sy_node_print_join(n, 0, sy_w(n, 9), ", ", out);
+      jodi (flags & SYN_PFLAG_TRAILING_COMMA) != 0 {
+        dhoro tc2: songkhya = sy_jog(out, ",");
+      }
       dhoro r2: songkhya = sy_jog(out, ")");
       jodi sy_w(n, 6) != 0 {
         dhoro ar: songkhya = sy_jog(out, " -> ");
@@ -3177,11 +3183,19 @@ kaj sy_parse_angle_args_inner(p: songkhya, seg: songkhya, turbofish: songkhya) -
     ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected < in generic arguments");
   }
   dhoro z15: songkhya = sy_wset(seg, 15, SYN_ARGS_ANGLE);
+  dhoro bodlano last_comma: songkhya = 0;
   jotokkhon sy_p_is_gt(p) == mittha {
     dhoro arg: songkhya = sy_parse_generic_arg(p);
     jodi arg == 0 { ferot 1; }
     dhoro push: songkhya = sy_node_push(seg, arg);
+    last_comma = 0;
     jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+    last_comma = 1;
+  }
+  // trailing comma retained for print/dump parity
+  // (Punctuated trailing punct upstream)
+  jodi last_comma == 1 {
+    dhoro tcf: songkhya = sy_node_flag(seg, SYN_PFLAG_TRAILING_COMMA);
   }
   jodi sy_p_eat_gt(p) == mittha {
     ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected > in generic arguments");
@@ -3265,6 +3279,7 @@ kaj sy_p_is_lt_at(p: songkhya, ahead: songkhya) -> bul {
 // fn-pointer parser itself. Returns count or -1.
 kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
   dhoro bodlano count: songkhya = 0;
+  dhoro bodlano last_comma: songkhya = 0;
   jotokkhon sy_p_at_eof(p) == mittha {
     // variadic tail belongs to the fn-pointer parser
     jodi sy_p_is_punct(p, 0, "...") { thamo; }
@@ -3289,7 +3304,14 @@ kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
     dhoro z6: songkhya = sy_wset(arg, 6, ty);
     dhoro push: songkhya = sy_node_push(holder, arg);
     count = count + 1;
+    last_comma = 0;
     jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+    last_comma = 1;
+  }
+  jodi last_comma == 1 {
+    jodi sy_p_at_eof(p) {
+      dhoro tcf: songkhya = sy_node_flag(holder, SYN_PFLAG_TRAILING_COMMA);
+    }
   }
   // Step 15: only a variadic tail may remain unconsumed
   jodi sy_p_at_eof(p) == mittha {
@@ -5223,8 +5245,11 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro ebang: songkhya = sy_expect_punct(p, "!");
     jodi ebang != 0 { ferot 1; }
     // optional macro name ident (parse_any upstream:
-    // keywords allowed), then the delimiter group
+    // keywords allowed), then the delimiter group; the
+    // ident is the item name like upstream ItemMacro.ident
     jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+      dhoro mrec: songkhya = sy_p_rec(p, 0);
+      dhoro znm: songkhya = sy_set_text(item, 1, 2, sy_w(mrec, 1), sy_w(mrec, 2));
       dhoro bn1: songkhya = sy_p_bump(p);
     }
     jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
