@@ -3990,6 +3990,35 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
   dhoro p: songkhya = sy_sub_parser(child, 0);
   dhoro bodlano count: songkhya = 0;
   jotokkhon sy_p_at_eof(p) == mittha {
+    // variadic tail: ... or name: ... as the last input
+    // (foreign fn); anything after it rejects via the
+    // trailing-token check below
+    jodi sy_p_is_punct(p, 0, "...") {
+      dhoro bv: songkhya = sy_p_bump(p);
+      dhoro arg_v: songkhya = sy_node_new(74);
+      dhoro rec_v: songkhya = sy_arr_push(item, 31, 1);
+      dhoro zrv: songkhya = sy_wset(rec_v, 0, arg_v);
+      count = count + 1;
+      jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+      thamo;
+    }
+    jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+      jodi sy_p_is_punct(p, 1, ":") {
+        jodi sy_p_is_punct(p, 2, "...") {
+          jodi sy_rec_is_name(sy_p_rec(p, 0)) == 1 {
+            dhoro bv1: songkhya = sy_p_bump(p);
+            dhoro bv2: songkhya = sy_p_bump(p);
+            dhoro bv3: songkhya = sy_p_bump(p);
+            dhoro arg_v2: songkhya = sy_node_new(74);
+            dhoro rec_v2: songkhya = sy_arr_push(item, 31, 1);
+            dhoro zrv2: songkhya = sy_wset(rec_v2, 0, arg_v2);
+            count = count + 1;
+            jodi sy_p_eat_punct(p, ",") == mittha { thamo; }
+            thamo;
+          }
+        }
+      }
+    }
     dhoro attrs: songkhya = sy_p_attrs_holder(p);
     dhoro bodlano arg: songkhya = 0;
     // receiver forms
@@ -4081,12 +4110,24 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
         jodi sy_p_kind(p, 1) == SYN_TOK_IDENT {
           jodi sy_p_is_punct(p, 2, ":") {
             dhoro rec2: songkhya = sy_p_rec(p, 1);
-            name_p = sy_w(rec2, 1);
-            name_l = sy_w(rec2, 2);
-            dhoro b7: songkhya = sy_p_bump(p);
-            dhoro b8: songkhya = sy_p_bump(p);
-            dhoro b9: songkhya = sy_p_bump(p);
-            dhoro fl4: songkhya = sy_node_flag(arg, SYN_NFLAG_MUT);
+            // keyword arg names reject (fn f(fn: i32));
+            // _ stays a legal arg name
+            jodi sy_rec_is_name(rec2) == 1 {
+              name_p = sy_w(rec2, 1);
+              name_l = sy_w(rec2, 2);
+              dhoro b7: songkhya = sy_p_bump(p);
+              dhoro b8: songkhya = sy_p_bump(p);
+              dhoro b9: songkhya = sy_p_bump(p);
+              dhoro fl4: songkhya = sy_node_flag(arg, SYN_NFLAG_MUT);
+            }
+            jodi sy_eq_lekha(sy_w(rec2, 1), sy_w(rec2, 2), "_") {
+              name_p = sy_w(rec2, 1);
+              name_l = sy_w(rec2, 2);
+              dhoro b7b: songkhya = sy_p_bump(p);
+              dhoro b8b: songkhya = sy_p_bump(p);
+              dhoro b9b: songkhya = sy_p_bump(p);
+              dhoro fl4b: songkhya = sy_node_flag(arg, SYN_NFLAG_MUT);
+            }
           }
         }
       }
@@ -4094,10 +4135,18 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
         jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
           jodi sy_p_is_punct(p, 1, ":") {
             dhoro rec3: songkhya = sy_p_rec(p, 0);
-            name_p = sy_w(rec3, 1);
-            name_l = sy_w(rec3, 2);
-            dhoro b10: songkhya = sy_p_bump(p);
-            dhoro b11: songkhya = sy_p_bump(p);
+            jodi sy_rec_is_name(rec3) == 1 {
+              name_p = sy_w(rec3, 1);
+              name_l = sy_w(rec3, 2);
+              dhoro b10: songkhya = sy_p_bump(p);
+              dhoro b11: songkhya = sy_p_bump(p);
+            }
+            jodi sy_eq_lekha(sy_w(rec3, 1), sy_w(rec3, 2), "_") {
+              name_p = sy_w(rec3, 1);
+              name_l = sy_w(rec3, 2);
+              dhoro b10b: songkhya = sy_p_bump(p);
+              dhoro b11b: songkhya = sy_p_bump(p);
+            }
           }
         }
       }
@@ -4837,29 +4886,28 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro rt2: songkhya = sy_range_text(child, 0, sy_w(child, 1), item, 9, 10);
     dhoro bodlano inputs: songkhya = sy_parse_fn_inputs(child, item);
     jodi inputs < 0 {
-      // Step 15: only a variadic tail (foreign fn) may
-      // fall back to the comma count; other unparseable
-      // inputs reject like upstream
-      dhoro bodlano has_var: songkhya = 0;
-      dhoro cn2: songkhya = sy_w(child, 1);
-      jodi cn2 >= 1 {
-        dhoro vrec: songkhya = sy_tok_rec(child, cn2 - 1);
-        jodi sy_eq_lekha(sy_w(vrec, 1), sy_w(vrec, 2), "...") { has_var = 1; }
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn inputs");
+    }
+    // variadic tail: structured inputs parsed, but the
+    // input nodes are dropped like the old count fallback
+    // (dump/oracle emit no INPUT lines for variadic fns)
+    dhoro bodlano has_var: songkhya = 0;
+    dhoro cn2: songkhya = sy_w(child, 1);
+    jodi cn2 >= 1 {
+      dhoro vrec: songkhya = sy_tok_rec(child, cn2 - 1);
+      jodi sy_eq_lekha(sy_w(vrec, 1), sy_w(vrec, 2), "...") { has_var = 1; }
+    }
+    jodi cn2 >= 2 {
+      dhoro vrec2: songkhya = sy_tok_rec(child, cn2 - 2);
+      dhoro vrec3: songkhya = sy_tok_rec(child, cn2 - 1);
+      jodi sy_eq_lekha(sy_w(vrec2, 1), sy_w(vrec2, 2), "...") {
+        jodi sy_eq_lekha(sy_w(vrec3, 1), sy_w(vrec3, 2), ",") { has_var = 1; }
       }
-      jodi cn2 >= 2 {
-        dhoro vrec2: songkhya = sy_tok_rec(child, cn2 - 2);
-        dhoro vrec3: songkhya = sy_tok_rec(child, cn2 - 1);
-        jodi sy_eq_lekha(sy_w(vrec2, 1), sy_w(vrec2, 2), "...") {
-          jodi sy_eq_lekha(sy_w(vrec3, 1), sy_w(vrec3, 2), ",") { has_var = 1; }
-        }
-      }
-      jodi has_var == 0 {
-        ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn inputs");
-      }
+    }
+    jodi has_var == 1 {
       dhoro z31: songkhya = sy_wset(item, 31, 0);
       dhoro z32: songkhya = sy_wset(item, 32, 0);
       dhoro z33: songkhya = sy_wset(item, 33, 0);
-      inputs = sy_split_members(item, child, 4);
     }
     dhoro z13b: songkhya = sy_wset(item, 13, inputs);
     dhoro b3: songkhya = sy_p_bump(p);
@@ -5091,8 +5139,12 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro bh: songkhya = sy_p_bump(p);
     dhoro e6: songkhya = sy_expect_punct(p, "!");
     jodi e6 != 0 { ferot 1; }
-    dhoro rn7: songkhya = sy_item_name(p, item);
-    jodi rn7 != 0 { ferot 1; }
+    // macro_rules ! { ... } with no name is an ItemMacro
+    // invocation upstream (ident absent), not an error
+    jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
+      dhoro rn7: songkhya = sy_item_name(p, item);
+      jodi rn7 != 0 { ferot 1; }
+    }
     jodi sy_p_kind(p, 0) != SYN_TOK_GROUP {
       ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected macro_rules body");
     }
@@ -7687,6 +7739,7 @@ kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
         dhoro z6: songkhya = sy_wset(field, 6, value);
       } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
         dhoro rec2: songkhya = sy_p_rec(p, 0);
+        jodi sy_rec_is_name(rec2) == 0 { ferot 0 - 1; }
         dhoro nm2: songkhya = sy_node_name(field, sy_w(rec2, 1), sy_w(rec2, 2));
         dhoro sp: songkhya = sy_node_span(field, rec2);
         dhoro b3: songkhya = sy_p_bump(p);
@@ -10717,9 +10770,20 @@ kaj sy4_parse_use_tree(p: songkhya) -> songkhya {
     ferot node2;
   }
   // ident: Path (ident :: tree) / Rename (ident as name)
-  // / Name. Keywords self/super/crate/try are ident
-  // tokens here, like upstream Ident::parse_any.
+  // / Name. Upstream peeks Ident or self/super/crate/try
+  // only; other keywords reject (use std::fn; errors).
   jodi sy_w(rec, 0) == SYN_TOK_IDENT {
+    jodi sy_rec_is_name(rec) == 0 {
+      dhoro bodlano kw_ok: songkhya = 0;
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") { kw_ok = 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") { kw_ok = 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") { kw_ok = 1; }
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "try") { kw_ok = 1; }
+      jodi kw_ok == 0 {
+        dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected use tree");
+        ferot 0;
+      }
+    }
     dhoro name_p: songkhya = sy_w(rec, 1);
     dhoro name_l: songkhya = sy_w(rec, 2);
     dhoro b3: songkhya = sy_p_bump(p);
@@ -10742,6 +10806,12 @@ kaj sy4_parse_use_tree(p: songkhya) -> songkhya {
       jodi sy_w(rrec, 0) != SYN_TOK_IDENT {
         dhoro e6: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected identifier or underscore");
         ferot 0;
+      }
+      jodi sy_rec_is_name(rrec) == 0 {
+        jodi sy_eq_lekha(sy_w(rrec, 1), sy_w(rrec, 2), "_") == mittha {
+          dhoro e6b: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected identifier or underscore");
+          ferot 0;
+        }
       }
       dhoro node4: songkhya = sy4_use_node(SYN_USE_RENAME, rec);
       dhoro nm2: songkhya = sy_node_name(node4, name_p, name_l);

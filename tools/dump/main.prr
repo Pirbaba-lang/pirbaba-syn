@@ -749,17 +749,11 @@ kaj dump_item(out: &bodlano nijlekha, depth: songkhya, item: &SynItem) -> songkh
     }
   } nahole jodi kind == SYN_ITEM_MACRO {
     // macro_rules: detail = inner body, count1 = delim.
-    // Invocation (name=-, count1=0): detail is the whole
-    // invocation text; extract delim + inner tokens.
-    // GAP: `macro name() {}` keeps detail = last group
-    // inner, count1 = 0.
-    jodi nijlekha_doirgho(&name) == 0 {
-      jodi item.count1() == 0 {
-        dhoro m1: songkhya = dump_item_macro_detail(out, depth + 1, &detail);
-      } nahole {
-        dhoro m2: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
-        dhoro m6: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
-      }
+    // Invocation (count1=0, name = optional macro ident):
+    // detail is the whole invocation text; extract delim
+    // + inner tokens.
+    jodi item.count1() == 0 {
+      dhoro m1: songkhya = dump_item_macro_detail(out, depth + 1, &detail);
     } nahole {
       dhoro m3: songkhya = emitdelim(out, depth + 1, "MACRO ", item.count1());
       dhoro m7: songkhya = dump_tokens_text(out, depth + 2, &detail, 0, nijlekha_doirgho(&detail));
