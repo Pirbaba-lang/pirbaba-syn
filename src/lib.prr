@@ -14324,6 +14324,11 @@ kaj sy7_item_macro(v: songkhya, depth: songkhya, item: songkhya) -> songkhya {
     // group's inner text
     ferot sy7_macro_named(v, depth, "macro", SYN_DELIM_BRACE, sy_w(item, 9), sy_w(item, 10));
   }
+  jodi sy_w(item, 13) != 0 {
+    // macro_rules ! { tokens } nameless invocation:
+    // no item ident event, path is macro_rules
+    ferot sy7_macro_named(v, depth, "macro_rules", sy_w(item, 13), sy_w(item, 9), sy_w(item, 10));
+  }
   ferot sy7_macro_invocation(v, depth, item);
 }
 // invocation item: detail is the whole range text (attrs
@@ -18993,13 +18998,15 @@ kaj sy14_print_delim_close(delim: songkhya, out: &bodlano nijlekha) -> songkhya 
   ferot sy_jog(out, "}");
 }
 kaj sy14_print_item_macro(item: songkhya, out: &bodlano nijlekha) -> songkhya {
-  jodi sy_w(item, 2) > 0 {
-    // macro_rules! name <delim> body </delim>
+  jodi sy_w(item, 13) != 0 {
+    // macro_rules! [name] <delim> body </delim>
     dhoro at: songkhya = sy14_print_attrs_filtered(item, 0, out);
     dhoro v: songkhya = sy6_print_vis(sy_w(item, 3), sy_w(item, 4), sy_w(item, 5), out);
     dhoro k: songkhya = sy_jog(out, "macro_rules! ");
-    dhoro nm: songkhya = sy_jog_ptr(out, sy_w(item, 1), sy_w(item, 2));
-    dhoro sp: songkhya = sy_jog(out, " ");
+    jodi sy_w(item, 2) > 0 {
+      dhoro nm: songkhya = sy_jog_ptr(out, sy_w(item, 1), sy_w(item, 2));
+      dhoro sp: songkhya = sy_jog(out, " ");
+    }
     dhoro o: songkhya = sy14_print_delim_open(sy_w(item, 13), out);
     dhoro bd: songkhya = sy_jog_ptr(out, sy_w(item, 9), sy_w(item, 10));
     ferot sy14_print_delim_close(sy_w(item, 13), out);
