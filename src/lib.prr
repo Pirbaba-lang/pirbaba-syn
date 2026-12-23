@@ -2995,6 +2995,7 @@ kaj sy_parse_bound_single(p: songkhya, allow_precise: songkhya) -> songkhya {
   }
   dhoro path3: songkhya = sy_parse_path_node(p);
   jodi path3 == 0 { ferot 0; }
+  jodi sy_path_single_kw(path3) == 1 { ferot 0; }
   dhoro z6: songkhya = sy_wset(node3, 6, path3);
   dhoro pr3: songkhya = sy_path_paren_args(p, path3);
   ferot node3;
@@ -3785,9 +3786,25 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
   dhoro e12: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type");
   ferot 0;
 }
+// Step 17: a lone self/super/crate segment is not a
+// type or trait-bound path upstream (for<'b> self(..)
+// rejects; self::Foo and Self stay legal).
+kaj sy_path_single_kw(path: songkhya) -> songkhya {
+  jodi sy_w(path, 9) != 1 { ferot 0; }
+  dhoro seg: songkhya = sy_node_at(path, 0);
+  jodi seg == 0 { ferot 0; }
+  jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "self") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "super") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(seg, 1), sy_w(seg, 2), "crate") { ferot 1; }
+  ferot 0;
+}
 // path already parsed: macro type (path ! delim), bare
 // trait object (path + bounds, or for<> path), else path type
 kaj sy_type_from_path(p: songkhya, path: songkhya, lifetimes: songkhya, attrs: songkhya) -> songkhya {
+  jodi sy_path_single_kw(path) == 1 {
+    dhoro e_kw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type");
+    ferot 0;
+  }
   dhoro stream: songkhya = sy_w(p, 0);
   jodi sy_p_is_punct(p, 0, "!") {
     jodi sy_p_kind(p, 1) == SYN_TOK_GROUP {
@@ -7925,6 +7942,14 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
       dhoro b: songkhya = sy_p_bump(p);
       jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
         dhoro rec: songkhya = sy_p_rec(p, 0);
+        // Step 17: field member literal is a tuple index
+        // only (2 . "hello" rejects upstream).
+        jodi sy_w(rec, 9) != SYN_LIT_INT {
+          jodi sy_w(rec, 9) != SYN_LIT_FLOAT {
+            dhoro e_lit: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected field name after .");
+            ferot 0;
+          }
+        }
         dhoro b2: songkhya = sy_p_bump(p);
         // tuple index chain t.0.1 lexes as float 0.1; split
         // a plain digits.digits literal into two field hops
@@ -7939,6 +7964,10 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
             i = i + 1;
           }
           jodi plain == 0 { dot_at = 0 - 1; }
+          jodi dot_at <= 0 {
+            dhoro e_flt: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected field name after .");
+            ferot 0;
+          }
         }
         jodi dot_at > 0 {
           dhoro field_a: songkhya = sy3_expr_node(SYN_EXPR_FIELD);

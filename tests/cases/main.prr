@@ -1689,6 +1689,10 @@ kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s17 no variadic no comma", s15_reject(err, "type F = unsafe extern \"C\" fn(*const u8 ...) -> i32;"), 1);
   pass = pass + eq_num("s17 ok variadic comma", s15_accept(err, "type F = unsafe extern \"C\" fn(*const u8, ...) -> i32;"), 1);
   pass = pass + eq_num("s17 no macro kw name", s15_reject(err, "make_fn! dyn (answer, 42);"), 1);
+  pass = pass + eq_num("s17 no for self fn type", s15_reject(err, "type R<'a> = for<'b> self(&'b i32) -> &'a i32;"), 1);
+  pass = pass + eq_num("s17 no field string", s15_reject(err, "fn f() { let k = 2 . \"hello\"; }"), 1);
+  pass = pass + eq_num("s17 ok tuple index", s15_accept(err, "fn f(t: (i32, i32)) -> i32 { t.0 + t.1 }"), 1);
+  pass = pass + eq_num("s17 no bound self", s15_reject(err, "struct S<T> where T: self { x: T }"), 1);
   ferot pass;
 }
 
@@ -2931,7 +2935,7 @@ kaj mul() -> songkhya {
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
-  total = total + 35; pass = pass + step17_cases(&bodlano err, &bodlano out);
+  total = total + 39; pass = pass + step17_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
