@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.15.0 — Step 16: strictness remainder (2026-12-23)
+
+BREAKING acceptance changes are the point of this step:
+permissive acceptances now reject and measured syn
+quirks that were wrongly rejected now accept, matching
+syn 3.0.10. Impl methods 475 -> 475 (CL36 untouched;
+all new code is free functions, no new public API).
+Library 20,602 lines / 879,815 bytes (CL52 ~1 MB cap,
+~120 KB headroom, no split).
+
+- Mutation accept/reject mismatch is now **0 on all
+  four measured seeds** (2500 files each, crash 0,
+  agree-accept divergent 0): seed 2026122202
+  **22 -> 0** (agree-accept exact 456, agree-reject
+  2044), seed 2026122302 **35 -> 0** (403 / 2097),
+  fresh seed 2026122402 **27 -> 0** (419 / 2081;
+  probe-measured), fresh seed 2026122502 **3 -> 0**
+  (436 / 2064; first full measurement). Parity is
+  claimed seed-scoped only, not universally.
+- Tightened (permissive -> reject): stray/duplicate
+  semicolons after items/members; keyword field/method
+  names (`.await` and raw idents stay legal);
+  array/repeat/const-arg length junk; bare-type fn
+  inputs and receiver junk (pre-2018 `Ident<...>`
+  fn-arg hack kept); keyword path-segment generic/
+  turbofish arguments (`crate<String>`); qualified-path
+  double colon (`<T>:::x`); malformed `for<...>` binder
+  fallthrough; tuple-type missing comma; match-arm
+  missing comma (block-like bodies exempt, as upstream);
+  slice-pattern half-open ranges; closure-opener junk;
+  let-statement or-pattern; fn-pointer keyword arg names
+  and non-string ABI; closed range with no end
+  (`x ..=`).
+- Loosened to measured syn quirks (strict -> accept):
+  restricted visibility leading colon
+  (`pub(in ::shapes)`); binding named `self`
+  (`let mut self`); empty bounds in generic params,
+  where predicates, assoc constraints and assoc types
+  (`T: = u8`, `where Self: ,`, `type Pair: where;`);
+  obsolete closed range pattern (`value ... 9`);
+  `static NAME = expr;` and const/static with no
+  initializer as Item::Verbatim (item context only;
+  trait/foreign members unchanged); `gen` as a meta
+  path segment (`cfg_attr(.., gen(transparent))`).
+- Grammar fresh seed 2026122401 found a valid-input
+  divergence: precise-capture bounds after a bare-fn
+  return were merged into the return type. Bare-fn
+  output is now without-plus, as upstream
+  (`impl Fn() -> fn() -> u8 + Send + use<'a>`).
+  Grammar fuzz exact 2500/2500 on all four seeds
+  (2026122201, 2026122301, 2026122401, 2026122501).
+- Harness: per-mismatch manifest detail in CI logs
+  (direction/file/op/source/token/old->new), two fresh
+  grammar+mutation seed rounds in CI, step16
+  differential cases exact 66/66 (65 accept/reject
+  cases + header). Corpus/print 187/187, step15
+  3319/3319, step14 463/463, quote 30/30, hooks 16/16,
+  in-binary cases 1283/1283 held.
+
 ## 0.14.0 — Step 15: Unicode 16.0 XID + strictness (2026-12-23)
 
 BREAKING acceptance changes are the point of this step:

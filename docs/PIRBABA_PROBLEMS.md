@@ -518,3 +518,14 @@ split kept deferred). XID tables regenerated outside the
 repo with awk from UCD 16.0.0 DerivedCoreProperties.txt
 (no Python in repo); generator verified byte-exact
 against the shipped Unicode 15.0 tables first.
+
+## Step 16 (2026-12-23): strictness remainder
+
+No new compiler/stdlib problems. CL52: library is now
+20,602 lines / 879,815 bytes in one module (cap ~1 MB
+reported by pirbaba-clap); no split needed yet, headroom
+~120 KB. CL36: impl methods 475 -> 475 (all Step 16 code
+is free functions; SY2 define-callee-first kept, SY1
+split kept deferred, sy1-probe builds-and-runs on
+0.13.1). Mutation mismatch measured 0/2500 on four
+seeds (docs/DIFF.md); no dogfood repro to file.

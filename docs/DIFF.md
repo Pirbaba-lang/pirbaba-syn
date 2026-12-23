@@ -662,3 +662,50 @@ cases exact **463/463**, print-file corpus exact
   snippet (5). No single construct dominates; the
   remainder is expr/type-level permissiveness plus
   3 fresh-seed strict cases.
+
+## Step 16 differential (strictness remainder)
+
+- Harness: fuzz mismatch lines now carry the full
+  manifest row (`MISMATCH <direction> file=.. op=..
+  src=.. tok=.. old=[..] new=[..]`) so each remainder
+  construct is identifiable from the CI log alone. Two
+  fresh seed rounds added to CI (grammar 2026122401 /
+  mutation 2026122402 and grammar 2026122501 /
+  mutation 2026122502, 2500 files each), for four
+  grammar + four mutation seeds total. Mismatch stays
+  counted, not gated; agree-accept divergence and
+  crashes gate.
+- `--step16-cases` (scripts/step16_compare.sh, no
+  allowlist): 65 strictness accept/reject cases with
+  item kinds (stray semis, array/const junk, keyword
+  members, receiver/fn-input junk, fn-pointer ABI/name,
+  path/qself, for-binder, tuple/match commas, slice-pat
+  ranges, closure junk/range pat, let or-pat/mut-self,
+  vis leading colon, assoc/empty bounds, break-else,
+  bound fn-ptr plus, static/const verbatim forms,
+  closed-range end, meta `gen`), exact 66/66 with
+  header.
+- Probe (CI run 51229767735): fresh grammar seed
+  2026122401 divergent 2 (precise-capture bounds after
+  bare-fn return merged into the return type; fixed by
+  without-plus bare-fn output), fresh mutation seed
+  2026122402 mismatch 27 (permissive 26, strict 1).
+  First full fresh-seed-3 measurement (run
+  51232025202): mutation 2026122502 mismatch 3
+  (permissive 1, strict 2) + 1 agree-accept divergent
+  (`gen` meta segment).
+- Measured (CI run 51235171022, all 4 jobs green,
+  Pirbaba 0.13.1): corpus 187 files / 66,941 lines /
+  2,291,588 bytes exact 187/187 allowlisted 0;
+  print-file 187/187; grammar seeds 2026122201,
+  2026122301, 2026122401, 2026122501 exact 2500/2500
+  each (oracle/pirbaba reject 0, crash 0); mutation
+  mismatch **0** on all four seeds — 2026122202
+  agree-accept 456 / agree-reject 2044 (was 22),
+  2026122302 403 / 2097 (was 35), 2026122402 419 /
+  2081 (probe 27), 2026122502 436 / 2064 (first full
+  3); agree-accept divergent 0, crash 0 everywhere.
+  Quote 30/30, hooks 16/16, step14 463/463, step15
+  3319/3319, step16 66/66, in-binary cases 1283/1283.
+  Remainder by class: none measured on these seeds.
+  Accept/reject parity is claimed seed-scoped only.

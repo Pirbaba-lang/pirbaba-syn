@@ -1,6 +1,6 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Current state (Step 15 Unicode 16 XID + strictness, package 0.14.0, requires
+Current state (Step 16 strictness remainder, package 0.15.0, requires
 Pirbaba >= 0.13.1): lexer/TokenStream + AST items +
 structured Type/Path/Generics + Expr/Stmt/Pat + literal
 values + UseTree + DeriveInput/split_for_impl + visit
@@ -11,7 +11,7 @@ seeded differential fuzz + parse_quote/custom tokens +
 per-node hook registry (189/190/191 registrable) +
 item/file canonical printer + node attr accessors +
 clone/eq/hash/Debug free functions + correctly-rounded
-float parsing + Unicode 16.0 XID validation + item-layer strictness (raw fallbacks removed).
+float parsing + Unicode 16.0 XID validation + accept/reject strictness (mutation mismatch 0 on four measured seeds).
 1.0 verdict: NOT_READY — see [READINESS.md](READINESS.md)
 for blockers by owner. This is not full syn parity.
 DONE = implemented and covered by a passing test in
@@ -544,3 +544,35 @@ bracket scan.
   print 187/187, grammar 2500/2500 both seeds, quote
   30/30, hooks 16/16, cases 1283/1283, lib 20,364
   lines / 869,425 bytes, impl methods 475.
+
+## Step 16: strictness remainder (2026-12-23)
+
+- Accept/reject strictness PARTIAL recomputed: mutation
+  mismatch **0/2500 on all four measured seeds**
+  (2026122202: 22 -> 0, agree-accept 456 / agree-reject
+  2044; 2026122302: 35 -> 0, 403 / 2097; fresh
+  2026122402: 27 -> 0, 419 / 2081; fresh 2026122502:
+  3 -> 0, 436 / 2064; crash 0, agree-accept divergent
+  0 everywhere). Parity claimed seed-scoped only; the
+  row stays PARTIAL because four seeds are not a proof
+  over all inputs and the API-shape gaps elsewhere in
+  this matrix are unchanged.
+- Classes closed: stray semicolons, keyword member
+  names, array/repeat/const-arg junk, bare-type fn
+  inputs/receivers, keyword path-segment arguments,
+  qself double colon, malformed for-binder, tuple/match
+  missing commas, slice-pat half-open ranges, closure
+  opener junk, let or-pat, fn-pointer arg/ABI junk,
+  closed range without end (tightened); restricted-vis
+  leading colon, `let mut self`, empty bounds
+  (generic/where/constraint/assoc), `...` range pat,
+  static/const verbatim forms, `gen` meta segment
+  (loosened to measured syn quirks). Bare-fn return
+  without-plus fixed from fresh grammar seed divergence
+  (precise-capture bounds after fn-ptr return).
+- Measured (CI run 51235171022, all 4 jobs green,
+  Pirbaba 0.13.1): corpus 187/187 + print 187/187,
+  grammar 2500/2500 on four seeds, step16 66/66,
+  step15 3319/3319, step14 463/463, quote 30/30,
+  hooks 16/16, cases 1283/1283, lib 20,602 lines /
+  879,815 bytes, impl methods 475.

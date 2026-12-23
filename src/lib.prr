@@ -1,6 +1,6 @@
 // pirbaba-syn — a Pirbaba copy of dtolnay/syn (Rust syntax
-// parser), Step 15 (0.14.0; Unicode 16.0 XID + item-layer
-// strictness tightening, audit in docs/READINESS.md).
+// parser), Step 16 (0.15.0; strictness remainder,
+// mutation mismatch 0 on four seeds; docs/READINESS.md).
 // Independent reimplementation for Pirbaba
 // dogfooding; no Rust source copied, not affiliated with
 // dtolnay. Upstream reference: syn 3.0.10 @7774c5a (MIT OR
