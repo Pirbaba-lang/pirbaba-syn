@@ -4239,7 +4239,8 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
           }
         }
         jodi hack_ok == 0 { ferot 0 - 1; }
-        dhoro nm_hack: songkhya = sy_node_name(arg, sy_lekha_ptr("_"), 1);
+        dhoro wild_pat: songkhya = sy_node_new(200 + SYN_PAT_WILD);
+        dhoro z7_hack: songkhya = sy_wset(arg, 7, wild_pat);
       }
       dhoro bodlano ty3: songkhya = sy_parse_type_node(p);
       jodi ty3 == 0 { ferot 0 - 1; }
@@ -8076,7 +8077,7 @@ kaj sy3_parse_loop_like(p: songkhya, ctx: songkhya, label_p: songkhya, label_l: 
     dhoro b3: songkhya = sy_p_bump(p);
     dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_FOR_LOOP);
     jodi label_l > 0 { dhoro nm3: songkhya = sy_node_name(node3, label_p, label_l); }
-    dhoro pat: songkhya = sy3_parse_pat(p, 0);
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
     jodi pat == 0 { ferot 0; }
     jodi sy_p_eat_ident(p, "in") == mittha {
       dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected in in for loop");
@@ -8290,7 +8291,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
   }
   jodi sy3_is_kw(p, 0, "let") == 1 {
     dhoro b12: songkhya = sy_p_bump(p);
-    dhoro pat: songkhya = sy3_parse_pat(p, 0);
+    dhoro pat: songkhya = sy3_parse_pat(p, 1);
     jodi pat == 0 { ferot 0; }
     jodi sy_p_eat_punct(p, "=") == mittha {
       dhoro e11: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected = in let expression");

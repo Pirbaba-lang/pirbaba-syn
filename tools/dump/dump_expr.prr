@@ -337,10 +337,18 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
       jodi gen.is_empty() == mittha {
         dhoro bodlano printed: nijlekha = notun();
         dhoro pr: songkhya = gen.to_string(&bodlano printed);
+        // Step 16: empty where clause (type Pair: where;)
+        // prints as bare "where"; oracle dump omits it
+        dhoro bodlano is_bare_where: songkhya = 0;
+        jodi nijlekha_doirgho(&printed) == 5 {
+          jodi starts_lit(&printed, 0, "where") { is_bare_where = 1; }
+        }
         jodi nijlekha_doirgho(&printed) > 2 {
+          jodi is_bare_where == 0 {
           dhoro v1: songkhya = line1(out, depth, "GENERICS");
           dhoro v2: songkhya = line1(out, depth + 1, "VERBATIM");
           dhoro v3: songkhya = dump_tokens_text(out, depth + 2, &printed, 0, nijlekha_doirgho(&printed));
+          }
         }
       }
       ferot 0;
