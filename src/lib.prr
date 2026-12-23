@@ -8136,6 +8136,11 @@ kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
         jodi rest_expr == 0 { ferot 0 - 1; }
         dhoro z7: songkhya = sy_wset(holder, 7, rest_expr);
       }
+      // Step 18: rest is last upstream; a comma or more
+      // fields after ..rest rejects (expr_struct_helper
+      // returns with the brace content exhausted).
+      jodi sy_p_at_eof(p) == mittha { ferot 0 - 1; }
+      ferot sy_w(holder, 9);
     } nahole {
       dhoro field: songkhya = sy_node_new(312);
       dhoro z22: songkhya = sy_node_attrs(field, attrs);
@@ -15682,7 +15687,9 @@ kaj sy8_meta_from_rec(rec: songkhya) -> songkhya {
   dhoro tok_p: songkhya = sy_w(rec, 3);
   dhoro tok_l: songkhya = sy_w(rec, 4);
   jodi sy_eq_lekha(path_p, path_l, "doc") {
-    // comment form: tokens = body only (no "doc =")
+    jodi sy_w(rec, 5) == SYN_META_NAME_VALUE {
+    // comment form: tokens = body only (no "doc =");
+    // bare #[doc] is Meta::Path (Step 18)
     dhoro bodlano is_form: songkhya = 0;
     jodi tok_l >= 4 {
       jodi sy_b(tok_p, 0) == 100 {
@@ -15727,6 +15734,7 @@ kaj sy8_meta_from_rec(rec: songkhya) -> songkhya {
       dhoro qf: songkhya = nijlekha_mukto(&bodlano q);
       dhoro wf: songkhya = nijlekha_mukto(&bodlano whole);
       ferot buf;
+    }
     }
   }
   dhoro bodlano err: SynError = syn_error_notun();

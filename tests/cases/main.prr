@@ -1741,6 +1741,13 @@ kaj step18_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro z3: songkhya = nijlekha_khali(out);
   dhoro dp: bul = di.derive_path(0, out);
   pass = pass + eq_text("s18 derive gen path", out, "gen");
+  pass = pass + eq_num("s18 no rest then field", s15_reject(err, "fn f() { let p = Point { x, .. x, ..base }; }"), 1);
+  pass = pass + eq_num("s18 no rest trailing comma", s15_reject(err, "fn f() { let p = Point { x, ..base, }; }"), 1);
+  pass = pass + eq_num("s18 ok rest last", s15_accept(err, "fn f() { let p = Point { x, ..base }; }"), 1);
+  dhoro bodlano bf: SynFile = syn_parse_file("#[doc] struct S;", err);
+  pass = pass + eq_num("s18 bare doc meta path", bf.item(0).attr(0).kind(), SYN_META_PATH);
+  dhoro bodlano cf: SynFile = syn_parse_file("///doc\nstruct S;", err);
+  pass = pass + eq_num("s18 doc comment meta namevalue", cf.item(0).attr(0).kind(), SYN_META_NAME_VALUE);
   ferot pass;
 }
 
@@ -2984,7 +2991,7 @@ kaj mul() -> songkhya {
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
   total = total + 45; pass = pass + step17_cases(&bodlano err, &bodlano out);
-  total = total + 22; pass = pass + step18_cases(&bodlano err, &bodlano out);
+  total = total + 27; pass = pass + step18_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
