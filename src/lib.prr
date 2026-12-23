@@ -481,6 +481,10 @@ kathamo SynParseInput { gopon st: songkhya }
 //   7 pending '<' (split '<<') 8 pending '&' (split '&&')
 //   9 end limit (0 = stream end; range parses set it so
 //   operators past the range are not consumed)
+//   10 member-context depth (Step 16: >0 inside trait/
+//   impl/foreign bodies, where const/static without an
+//   initializer is a normal member, not Item::Verbatim;
+//   mod bodies stay item context)
 // node (24, Step 2 structured Type/Path/Generics): 0 kind
 //   1 name_p 2 name_l 3 text_p 4 text_l 5 flags 6 child1
 //   7 child2 8 arr_p 9 arr_n 10 arr_cap 11 start_byte
@@ -5511,7 +5515,10 @@ kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya, start_idx: 
       }
       dhoro ev: songkhya = sy_expect_punct(p, ";");
       jodi ev != 0 { ferot 1; }
-      ferot sy_item_verbatimize(p, item, stream, start_idx);
+      jodi sy_w(p, 10) == 0 {
+        ferot sy_item_verbatimize(p, item, stream, start_idx);
+      }
+      ferot 0;
     }
   }
   dhoro e: songkhya = sy_expect_punct(p, ":");
@@ -5546,7 +5553,10 @@ kaj sy_parse_const_like(p: songkhya, item: songkhya, kind: songkhya, start_idx: 
     // initializer is Item::Verbatim upstream
     dhoro e2v: songkhya = sy_expect_punct(p, ";");
     jodi e2v != 0 { ferot 1; }
-    ferot sy_item_verbatimize(p, item, stream, start_idx);
+    jodi sy_w(p, 10) == 0 {
+      ferot sy_item_verbatimize(p, item, stream, start_idx);
+    }
+    ferot 0;
   }
   dhoro e2: songkhya = sy_expect_punct(p, ";");
   jodi e2 != 0 { ferot 1; }
@@ -5581,6 +5591,11 @@ kaj sy_parse_body_members(p: songkhya, item: songkhya) -> songkhya {
   dhoro sub: songkhya = sy_buf(10);
   dhoro sp: songkhya = sy_buf(11);
   dhoro z0: songkhya = sy_wset(sp, 0, child);
+  jodi sy_w(item, 0) != SYN_ITEM_MOD {
+    dhoro z10m: songkhya = sy_wset(sp, 10, sy_w(p, 10) + 1);
+  } nahole {
+    dhoro z10n: songkhya = sy_wset(sp, 10, sy_w(p, 10));
+  }
   // Step 14: body inner attrs merge into the item attrs
   // with the inner flag, like upstream parse_inner
   dhoro ria: songkhya = sy_parse_attrs(sp, item, 6, 1);
