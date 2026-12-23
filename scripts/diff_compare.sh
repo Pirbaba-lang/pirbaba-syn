@@ -144,6 +144,24 @@ done < "$file_list"
 echo "----"
 echo "corpus: $total files, $corpus_lines lines, $corpus_bytes bytes"
 echo "exact: $exact  allowlisted: $allowlisted  divergent: $divergent"
+# Step 18: explicit differential-surface totals over the
+# oracle dumps (byte-identical to pirbaba-syn on exact
+# files): visit/visit-mut event totals, structured meta
+# nodes, derive subtrees + extracted derive paths, attrs.
+# Evidence numbers only; the byte compare above is the gate.
+awk '
+    $1 == "VISIT"    { split($2, a, "="); visit += a[2] }
+    $1 == "VISITMUT" { split($2, a, "="); visitmut += a[2] }
+    $1 == "META"     { meta++ }
+    $1 == "META_ITEM" { metaitem++ }
+    $1 == "DERIVE"   { derive++ }
+    $1 == "DERIVE_PATH" { derivepath++ }
+    $1 == "ATTR"     { attr++ }
+    $1 == "ITEM"     { item++ }
+    END {
+        printf "surfaces: visit_events=%d visitmut_events=%d meta=%d meta_items=%d derive=%d derive_paths=%d attrs=%d items=%d\n", visit, visitmut, meta, metaitem, derive, derivepath, attr, item
+    }
+' "$DIFF_OUT"/*.oracle
 echo "dumps: $DIFF_OUT"
 
 if [ "$divergent" -gt 0 ]; then

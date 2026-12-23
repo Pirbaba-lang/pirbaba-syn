@@ -97,7 +97,11 @@ jobs:
           # tests) so the old baseline stays comparable; the new
           # crates contribute src/**/*.rs recursively, excluding
           # src/tests/**.
-          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107 serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4; do
+          # Step 18 corpus widening round 2: six more syn-heavy /
+          # macro-heavy crates at exact pins, same recursive
+          # scope (darling_core, serde, synstructure,
+          # thiserror-impl, proc-macro-error2, async-trait).
+          for crate in syn-3.0.10 quote-1.0.47 proc-macro2-1.0.107 serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4 darling_core-0.20.10 serde-1.0.219 synstructure-0.13.2 thiserror-impl-2.0.12 proc-macro-error2-2.0.1 async-trait-0.1.89; do
             curl -fsSL "https://static.crates.io/crates/${crate%-*}/$crate.crate" -o "$crate.crate"
             tar -xzf "$crate.crate"
           done
@@ -110,7 +114,7 @@ jobs:
             done
             echo "corpus crate $crate files=$count"
           done
-          for crate in serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4; do
+          for crate in serde_derive-1.0.219 heck-0.5.0 itoa-1.0.15 ryu-1.0.20 unicode-ident-1.0.18 memchr-2.7.4 darling_core-0.20.10 serde-1.0.219 synstructure-0.13.2 thiserror-impl-2.0.12 proc-macro-error2-2.0.1 async-trait-0.1.89; do
             count=0
             find "$crate/src" -type f -name '*.rs' ! -path '*/src/tests/*' -print | LC_ALL=C sort > "/tmp/corpus-real/$crate.files"
             while IFS= read -r f; do
