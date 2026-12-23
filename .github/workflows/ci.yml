@@ -153,6 +153,31 @@ jobs:
           MUTATION_COUNT: "2500"
           FUZZ_TIMEOUT: "2"
         run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-fresh
+      # Step 16: two more fresh mutation seeds (generalization
+      # check for the strictness-remainder fixes; grammar seeds
+      # fresh too, same gates).
+      - name: Differential fuzz fresh seeds 2 (Step 16)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          GRAMMAR_SEED: "2026122401"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122402"
+          MUTATION_COUNT: "2500"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-fresh2
+      - name: Differential fuzz fresh seeds 3 (Step 16)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          GRAMMAR_SEED: "2026122501"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122502"
+          MUTATION_COUNT: "2500"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-fresh3
       - name: Differential quote cases (parse_quote/custom tokens, Step 11)
         env:
           ORACLE: tools/oracle/target/release/syn-oracle
@@ -192,6 +217,10 @@ jobs:
             /tmp/fuzz-out-fresh/grammar/manifest.tsv
             /tmp/fuzz-out-fresh/mutation/manifest.tsv
             /tmp/fuzz-out-fresh/mismatch-classes.txt
+            /tmp/fuzz-out-fresh2/failures
+            /tmp/fuzz-out-fresh2/mutation/manifest.tsv
+            /tmp/fuzz-out-fresh3/failures
+            /tmp/fuzz-out-fresh3/mutation/manifest.tsv
             /tmp/quote-out
             /tmp/hook-out
             /tmp/step14-out

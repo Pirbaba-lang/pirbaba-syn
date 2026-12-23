@@ -213,6 +213,11 @@ for file in "$OUT_DIR"/mutation/mutation-*.rs; do
         fi
         base=$(basename "$file")
         op=$(awk -F '\t' -v n="$base" '$1 == n { print $5; exit }' "$OUT_DIR/mutation/manifest.tsv")
+        # Step 16: full manifest row per mismatch (source
+        # snippet, token index, old -> new) so each remainder
+        # construct is identifiable from the CI log alone.
+        detail=$(awk -F '\t' -v n="$base" '$1 == n { printf "src=%s tok=%s old=[%s] new=[%s]", $4, $6, $7, $8; exit }' "$OUT_DIR/mutation/manifest.tsv")
+        echo "MISMATCH $direction file=$base op=${op:-?} $detail"
         kinds=$(sed -n 's/^  ITEM \([A-Za-z]*\) .*/\1/p' "$accept_dump" | paste -sd, -)
         echo "$direction op=${op:-?} kinds=${kinds:-none}" >> "$OUT_DIR/mismatch-classes.txt"
         if [ "$mutation_mismatch_saved" -lt 40 ]; then
