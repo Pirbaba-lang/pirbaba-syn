@@ -912,6 +912,24 @@ kaj mul() -> songkhya {
       ferot 0;
     }
   }
+  // Step 16: strictness-remainder cases
+  jodi nijlekha_doirgho(&path) == 14 {
+    dhoro bodlano is_s16: songkhya = 1;
+    dhoro s16_text: &lekha = "--step16-cases";
+    dhoro bodlano sj16: songkhya = 0;
+    jotokkhon sj16 < 14 {
+      dhoro bodlano s16_byte: songkhya = 0;
+      onirapod { s16_byte = poro8(lekha_thikana(s16_text), sj16); }
+      jodi nijlekha_bait_e(&path, sj16) != s16_byte { is_s16 = 0; }
+      sj16 = sj16 + 1;
+    }
+    jodi is_s16 == 1 {
+      dhoro bodlano sout16: nijlekha = notun();
+      dhoro sn16: songkhya = step16_cases_print(&bodlano sout16);
+      dhoro sp16: songkhya = nijlekha_chhapao(&sout16);
+      ferot 0;
+    }
+  }
   // Step 15: Unicode 16 XID boundary + strictness cases
   jodi nijlekha_doirgho(&path) == 14 {
     dhoro bodlano is_s15: songkhya = 1;

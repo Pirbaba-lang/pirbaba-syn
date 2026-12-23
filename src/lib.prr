@@ -1842,6 +1842,21 @@ kaj sy_rec_is_path_seg(rec: songkhya) -> songkhya {
   jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") { ferot 1; }
   jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") { ferot 1; }
   jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "try") { ferot 1; }
+  ferot 0;
+}
+// keyword path segment (super/self/crate/try): upstream
+// PathSegment returns before generic arguments, so
+// `a::crate<T>` / `a::crate::<T>` reject while `crate::a`
+// and `super::super` accept.
+kaj sy_rec_is_kw_path_seg(rec: songkhya) -> songkhya {
+  jodi rec == 0 { ferot 0; }
+  jodi sy_w(rec, 0) != SYN_TOK_IDENT { ferot 0; }
+  jodi sy_w(rec, 9) != 0 { ferot 0; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") { ferot 1; }
+  jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "try") { ferot 1; }
   ferot 0;
 }
 // Step 2 parser helpers: split-token eaters + backtracking.
@@ -2093,18 +2108,18 @@ kaj sy_vis_restricted_ok(child: songkhya) -> songkhya {
     dhoro rec0: songkhya = sy_tok_rec(child, 0);
     jodi sy_eq_lekha(sy_w(rec0, 1), sy_w(rec0, 2), "in") == mittha { ferot 0; }
     dhoro bodlano i: songkhya = 1;
+    // Step 16: pub(in ::path) — leading :: after `in`
+    // accepts upstream (measured strict case)
+    jodi i < n {
+      dhoro rec_lead: songkhya = sy_tok_rec(child, i);
+      jodi sy_eq_lekha(sy_w(rec_lead, 1), sy_w(rec_lead, 2), "::") { i = i + 1; }
+    }
+    dhoro bodlano segs: songkhya = 0;
     jotokkhon i < n {
       dhoro rec: songkhya = sy_tok_rec(child, i);
       jodi sy_w(rec, 0) != SYN_TOK_IDENT { ferot 0; }
-      jodi sy_rec_is_name(rec) == 0 {
-        jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "crate") == mittha {
-          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
-            jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "super") == mittha {
-              jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "Self") == mittha { ferot 0; }
-            }
-          }
-        }
-      }
+      jodi sy_rec_is_path_seg(rec) == 0 { ferot 0; }
+      segs = segs + 1;
       i = i + 1;
       jodi i < n {
         dhoro rec2: songkhya = sy_tok_rec(child, i);
@@ -2113,6 +2128,7 @@ kaj sy_vis_restricted_ok(child: songkhya) -> songkhya {
         jodi i >= n { ferot 0; }
       }
     }
+    jodi segs == 0 { ferot 0; }
     ferot 1;
   }
   ferot 0;
@@ -2774,6 +2790,10 @@ kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
   jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
     dhoro rec: songkhya = sy_p_rec(p, 0);
     jodi sy_w(rec, 9) == SYN_DELIM_BRACE {
+      // Step 16: const-arg block must parse as a block
+      // ({1 + 2 2} used to ride the raw range text)
+      dhoro blk_ok: songkhya = sy3_block_from_child(sy_w(rec, 10));
+      jodi blk_ok == 0 { ferot 0; }
       dhoro b4: songkhya = sy_p_bump(p);
       dhoro rt3: songkhya = sy_range_text(stream, start, sy_w(p, 1), node, 3, 4);
       ferot 1;
@@ -2781,6 +2801,12 @@ kaj sy_parse_const_arg_text_inner(p: songkhya, node: songkhya) -> songkhya {
     ferot 0;
   }
   jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+    dhoro rec5: songkhya = sy_p_rec(p, 0);
+    jodi sy_rec_is_name(rec5) == 0 {
+      jodi sy_eq_lekha(sy_w(rec5, 1), sy_w(rec5, 2), "true") == mittha {
+        jodi sy_eq_lekha(sy_w(rec5, 1), sy_w(rec5, 2), "false") == mittha { ferot 0; }
+      }
+    }
     dhoro b5: songkhya = sy_p_bump(p);
     dhoro rt4: songkhya = sy_range_text(stream, start, sy_w(p, 1), node, 3, 4);
     ferot 1;
@@ -2963,6 +2989,7 @@ kaj sy_parse_bound_single(p: songkhya, allow_precise: songkhya) -> songkhya {
   // trait bound: [for<...>] [?] path [paren args]
   dhoro node3: songkhya = sy_node_new(51);
   dhoro lifetimes2: songkhya = sy_parse_bound_lifetimes(p);
+  jodi sy_w(p, 2) != 0 { ferot 0; }
   jodi lifetimes2 != 0 { dhoro z7: songkhya = sy_wset(node3, 7, lifetimes2); }
   jodi sy_p_eat_punct(p, "?") {
     dhoro fl4: songkhya = sy_node_flag(node3, SYN_NFLAG_MAYBE);
@@ -3156,7 +3183,7 @@ kaj sy_parse_generic_arg(p: songkhya) -> songkhya {
               dhoro nm4: songkhya = sy_node_name(node6, sy_w(seg, 1), sy_w(seg, 2));
               dhoro mv3: songkhya = sy_node_move_args(seg, node6);
               dhoro bounds: songkhya = sy_parse_bounds_into(p, node6, 0);
-              jodi bounds < 0 { ferot 0; }
+              jodi bounds <= 0 { ferot 0; }
               ferot node6;
             }
           }
@@ -3234,6 +3261,7 @@ kaj sy_parse_path_node(p: songkhya) -> songkhya {
   }
   jotokkhon sotto {
     dhoro seg: songkhya = sy_node_new(21);
+    dhoro bodlano kw_seg: songkhya = 0;
     jodi sy_p_is_punct(p, 0, "$") {
       jodi sy_p_is_ident(p, 1, "crate") {
         dhoro nm: songkhya = sy_node_name(seg, sy_lekha_ptr("$crate"), 6);
@@ -3249,6 +3277,7 @@ kaj sy_parse_path_node(p: songkhya) -> songkhya {
         dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path segment");
         ferot 0;
       }
+      kw_seg = sy_rec_is_kw_path_seg(rec);
       dhoro nm2: songkhya = sy_node_name(seg, sy_w(rec, 1), sy_w(rec, 2));
       dhoro sp: songkhya = sy_node_span(seg, rec);
       dhoro b4: songkhya = sy_p_bump(p);
@@ -3257,6 +3286,8 @@ kaj sy_parse_path_node(p: songkhya) -> songkhya {
       ferot 0;
     }
     // segment arguments: ::<...> turbofish or <...>
+    // (keyword segments take none upstream)
+    jodi kw_seg == 0 {
     jodi sy_p_is_punct(p, 0, "::") {
       jodi sy_p_is_lt_at(p, 1) {
         dhoro r: songkhya = sy_parse_angle_args(p, seg, 1);
@@ -3270,6 +3301,7 @@ kaj sy_parse_path_node(p: songkhya) -> songkhya {
           jodi r2 != 0 { ferot 0; }
         }
       }
+    }
     }
     dhoro push: songkhya = sy_node_push(node, seg);
     jodi sy_p_is_punct(p, 0, "::") {
@@ -3309,6 +3341,11 @@ kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
     jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
       jodi sy_p_is_punct(p, 1, ":") {
         dhoro rec: songkhya = sy_p_rec(p, 0);
+        // Step 16: keyword fn-pointer arg names reject
+        // (fn(impl: &str)); _ stays legal
+        jodi sy_rec_is_name(rec) == 0 {
+          jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "_") == mittha { ferot 0 - 1; }
+        }
         dhoro nm: songkhya = sy_node_name(arg, sy_w(rec, 1), sy_w(rec, 2));
         dhoro b: songkhya = sy_p_bump(p);
         dhoro b2: songkhya = sy_p_bump(p);
@@ -3360,6 +3397,10 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
   dhoro start: songkhya = sy_w(p, 1);
   dhoro attrs: songkhya = sy_p_attrs_holder(p);
   dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
+  // Step 16: a malformed for<...> binder errors instead
+  // of falling through to the dyn/path branches
+  // (Option<for<dyn Fn(&T) -> T>> used to accept)
+  jodi sy_w(p, 2) != 0 { ferot 0; }
   // parenthesized / tuple
   jodi sy_p_kind(p, 0) == SYN_TOK_GROUP {
     dhoro grec: songkhya = sy_p_rec(p, 0);
@@ -3377,6 +3418,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         dhoro tobj: songkhya = sy_node_new(SYN_TYPE_TRAIT_OBJECT);
         dhoro bounds: songkhya = sy_parse_bounds_into(sp, tobj, 0);
         jodi bounds < 0 { ferot 0; }
+        jodi sy_p_at_eof(sp) == mittha { ferot 0; }
         dhoro node2: songkhya = sy_node_new(SYN_TYPE_PAREN);
         dhoro z6: songkhya = sy_wset(node2, 6, tobj);
         dhoro z22b: songkhya = sy_node_attrs(node2, attrs);
@@ -3387,6 +3429,7 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         dhoro tobj2: songkhya = sy_node_new(SYN_TYPE_TRAIT_OBJECT);
         dhoro bound: songkhya = sy_parse_bound_single(sp, 0);
         jodi bound == 0 { ferot 0; }
+        jodi sy_p_at_eof(sp) == mittha { ferot 0; }
         dhoro fl: songkhya = sy_node_flag(bound, SYN_NFLAG_PAREN_BOUND);
         dhoro push: songkhya = sy_node_push(tobj2, bound);
         jotokkhon sy_p_eat_punct(p, "+") {
@@ -3406,7 +3449,12 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
           dhoro elem: songkhya = sy_parse_type_node(sp);
           jodi elem == 0 { ferot 0; }
           dhoro push4: songkhya = sy_node_push(node3, elem);
-          jodi sy_p_eat_punct(sp, ",") == mittha { thamo; }
+          jodi sy_p_eat_punct(sp, ",") == mittha {
+            // Step 16: missing comma rejects instead of
+            // silently dropping the rest of the tuple
+            jodi sy_p_at_eof(sp) == mittha { ferot 0; }
+            thamo;
+          }
         }
         dhoro z22d: songkhya = sy_node_attrs(node3, attrs);
         ferot node3;
@@ -3455,12 +3503,15 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
         // Step 3: structured length Expr (child2); printed
         // form becomes the length text, raw range on failure
         dhoro len_expr: songkhya = sy3_expr_from_range(child2, len_start, sy_w(child2, 1));
-        jodi len_expr != 0 {
-          dhoro z7d: songkhya = sy_wset(node5, 7, len_expr);
-          dhoro rt0: songkhya = sy_node_text_into(len_expr, node5, 3, 4);
-        } nahole {
-          dhoro rt: songkhya = sy_range_text(child2, len_start, sy_w(child2, 1), node5, 3, 4);
+        // Step 16: array length must be exactly one
+        // expression ([T; if], [T; ], [T;; N] used to ride
+        // the raw range text)
+        jodi len_expr == 0 {
+          dhoro e_len: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected array length expression");
+          ferot 0;
         }
+        dhoro z7d: songkhya = sy_wset(node5, 7, len_expr);
+        dhoro rt0: songkhya = sy_node_text_into(len_expr, node5, 3, 4);
         dhoro z22g: songkhya = sy_node_attrs(node5, attrs);
         ferot node5;
       }
@@ -3577,6 +3628,14 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       dhoro fl8: songkhya = sy_node_flag(node14, SYN_NFLAG_EXTERN);
       jodi sy_p_kind(p, 0) == SYN_TOK_LITERAL {
         dhoro rec2: songkhya = sy_p_rec(p, 0);
+        // Step 16: abi must be a string literal
+        // (extern 42u32 fn used to accept)
+        jodi sy_w(rec2, 9) != SYN_LIT_STR {
+          jodi sy_w(rec2, 9) != SYN_LIT_RAW_STR {
+            dhoro e_abi: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected string literal abi");
+            ferot 0;
+          }
+        }
         dhoro tx: songkhya = sy_node_text(node14, sy_w(rec2, 1), sy_w(rec2, 2));
         dhoro b10: songkhya = sy_p_bump(p);
       }
@@ -3624,7 +3683,10 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
       jodi one == 0 { thamo; }
     }
     jodi sy_p_eat_punct(p, "->") {
-      dhoro out_ty: songkhya = sy_parse_type_plus(p);
+      // Step 16: bare-fn output is ReturnType::without_plus
+      // upstream, so `Fn() -> fn() -> Vec + Sync` keeps
+      // + Sync as the next bound (grammar seed 2026122401)
+      dhoro out_ty: songkhya = sy3_parse_cast_type(p);
       jodi out_ty == 0 { ferot 0; }
       dhoro z6h: songkhya = sy_wset(node14, 6, out_ty);
     }
@@ -3668,6 +3730,10 @@ kaj sy_parse_type_node(p: songkhya) -> songkhya {
     }
     jodi sy_p_eat_punct(p, "::") == mittha {
       dhoro e11: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected :: in qualified path");
+      ferot 0;
+    }
+    jodi sy_p_is_punct(p, 0, "::") {
+      dhoro e11b: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected :: in qualified path");
       ferot 0;
     }
     dhoro rest: songkhya = sy_parse_path_node(p);
@@ -3884,7 +3950,7 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
     dhoro b5: songkhya = sy_p_bump(p);
     jodi sy_p_eat_punct(p, ":") {
       dhoro bounds: songkhya = sy_parse_bounds_into(p, node3, 0);
-      jodi bounds < 0 { ferot 0; }
+      jodi bounds <= 0 { ferot 0; }
     }
     jodi sy_p_eat_punct(p, "=") {
       dhoro def_ty: songkhya = sy_parse_type_node(p);
@@ -3986,7 +4052,7 @@ kaj sy_parse_where_predicate(p: songkhya) -> songkhya {
     ferot 0;
   }
   dhoro bounds: songkhya = sy_parse_bounds_into(p, node2, 0);
-  jodi bounds < 0 { ferot 0; }
+  jodi bounds <= 0 { ferot 0; }
   ferot node2;
 }
 // fn item inputs from the paren-group child stream:
@@ -4083,7 +4149,7 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
       // Step 3: pattern argument (pat : Type) structured;
       // speculative, falls through to the Step 2 logic
       dhoro save_pat: songkhya = sy_p_save(p);
-      dhoro pat_node: songkhya = sy3_parse_pat(p, 1);
+      dhoro pat_node: songkhya = sy3_parse_pat(p, 0);
       dhoro bodlano pat_ok: songkhya = 0;
       jodi pat_node != 0 {
         jodi sy_p_is_punct(p, 0, ":") {
@@ -4161,11 +4227,25 @@ kaj sy_parse_fn_inputs(child: songkhya, item: songkhya) -> songkhya {
       jodi name_l > 0 {
         dhoro nm: songkhya = sy_node_name(arg, name_p, name_l);
       }
+      // Step 16: bare-type fn inputs reject upstream
+      // (fn f(crate), fn f(&&self), foreign fn f(format,
+      // *const u8)); only the Ident<...> pre-2018 hack
+      // (wild pat + type) stays
+      jodi name_l == 0 {
+        dhoro bodlano hack_ok: songkhya = 0;
+        jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
+          jodi sy_rec_is_name(sy_p_rec(p, 0)) == 1 {
+            jodi sy_p_is_lt_at(p, 1) { hack_ok = 1; }
+          }
+        }
+        jodi hack_ok == 0 { ferot 0 - 1; }
+        dhoro nm_hack: songkhya = sy_node_name(arg, sy_lekha_ptr("_"), 1);
+      }
       dhoro bodlano ty3: songkhya = sy_parse_type_node(p);
       jodi ty3 == 0 { ferot 0 - 1; }
       // pattern argument: (a, b): Type — pattern kept as
       // the arg name text, real type structured
-      jodi name_l == 0 {
+      jodi name_l == 999 {
         jodi sy_p_eat_punct(p, ":") {
           dhoro pt: songkhya = sy_node_text_into(ty3, arg, 1, 2);
           dhoro ty4: songkhya = sy_parse_type_node(p);
@@ -4625,13 +4705,12 @@ kaj sy_parse_items(p: songkhya, file: songkhya) -> songkhya {
   jotokkhon sotto {
     dhoro rec0: songkhya = sy_p_rec(p, 0);
     jodi rec0 == 0 { ferot 0; }
-    // stray semicolons between items are legal Rust
-    jodi sy_p_is_punct(p, 0, ";") { dhoro bs: songkhya = sy_p_bump(p); }
-    nahole {
-      dhoro r: songkhya = sy_parse_one_item(p, file);
-      jodi r != 0 { ferot 1; }
-      jodi sy_w(p, 2) != 0 { ferot 1; }
-    }
+    // Step 16: stray semicolons between items/members
+    // reject like syn (duplicate-; was the largest
+    // mutation remainder class); parse_one_item errors
+    dhoro r: songkhya = sy_parse_one_item(p, file);
+    jodi r != 0 { ferot 1; }
+    jodi sy_w(p, 2) != 0 { ferot 1; }
   }
   ferot 0;
 }
@@ -5104,8 +5183,19 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       dhoro bc3: songkhya = sy_p_bump(p);
       dhoro holder6: songkhya = sy_node_new(72);
       dhoro nb6: songkhya = sy_parse_bounds_into(p, holder6, 0);
-      jodi nb6 <= 0 {
+      // Step 16: empty bounds before where/=/; accept
+      // upstream (type Pair: where; measured strict case)
+      jodi nb6 < 0 {
         ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type bounds");
+      }
+      jodi nb6 == 0 {
+        dhoro bodlano empty_ok: songkhya = 0;
+        jodi sy_p_is_ident(p, 0, "where") { empty_ok = 1; }
+        jodi sy_p_is_punct(p, 0, "=") { empty_ok = 1; }
+        jodi sy_p_is_punct(p, 0, ";") { empty_ok = 1; }
+        jodi empty_ok == 0 {
+          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type bounds");
+        }
       }
       dhoro z30c: songkhya = sy_wset(item, 30, holder6);
       dhoro rt12b: songkhya = sy_node_text_into(holder6, item, 11, 12);
@@ -6526,10 +6616,10 @@ kaj sy3_can_start_expr(p: songkhya) -> songkhya {
   jodi kind == SYN_TOK_GROUP { ferot 1; }
   jodi kind == SYN_TOK_LIFETIME { ferot 1; }
   jodi kind == SYN_TOK_IDENT {
-    jodi sy3_is_kw(p, 0, "else") == 1 { ferot 0; }
-    jodi sy3_is_kw(p, 0, "in") == 1 { ferot 0; }
+    // Step 16: Expr::peek upstream is Ident::peek_any
+    // minus `as`, so break/return before else/in/where
+    // tries (and fails) to parse a value expression
     jodi sy3_is_kw(p, 0, "as") == 1 { ferot 0; }
-    jodi sy3_is_kw(p, 0, "where") == 1 { ferot 0; }
     ferot 1;
   }
   jodi kind == SYN_TOK_PUNCT {
@@ -6624,6 +6714,7 @@ kaj sy3_parse_path_parts(p: songkhya) -> songkhya {
   }
   jotokkhon sotto {
     dhoro seg: songkhya = sy_node_new(21);
+    dhoro bodlano kw_seg: songkhya = 0;
     jodi sy_p_is_punct(p, 0, "$") {
       jodi sy_p_is_ident(p, 1, "crate") {
         dhoro nm: songkhya = sy_node_name(seg, sy_lekha_ptr("$crate"), 6);
@@ -6639,6 +6730,7 @@ kaj sy3_parse_path_parts(p: songkhya) -> songkhya {
         dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path segment");
         ferot 0;
       }
+      kw_seg = sy_rec_is_kw_path_seg(rec);
       dhoro nm2: songkhya = sy_node_name(seg, sy_w(rec, 1), sy_w(rec, 2));
       dhoro sp: songkhya = sy_node_span(seg, rec);
       dhoro b4: songkhya = sy_p_bump(p);
@@ -6646,12 +6738,14 @@ kaj sy3_parse_path_parts(p: songkhya) -> songkhya {
       dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected path segment");
       ferot 0;
     }
-    // turbofish arguments ::<...>
+    // turbofish arguments ::<...> (keyword segments: none)
+    jodi kw_seg == 0 {
     jodi sy_p_is_punct(p, 0, "::") {
       jodi sy_p_is_lt_at(p, 1) {
         dhoro r: songkhya = sy_parse_angle_args(p, seg, 1);
         jodi r != 0 { ferot 0; }
       }
+    }
     }
     dhoro push: songkhya = sy_node_push(node, seg);
     jodi sy_p_is_punct(p, 0, "::") {
@@ -6688,6 +6782,10 @@ kaj sy3_parse_qpath(p: songkhya, holder: songkhya) -> songkhya {
     }
     jodi sy_p_eat_punct(p, "::") == mittha {
       dhoro e2: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected :: in qualified path");
+      ferot 0;
+    }
+    jodi sy_p_is_punct(p, 0, "::") {
+      dhoro e2b: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected :: in qualified path");
       ferot 0;
     }
     dhoro rest: songkhya = sy3_parse_path_parts(p);
@@ -6978,6 +7076,9 @@ kaj sy3_parse_pat_single(p: songkhya) -> songkhya {
   dhoro bodlano closed: songkhya = 0;
   jodi sy_p_is_punct(p, 0, "..") { is_range_op = 1; }
   jodi sy_p_is_punct(p, 0, "..=") { is_range_op = 1; closed = 1; }
+  // Step 16: obsolete ... closed range (|value ... i32|
+  // closure pat measured strict case)
+  jodi sy_p_is_punct(p, 0, "...") { is_range_op = 1; closed = 1; }
   jodi is_range_op == 1 {
     dhoro pk: songkhya = sy_w(pat, 0) - 200;
     dhoro bodlano can_range: songkhya = 0;
@@ -7021,6 +7122,9 @@ kaj sy3_parse_pat_single(p: songkhya) -> songkhya {
         dhoro end_expr: songkhya = sy3_parse_pat_endpoint(p);
         jodi end_expr == 0 { ferot 0; }
         dhoro z7: songkhya = sy_wset(node, 7, end_expr);
+      } nahole jodi closed == 1 {
+        dhoro e_closed: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected range pattern end");
+        ferot 0;
       }
       ferot node;
     }
@@ -7137,10 +7241,34 @@ kaj sy3_parse_pat_atom(p: songkhya) -> songkhya {
     dhoro child2: songkhya = sy3_group_child(p, 0);
     dhoro b6: songkhya = sy_p_bump(p);
     dhoro node9: songkhya = sy3_pat_node(SYN_PAT_SLICE);
-    dhoro n: songkhya = sy3_parse_pat_list(child2, node9);
-    jodi n < 0 {
-      dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid slice pattern");
-      ferot 0;
+    // Step 16: unparenthesized half-open range pats
+    // reject inside slice pats upstream ([a, b .., c],
+    // [a, .. b]); rest .. stays legal
+    dhoro sp_slice: songkhya = sy_sub_parser(child2, 0);
+    jotokkhon sy_p_at_eof(sp_slice) == mittha {
+      dhoro elem_pat: songkhya = sy3_parse_pat(sp_slice, 1);
+      jodi elem_pat == 0 {
+        dhoro e4: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid slice pattern");
+        ferot 0;
+      }
+      jodi sy_w(elem_pat, 0) == 200 + SYN_PAT_RANGE {
+        jodi sy_w(elem_pat, 6) == 0 {
+          dhoro e4b: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "range pattern in slice pattern");
+          ferot 0;
+        }
+        jodi sy_w(elem_pat, 7) == 0 {
+          dhoro e4c: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "range pattern in slice pattern");
+          ferot 0;
+        }
+      }
+      dhoro push_slice: songkhya = sy_node_push(node9, elem_pat);
+      jodi sy_p_eat_punct(sp_slice, ",") == mittha {
+        jodi sy_p_at_eof(sp_slice) == mittha {
+          dhoro e4d: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid slice pattern");
+          ferot 0;
+        }
+        thamo;
+      }
     }
     ferot node9;
   }
@@ -7184,9 +7312,13 @@ kaj sy3_parse_pat_atom(p: songkhya) -> songkhya {
   }
   jodi by_ref + by_mut > 0 {
     dhoro rec: songkhya = sy_p_rec(p, 0);
+    // Step 16: `mut self` binding accepts upstream
+    // (PatIdent parse_any for self; measured strict case)
     jodi sy_rec_is_name(rec) == 0 {
-      dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected binding name");
-      ferot 0;
+      jodi sy_eq_lekha(sy_w(rec, 1), sy_w(rec, 2), "self") == mittha {
+        dhoro ekw: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected binding name");
+        ferot 0;
+      }
     }
     dhoro node11: songkhya = sy3_pat_node(SYN_PAT_IDENT);
     dhoro nm3: songkhya = sy_node_name(node11, sy_w(rec, 1), sy_w(rec, 2));
@@ -7631,6 +7763,15 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
         }
       } nahole jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
         dhoro rec2: songkhya = sy_p_rec(p, 0);
+        // Step 16: field/method names are plain Ident
+        // upstream (.continue(), .self, .super reject;
+        // .await and raw idents stay)
+        jodi sy3_is_kw(p, 0, "await") == 0 {
+          jodi sy_rec_is_name(rec2) == 0 {
+            dhoro e_member: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected field name after .");
+            ferot 0;
+          }
+        }
         jodi sy3_is_kw(p, 0, "await") == 1 {
           dhoro b3: songkhya = sy_p_bump(p);
           dhoro await_node: songkhya = sy3_expr_node(SYN_EXPR_AWAIT);
@@ -7783,7 +7924,7 @@ kaj sy3_parse_closure(p: songkhya, ctx: songkhya, lifetimes: songkhya, flags: so
   jodi (flags & SYN_EFLAG_CONST) != 0 { dhoro f3: songkhya = sy_node_flag(node, SYN_EFLAG_CONST); }
   jodi sy_p_is_punct(p, 0, "||") {
     dhoro b: songkhya = sy_p_bump(p);
-  } nahole {
+  } nahole jodi sy_p_is_punct(p, 0, "|") {
     dhoro b2: songkhya = sy_p_bump(p);
     jotokkhon sy_p_is_punct(p, 0, "|") == mittha {
       dhoro pat_attrs: songkhya = sy_p_attrs_holder(p);
@@ -7806,6 +7947,11 @@ kaj sy3_parse_closure(p: songkhya, ctx: songkhya, lifetimes: songkhya, flags: so
       dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected | after closure inputs");
       ferot 0;
     }
+  } nahole {
+    // Step 16: const/async/move/for<> closure must be
+    // followed by | (move >> x used to accept)
+    dhoro e_open: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected | closure inputs");
+    ferot 0;
   }
   jodi sy_p_is_punct(p, 0, "->") {
     dhoro b4: songkhya = sy_p_bump(p);
@@ -7890,6 +8036,13 @@ kaj sy3_parse_match(p: songkhya, ctx: songkhya) -> songkhya {
     dhoro z7a: songkhya = sy_wset(arm, 7, body);
     jodi sy_p_eat_punct(sp, ",") {
       dhoro fl: songkhya = sy_node_flag(arm, SYN_EFLAG_COMMA);
+    } nahole jodi sy_p_at_eof(sp) == mittha {
+      // Step 16: comma required unless block-like body
+      // (0 => 0 1 => 1 used to accept)
+      jodi sy3_expr_boundary_like(body) == 0 {
+        dhoro e_comma: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected , after match arm");
+        ferot 0;
+      }
     }
     dhoro push: songkhya = sy_node_push(node, arm);
   }
@@ -7923,7 +8076,7 @@ kaj sy3_parse_loop_like(p: songkhya, ctx: songkhya, label_p: songkhya, label_l: 
     dhoro b3: songkhya = sy_p_bump(p);
     dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_FOR_LOOP);
     jodi label_l > 0 { dhoro nm3: songkhya = sy_node_name(node3, label_p, label_l); }
-    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    dhoro pat: songkhya = sy3_parse_pat(p, 0);
     jodi pat == 0 { ferot 0; }
     jodi sy_p_eat_ident(p, "in") == mittha {
       dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected in in for loop");
@@ -7999,6 +8152,10 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
       dhoro len_expr: songkhya = sy3_parse_expr(sp2, 0);
       jodi len_expr == 0 {
         dhoro e6: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "invalid repeat length");
+        ferot 0;
+      }
+      jodi sy_p_at_eof(sp2) == mittha {
+        dhoro e6b: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ] after repeat length");
         ferot 0;
       }
       dhoro node3: songkhya = sy3_expr_node(SYN_EXPR_REPEAT);
@@ -8133,7 +8290,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
   }
   jodi sy3_is_kw(p, 0, "let") == 1 {
     dhoro b12: songkhya = sy_p_bump(p);
-    dhoro pat: songkhya = sy3_parse_pat(p, 1);
+    dhoro pat: songkhya = sy3_parse_pat(p, 0);
     jodi pat == 0 { ferot 0; }
     jodi sy_p_eat_punct(p, "=") == mittha {
       dhoro e11: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected = in let expression");
@@ -8561,7 +8718,7 @@ kaj sy3_parse_stmt(p: songkhya) -> songkhya {
   // local let binding
   jodi sy3_is_kw(p, 0, "let") == 1 {
     dhoro b4: songkhya = sy_p_bump(p);
-    dhoro bodlano pat: songkhya = sy3_parse_pat(p, 1);
+    dhoro bodlano pat: songkhya = sy3_parse_pat(p, 0);
     jodi pat == 0 { ferot 0; }
     jodi sy_p_is_punct(p, 0, ":") {
       dhoro b5: songkhya = sy_p_bump(p);

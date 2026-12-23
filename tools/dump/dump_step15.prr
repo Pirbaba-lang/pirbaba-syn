@@ -173,3 +173,68 @@ kaj step15_cases_print(out: &bodlano nijlekha) -> songkhya {
   dhoro c: songkhya = s15_strict_cases(out);
   ferot 0;
 }
+
+// Step 16 strictness-remainder cases (same STRICT line
+// format; oracle list in tools/oracle step16_cases).
+kaj step16_cases_print(out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = add(out, "STEP16\n");
+  dhoro r01: songkhya = s15_strict_case(out, "stray-semi-item", "type A = u8;; type B = u8;");
+  dhoro r02: songkhya = s15_strict_case(out, "stray-semi-use", "use std::fmt;;");
+  dhoro r03: songkhya = s15_strict_case(out, "stray-semi-trait-member", "trait T { type A;; }");
+  dhoro r04: songkhya = s15_strict_case(out, "stray-semi-impl-member", "struct S; impl S { const A: u8 = 1;; }");
+  dhoro r05: songkhya = s15_strict_case(out, "stray-semi-foreign", "extern \"C\" { fn f();; }");
+  dhoro r06: songkhya = s15_strict_case(out, "stray-semi-mod", "mod m;;");
+  dhoro r07: songkhya = s15_strict_case(out, "macro-brace-semi", "make_fn! { answer };");
+  dhoro r08: songkhya = s15_strict_case(out, "array-len-keyword", "type A = [u8; if];");
+  dhoro r09: songkhya = s15_strict_case(out, "array-len-empty", "fn f(x: &[u8; ]) {}");
+  dhoro r10: songkhya = s15_strict_case(out, "array-len-double-semi", "struct S { x: [u8;; 3] }");
+  dhoro r11: songkhya = s15_strict_case(out, "array-len-junk", "type A = [u8; { 2 3 }];");
+  dhoro r12: songkhya = s15_strict_case(out, "array-len-valid", "type A = [u8; { 2 + 3 }];");
+  dhoro r13: songkhya = s15_strict_case(out, "repeat-len-junk", "fn f() { let a = [0; 3 3]; }");
+  dhoro r14: songkhya = s15_strict_case(out, "const-arg-junk", "struct S<const N: usize = { 1 + 2 2 }>;");
+  dhoro r15: songkhya = s15_strict_case(out, "const-arg-valid", "struct S<const N: usize = { 1 + 2 }>;");
+  dhoro r16: songkhya = s15_strict_case(out, "method-keyword", "fn f(v: V) { v.continue(); }");
+  dhoro r17: songkhya = s15_strict_case(out, "method-unsafe", "fn f(v: V) { v.unsafe(); }");
+  dhoro r18: songkhya = s15_strict_case(out, "field-self", "fn f(v: V) { let _ = v.self; }");
+  dhoro r19: songkhya = s15_strict_case(out, "field-super", "fn f(v: V) { let _ = v.super; }");
+  dhoro r20: songkhya = s15_strict_case(out, "field-else", "fn f(v: V) { let _ = v.else; }");
+  dhoro r21: songkhya = s15_strict_case(out, "method-raw", "fn f(v: V) { v.r#type(); }");
+  dhoro r22: songkhya = s15_strict_case(out, "await-valid", "fn f(v: V) { let _ = v.await; }");
+  dhoro r23: songkhya = s15_strict_case(out, "receiver-crate", "struct S; impl S { fn f(crate) {} }");
+  dhoro r24: songkhya = s15_strict_case(out, "receiver-double-ref", "trait T { fn f(&&self); }");
+  dhoro r25: songkhya = s15_strict_case(out, "fn-arg-bare-type", "fn f(i32) {}");
+  dhoro r26: songkhya = s15_strict_case(out, "fn-arg-path-coloncolon", "fn f(r#let::i32) {}");
+  dhoro r27: songkhya = s15_strict_case(out, "foreign-arg-no-colon", "extern \"C\" { fn printf(format, *const u8, ...) -> i32; }");
+  dhoro r28: songkhya = s15_strict_case(out, "fn-arg-hack", "fn f(Vec<i32>) {}");
+  dhoro r29: songkhya = s15_strict_case(out, "fn-ptr-arg-keyword", "type F = fn(i32, impl: &str) -> bool;");
+  dhoro r30: songkhya = s15_strict_case(out, "fn-ptr-abi-number", "type G = unsafe extern 42u32 fn(*const u8) -> i32;");
+  dhoro r31: songkhya = s15_strict_case(out, "fn-ptr-abi-valid", "type G = unsafe extern \"C\" fn(*const u8) -> i32;");
+  dhoro r32: songkhya = s15_strict_case(out, "path-crate-args", "type N = std::collections::crate<String>;");
+  dhoro r33: songkhya = s15_strict_case(out, "path-crate-turbofish", "fn f() { let _ = std::collections::crate::<String>::new(); }");
+  dhoro r34: songkhya = s15_strict_case(out, "path-crate-first", "type N = crate::foo::Bar;");
+  dhoro r35: songkhya = s15_strict_case(out, "path-super-super", "type N = super::super::Bar;");
+  dhoro r36: songkhya = s15_strict_case(out, "qself-double-colon", "fn f() { let _ = <String>:::new(); }");
+  dhoro r37: songkhya = s15_strict_case(out, "qself-valid", "fn f() { let _ = <String>::new(); }");
+  dhoro r38: songkhya = s15_strict_case(out, "for-binder-junk", "type X = Option<for<dyn Fn(&u8) -> u8>>;");
+  dhoro r39: songkhya = s15_strict_case(out, "tuple-type-missing-comma", "type X = (u8, u16 u32);");
+  dhoro r40: songkhya = s15_strict_case(out, "tuple-type-valid", "type X = (u8, u16, u32);");
+  dhoro r41: songkhya = s15_strict_case(out, "match-arm-missing-comma", "fn f() -> i32 { match 1 { 0 => 0 1 => 1, _ => 2 } }");
+  dhoro r42: songkhya = s15_strict_case(out, "match-arm-block-no-comma", "fn f() -> i32 { match 1 { 0 => { 0 } 1 => 1, _ => 2 } }");
+  dhoro r43: songkhya = s15_strict_case(out, "match-arm-try-comma", "fn f() -> i32 { match 1 { 0 => 1 ? _ => 2, } }");
+  dhoro r44: songkhya = s15_strict_case(out, "slice-pat-range-half", "fn f(s: &[i32]) { let [first, second .., last] = s; }");
+  dhoro r45: songkhya = s15_strict_case(out, "slice-pat-rest-junk", "fn f(s: &[i32]) { let [first, .. last] = s; }");
+  dhoro r46: songkhya = s15_strict_case(out, "slice-pat-rest-valid", "fn f(s: &[i32]) { let [first, .., last] = s; }");
+  dhoro r47: songkhya = s15_strict_case(out, "closure-move-junk", "fn f() { let c = const async move >> x: i32 | x; }");
+  dhoro r48: songkhya = s15_strict_case(out, "closure-range-pat", "fn f() { let c = |value ... 9| value; }");
+  dhoro r49: songkhya = s15_strict_case(out, "range-pat-closed-no-end", "fn f() { match 1 { 1..= => 1, _ => 2 } }");
+  dhoro r50: songkhya = s15_strict_case(out, "let-or-pat", "fn f() { let _ | label; }");
+  dhoro r51: songkhya = s15_strict_case(out, "let-mut-self", "fn f() { let mut self = 1; }");
+  dhoro r52: songkhya = s15_strict_case(out, "vis-in-leading-colon", "pub(in ::shapes) struct S;");
+  dhoro r53: songkhya = s15_strict_case(out, "assoc-type-where-empty", "trait T { type Pair: where; }");
+  dhoro r54: songkhya = s15_strict_case(out, "assoc-type-bounds-empty-semi", "trait T { type Pair:; }");
+  dhoro r55: songkhya = s15_strict_case(out, "break-else", "fn f() { let Some(x) = break else { return; }; }");
+  dhoro r56: songkhya = s15_strict_case(out, "bound-fn-ptr-plus", "type X = impl Fn(u8) -> unsafe extern \"C\" fn(u8) -> u8 + Send + use<'a>;");
+  dhoro r57: songkhya = s15_strict_case(out, "generic-param-empty-bounds", "struct S<T: = u8>;");
+  dhoro r58: songkhya = s15_strict_case(out, "where-empty-bounds", "fn f<T>() where T: , {}");
+  ferot 0;
+}

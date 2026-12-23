@@ -87,3 +87,26 @@ pub struct DeriveSelf;
 
 #[doc = 'x']
 pub struct DocChar;
+
+// Step 16 strictness-remainder regressions: syn quirks
+// that must keep accepting, with full dump comparison.
+pub(in ::shapes) struct RestrictedLeadingColon;
+
+pub trait AssocWhereEmpty {
+    type Pair: where;
+}
+
+pub fn let_mut_self() -> i32 {
+    let mut self = 1;
+    self
+}
+
+pub fn closure_range_pat() -> i32 {
+    let f = |value ... 9| value;
+    f(3)
+}
+
+pub fn fn_arg_hack(Vec<i32>) {}
+
+pub type BoundFnPtrPlus =
+    impl Fn(u8) -> unsafe extern "C" fn(u8) -> u8 + Send + use<'a>;

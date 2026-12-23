@@ -3882,6 +3882,98 @@ fn step15_cases() -> String {
     out
 }
 
+fn step16_cases() -> String {
+    let mut out = String::from("STEP16\n");
+    let strict_cases: &[(&str, &str)] = &[
+    ("stray-semi-item", "type A = u8;; type B = u8;"),
+    ("stray-semi-use", "use std::fmt;;"),
+    ("stray-semi-trait-member", "trait T { type A;; }"),
+    ("stray-semi-impl-member", "struct S; impl S { const A: u8 = 1;; }"),
+    ("stray-semi-foreign", "extern \"C\" { fn f();; }"),
+    ("stray-semi-mod", "mod m;;"),
+    ("macro-brace-semi", "make_fn! { answer };"),
+    ("array-len-keyword", "type A = [u8; if];"),
+    ("array-len-empty", "fn f(x: &[u8; ]) {}"),
+    ("array-len-double-semi", "struct S { x: [u8;; 3] }"),
+    ("array-len-junk", "type A = [u8; { 2 3 }];"),
+    ("array-len-valid", "type A = [u8; { 2 + 3 }];"),
+    ("repeat-len-junk", "fn f() { let a = [0; 3 3]; }"),
+    ("const-arg-junk", "struct S<const N: usize = { 1 + 2 2 }>;"),
+    ("const-arg-valid", "struct S<const N: usize = { 1 + 2 }>;"),
+    ("method-keyword", "fn f(v: V) { v.continue(); }"),
+    ("method-unsafe", "fn f(v: V) { v.unsafe(); }"),
+    ("field-self", "fn f(v: V) { let _ = v.self; }"),
+    ("field-super", "fn f(v: V) { let _ = v.super; }"),
+    ("field-else", "fn f(v: V) { let _ = v.else; }"),
+    ("method-raw", "fn f(v: V) { v.r#type(); }"),
+    ("await-valid", "fn f(v: V) { let _ = v.await; }"),
+    ("receiver-crate", "struct S; impl S { fn f(crate) {} }"),
+    ("receiver-double-ref", "trait T { fn f(&&self); }"),
+    ("fn-arg-bare-type", "fn f(i32) {}"),
+    ("fn-arg-path-coloncolon", "fn f(r#let::i32) {}"),
+    ("foreign-arg-no-colon", "extern \"C\" { fn printf(format, *const u8, ...) -> i32; }"),
+    ("fn-arg-hack", "fn f(Vec<i32>) {}"),
+    ("fn-ptr-arg-keyword", "type F = fn(i32, impl: &str) -> bool;"),
+    ("fn-ptr-abi-number", "type G = unsafe extern 42u32 fn(*const u8) -> i32;"),
+    ("fn-ptr-abi-valid", "type G = unsafe extern \"C\" fn(*const u8) -> i32;"),
+    ("path-crate-args", "type N = std::collections::crate<String>;"),
+    ("path-crate-turbofish", "fn f() { let _ = std::collections::crate::<String>::new(); }"),
+    ("path-crate-first", "type N = crate::foo::Bar;"),
+    ("path-super-super", "type N = super::super::Bar;"),
+    ("qself-double-colon", "fn f() { let _ = <String>:::new(); }"),
+    ("qself-valid", "fn f() { let _ = <String>::new(); }"),
+    ("for-binder-junk", "type X = Option<for<dyn Fn(&u8) -> u8>>;"),
+    ("tuple-type-missing-comma", "type X = (u8, u16 u32);"),
+    ("tuple-type-valid", "type X = (u8, u16, u32);"),
+    ("match-arm-missing-comma", "fn f() -> i32 { match 1 { 0 => 0 1 => 1, _ => 2 } }"),
+    ("match-arm-block-no-comma", "fn f() -> i32 { match 1 { 0 => { 0 } 1 => 1, _ => 2 } }"),
+    ("match-arm-try-comma", "fn f() -> i32 { match 1 { 0 => 1 ? _ => 2, } }"),
+    ("slice-pat-range-half", "fn f(s: &[i32]) { let [first, second .., last] = s; }"),
+    ("slice-pat-rest-junk", "fn f(s: &[i32]) { let [first, .. last] = s; }"),
+    ("slice-pat-rest-valid", "fn f(s: &[i32]) { let [first, .., last] = s; }"),
+    ("closure-move-junk", "fn f() { let c = const async move >> x: i32 | x; }"),
+    ("closure-range-pat", "fn f() { let c = |value ... 9| value; }"),
+    ("range-pat-closed-no-end", "fn f() { match 1 { 1..= => 1, _ => 2 } }"),
+    ("let-or-pat", "fn f() { let _ | label; }"),
+    ("let-mut-self", "fn f() { let mut self = 1; }"),
+    ("vis-in-leading-colon", "pub(in ::shapes) struct S;"),
+    ("assoc-type-where-empty", "trait T { type Pair: where; }"),
+    ("assoc-type-bounds-empty-semi", "trait T { type Pair:; }"),
+    ("break-else", "fn f() { let Some(x) = break else { return; }; }"),
+    ("bound-fn-ptr-plus", "type X = impl Fn(u8) -> unsafe extern \"C\" fn(u8) -> u8 + Send + use<'a>;"),
+    ("generic-param-empty-bounds", "struct S<T: = u8>;"),
+    ("where-empty-bounds", "fn f<T>() where T: , {}"),
+    ];
+    for (name, src) in strict_cases {
+        match syn::parse_file(src) {
+            Ok(file) => {
+                let kinds: Vec<&str> =
+                    file.items.iter().map(s15_kind_name).collect();
+                let kinds = if kinds.is_empty() {
+                    "-".to_string()
+                } else {
+                    kinds.join(",")
+                };
+                let _ = writeln!(
+                    out,
+                    "STRICT {} accept=1 items={} kinds={}",
+                    name,
+                    file.items.len(),
+                    kinds
+                );
+            }
+            Err(_) => {
+                let _ = writeln!(
+                    out,
+                    "STRICT {} accept=0 items=0 kinds=-",
+                    name
+                );
+            }
+        }
+    }
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 2 && args[1] == "--quote-cases" {
@@ -3894,6 +3986,10 @@ fn main() {
     }
     if args.len() == 2 && args[1] == "--step14-cases" {
         print!("{}", step14_cases());
+        return;
+    }
+    if args.len() == 2 && args[1] == "--step16-cases" {
+        print!("{}", step16_cases());
         return;
     }
     if args.len() == 2 && args[1] == "--step15-cases" {
