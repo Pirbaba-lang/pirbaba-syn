@@ -3919,6 +3919,10 @@ kaj sy_parse_generic_param(p: songkhya) -> songkhya {
     dhoro b: songkhya = sy_p_bump(p);
     jodi sy_p_eat_punct(p, ":") {
       jotokkhon sotto {
+        // Step 17: empty lifetime bounds accept upstream
+        // (struct S<'a: , T> measured strict case)
+        jodi sy_p_is_punct(p, 0, ",") { thamo; }
+        jodi sy_p_is_gt(p) { thamo; }
         jodi sy_p_kind(p, 0) != SYN_TOK_LIFETIME {
           dhoro e: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected lifetime bound");
           ferot 0;
@@ -5320,11 +5324,12 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     }
     dhoro e5: songkhya = sy_expect_punct(p, ";");
     jodi e5 != 0 { ferot 1; }
-    // Step 17: impl assoc type without a definition
-    // (type X;) is ImplItem::Verbatim upstream; trait
-    // assoc type without a definition stays structured.
-    jodi sy_w(p, 11) == SYN_ITEM_IMPL {
-      jodi sy_w(item, 29) == 0 { verbatim_item = 1; }
+    // Step 17: type without a definition (type X;) is
+    // Verbatim upstream at item level and in impls;
+    // trait assoc type and foreign type stay structured.
+    jodi sy_w(item, 29) == 0 {
+      jodi sy_w(p, 11) == 0 { verbatim_item = 1; }
+      jodi sy_w(p, 11) == SYN_ITEM_IMPL { verbatim_item = 1; }
     }
   } nahole jodi sy_p_is_ident(p, 0, "mod") {
     dhoro z8: songkhya = sy_wset(item, 0, SYN_ITEM_MOD);
@@ -7937,8 +7942,13 @@ kaj sy3_parse_trailer(p: songkhya, ctx: songkhya) -> songkhya {
     // or match-arm pattern, it is not a call/index on the
     // block (`for .. {} (a, b)`, arm `{ .. } (P, Q) =>`)
     jodi sy3_expr_block_like(node) == 1 {
-      jodi sy_p_is_punct(p, 0, ".") == mittha {
-        jodi sy_p_is_punct(p, 0, "?") == mittha { thamo; }
+      // Step 17: in scrutinee position (ctx 1) a call
+      // trailer binds to the block-like expr itself
+      // (while let Some(x) = match .. { .. } (y) { .. })
+      jodi ctx != 1 {
+        jodi sy_p_is_punct(p, 0, ".") == mittha {
+          jodi sy_p_is_punct(p, 0, "?") == mittha { thamo; }
+        }
       }
     }
     jodi sy_p_is_punct(p, 0, ".") {
@@ -14356,7 +14366,22 @@ kaj sy7_signature_inputs_text(v: songkhya, depth: songkhya, item: songkhya) -> s
   jodi stream == 0 { ferot sy7_bare_fn_args(v, depth, item); }
   dhoro k: songkhya = sy7_find_variadic(stream);
   jodi k < 0 { ferot sy7_bare_fn_args(v, depth, item); }
-  dhoro attr_start: songkhya = sy7_variadic_attr_start(stream, k);
+  // Step 17: named variadic (format: ...) visits as
+  // Variadic + Pat/PatIdent/Ident, not a FnArg.
+  dhoro bodlano var_name_p: songkhya = 0;
+  dhoro bodlano var_name_l: songkhya = 0;
+  dhoro bodlano var_start: songkhya = k;
+  jodi k >= 2 {
+    jodi sy7_tok_punct(stream, k - 1, ":") == 1 {
+      dhoro nrec: songkhya = sy_tok_rec(stream, k - 2);
+      jodi sy_w(nrec, 0) == SYN_TOK_IDENT {
+        var_name_p = sy_w(nrec, 1);
+        var_name_l = sy_w(nrec, 2);
+        var_start = k - 2;
+      }
+    }
+  }
+  dhoro attr_start: songkhya = sy7_variadic_attr_start(stream, var_start);
   dhoro sub: songkhya = sy_buf(5);
   dhoro c0: songkhya = sy_wset(sub, 0, sy_w(stream, 0));
   dhoro c1: songkhya = sy_wset(sub, 1, attr_start);
@@ -14373,11 +14398,16 @@ kaj sy7_signature_inputs_text(v: songkhya, depth: songkhya, item: songkhya) -> s
     i = i + 1;
   }
   dhoro va: songkhya = sy7_ev(v, depth, SYN_VISIT_VARIADIC);
-  jodi attr_start < k {
+  jodi attr_start < var_start {
     dhoro sp: songkhya = sy_sub_parser(stream, attr_start);
     dhoro ah: songkhya = sy_buf(40);
     dhoro r: songkhya = sy_parse_attrs(sp, ah, 6, 0);
     dhoro at: songkhya = sy7_attrs(v, depth + 1, ah, 6);
+  }
+  jodi var_name_l > 0 {
+    dhoro vp: songkhya = sy7_ev(v, depth + 1, SYN_VISIT_PAT);
+    dhoro vpi: songkhya = sy7_ev_t(v, depth + 2, SYN_VISIT_PAT_IDENT, var_name_p, var_name_l);
+    dhoro vid: songkhya = sy7_ident(v, depth + 3, var_name_p, var_name_l, 0, 0);
   }
   ferot 1;
 }
