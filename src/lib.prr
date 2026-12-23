@@ -1,6 +1,6 @@
 // pirbaba-syn — a Pirbaba copy of dtolnay/syn (Rust syntax
-// parser), Step 16 (0.15.0; strictness remainder,
-// mutation mismatch 0 on four seeds; docs/READINESS.md).
+// parser), Step 17 (0.16.0; harder fuzz evidence,
+// ten grammar + ten mutation seeds; docs/READINESS.md).
 // Independent reimplementation for Pirbaba
 // dogfooding; no Rust source copied, not affiliated with
 // dtolnay. Upstream reference: syn 3.0.10 @7774c5a (MIT OR
@@ -4818,16 +4818,37 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
   dhoro bodlano flags: songkhya = 0;
   dhoro bodlano saw_default: songkhya = 0;
   dhoro bodlano saw_extern_abi: songkhya = 0;
+  dhoro bodlano verbatim_item: songkhya = 0;
   // modifiers
   jotokkhon sotto {
     jodi sy_p_is_ident(p, 0, "const") {
-      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_CONST; dhoro b1: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "async") { flags = flags + SYN_FLAG_CONST; dhoro b2: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "unsafe") { flags = flags + SYN_FLAG_CONST; dhoro b3: songkhya = sy_p_bump(p); }
+      // Step 17: const impl/trait/auto-trait (incl. const
+      // unsafe ...) is Item::Verbatim upstream, not a
+      // structured item with a const flag.
+      dhoro bodlano const_verb: songkhya = 0;
+      jodi sy_p_is_ident(p, 1, "impl") { const_verb = 1; }
+      jodi sy_p_is_ident(p, 1, "trait") { const_verb = 1; }
+      jodi sy_p_is_ident(p, 1, "auto") { const_verb = 1; }
+      jodi sy_p_is_ident(p, 1, "unsafe") {
+        jodi sy_p_is_ident(p, 2, "impl") { const_verb = 1; }
+        jodi sy_p_is_ident(p, 2, "trait") { const_verb = 1; }
+        jodi sy_p_is_ident(p, 2, "auto") { const_verb = 1; }
+      }
+      jodi const_verb == 1 {
+        jodi (flags & (SYN_FLAG_CONST + SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 {
+          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
+        }
+        verbatim_item = 1;
+        dhoro bv: songkhya = sy_p_bump(p);
+      } nahole jodi sy_p_is_ident(p, 1, "fn") { jodi (flags & (SYN_FLAG_CONST + SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_CONST; dhoro b1: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "async") { jodi (flags & (SYN_FLAG_CONST + SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_CONST; dhoro b2: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "unsafe") { jodi (flags & (SYN_FLAG_CONST + SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_CONST; dhoro b3: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "extern") { jodi (flags & (SYN_FLAG_CONST + SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_CONST; dhoro b3e: songkhya = sy_p_bump(p); }
       nahole { thamo; }
     } nahole jodi sy_p_is_ident(p, 0, "async") {
-      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_ASYNC; dhoro b4: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "unsafe") { flags = flags + SYN_FLAG_ASYNC; dhoro b5: songkhya = sy_p_bump(p); }
+      jodi sy_p_is_ident(p, 1, "fn") { jodi (flags & (SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_ASYNC; dhoro b4: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "unsafe") { jodi (flags & (SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_ASYNC; dhoro b5: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "extern") { jodi (flags & (SYN_FLAG_ASYNC + SYN_FLAG_UNSAFE + SYN_FLAG_EXTERN)) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_ASYNC; dhoro b5e: songkhya = sy_p_bump(p); }
       nahole { thamo; }
     } nahole jodi sy_p_is_ident(p, 0, "unsafe") {
       // extern "C" unsafe fn: abi precedes unsafety only
@@ -4835,11 +4856,15 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       jodi saw_extern_abi == 1 {
         ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn");
       }
-      jodi sy_p_is_ident(p, 1, "fn") { flags = flags + SYN_FLAG_UNSAFE; dhoro b6: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "trait") { flags = flags + SYN_FLAG_UNSAFE; dhoro b7: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "impl") { flags = flags + SYN_FLAG_UNSAFE; dhoro b8: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "extern") { flags = flags + SYN_FLAG_UNSAFE; dhoro b9: songkhya = sy_p_bump(p); }
-      nahole jodi sy_p_is_ident(p, 1, "mod") { flags = flags + SYN_FLAG_UNSAFE; dhoro b9b: songkhya = sy_p_bump(p); }
+      jodi sy_p_is_ident(p, 1, "const") { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item"); }
+      jodi sy_p_is_ident(p, 1, "async") { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item"); }
+      jodi sy_p_is_ident(p, 1, "default") { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item"); }
+      jodi sy_p_is_ident(p, 1, "fn") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b6: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "trait") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected trait"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b7: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "impl") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected impl"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b8: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "extern") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected extern"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b9: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "mod") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected mod"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b9b: songkhya = sy_p_bump(p); }
+      nahole jodi sy_p_is_ident(p, 1, "auto") { jodi (flags & SYN_FLAG_UNSAFE) != 0 { ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected trait"); } flags = flags + SYN_FLAG_UNSAFE; dhoro b9c: songkhya = sy_p_bump(p); }
       nahole { thamo; }
     } nahole jodi sy_p_is_ident(p, 0, "default") {
       // contextual: only a modifier before fn/impl/type/
@@ -4856,14 +4881,31 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
       jodi saw_default == 1 {
         ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
       }
+      jodi flags != 0 {
+        ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
+      }
       saw_default = 1;
       flags = flags + SYN_FLAG_DEFAULT;
       dhoro ba: songkhya = sy_p_bump(p);
+    } nahole jodi sy_p_is_ident(p, 0, "auto") {
+      // Step 17: auto trait / unsafe auto trait is a
+      // structured ItemTrait upstream; word 14 marks auto
+      // for canonical print (dump flags do not carry it).
+      jodi sy_p_is_ident(p, 1, "trait") {
+        jodi sy_w(item, 14) != 0 {
+          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected trait");
+        }
+        dhoro z14a: songkhya = sy_wset(item, 14, 1);
+        dhoro bau: songkhya = sy_p_bump(p);
+      } nahole { thamo; }
     } nahole jodi sy_p_is_ident(p, 0, "extern") {
       jodi sy_p_is_ident(p, 1, "crate") { thamo; }
       jodi sy_p_kind(p, 1) == SYN_TOK_GROUP { thamo; }
       jodi sy_p_kind(p, 1) == SYN_TOK_LITERAL {
         jodi sy_p_kind(p, 2) == SYN_TOK_GROUP { thamo; }
+        jodi (flags & SYN_FLAG_EXTERN) != 0 {
+          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn");
+        }
         flags = flags + SYN_FLAG_EXTERN;
         saw_extern_abi = 1;
         dhoro abi_rec: songkhya = sy_p_rec(p, 1);
@@ -4873,8 +4915,15 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
         dhoro bb: songkhya = sy_p_bump(p);
         dhoro bc: songkhya = sy_p_bump(p);
       } nahole jodi sy_p_is_ident(p, 1, "fn") {
+        jodi (flags & SYN_FLAG_EXTERN) != 0 {
+          ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn");
+        }
         flags = flags + SYN_FLAG_EXTERN;
         dhoro bd: songkhya = sy_p_bump(p);
+      } nahole jodi sy_p_is_ident(p, 1, "unsafe") {
+        ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn");
+      } nahole jodi sy_p_is_ident(p, 1, "extern") {
+        ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected fn");
       } nahole { thamo; }
     } nahole { thamo; }
   }
@@ -4906,6 +4955,7 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     jodi sy_p_is_ident(p, 0, "impl") { dok = 1; }
     jodi sy_p_is_ident(p, 0, "type") { dok = 1; }
     jodi sy_p_is_ident(p, 0, "const") { dok = 1; }
+    jodi verbatim_item == 1 { jodi sy_p_is_ident(p, 0, "trait") { dok = 1; } }
     jodi dok == 0 {
       ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected item");
     }
@@ -5220,6 +5270,17 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
         ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected type");
       }
       jodi sy_w(p, 2) != 0 { ferot 1; }
+      // Step 17: late where clause after the target type
+      // (type Pair<'a, T> = (T, &'a i32) where T: Clone;)
+      // when no early where clause was present; word 14
+      // marks late placement for canonical print.
+      jodi sy_w(item, 28) == 0 {
+        jodi sy_p_is_ident(p, 0, "where") {
+          dhoro rw_late: songkhya = sy_parse_where(p, item);
+          jodi rw_late != 0 { ferot 1; }
+          dhoro z14late: songkhya = sy_wset(item, 14, 1);
+        }
+      }
       jodi sy_p_is_punct(p, 0, ";") == mittha {
         ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected ;");
       }
@@ -5422,6 +5483,9 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     dhoro z13e: songkhya = sy_wset(item, 0, SYN_ITEM_MACRO);
     dhoro rt16: songkhya = sy_range_text(stream, a8, sy_w(p, 1), item, 9, 10);
   }
+  jodi verbatim_item == 1 {
+    dhoro vb: songkhya = sy_item_verbatimize(p, item, stream, start_idx);
+  }
   dhoro fin: songkhya = sy_item_finish(p, item);
   ferot 0;
 }
@@ -5575,6 +5639,7 @@ kaj sy_item_verbatimize(p: songkhya, item: songkhya, stream: songkhya, start_idx
   dhoro z7v: songkhya = sy_wset(item, 7, 0);
   dhoro z8v: songkhya = sy_wset(item, 8, 0);
   dhoro z19v: songkhya = sy_wset(item, 19, 0);
+  dhoro z14v: songkhya = sy_wset(item, 14, 0);
   dhoro rtv: songkhya = sy_range_text(stream, start_idx, sy_w(p, 1), item, 9, 10);
   ferot 0;
 }
@@ -7940,11 +8005,17 @@ kaj sy3_parse_field_values(child: songkhya, holder: songkhya) -> songkhya {
   jotokkhon sy_p_at_eof(p) == mittha {
     dhoro attrs: songkhya = sy_p_attrs_holder(p);
     jodi sy_p_is_punct(p, 0, "..") {
+      // Step 17: bare .. with no rest expression is
+      // accepted upstream (rest = None, dot-dot retained).
+      // SYN_EFLAG_REST marks the dot-dot for print;
+      // has_rest() keys off the rest expression itself.
       dhoro fl: songkhya = sy_node_flag(holder, SYN_EFLAG_REST);
       dhoro b: songkhya = sy_p_bump(p);
-      dhoro rest_expr: songkhya = sy3_parse_expr(p, 0);
-      jodi rest_expr == 0 { ferot 0 - 1; }
-      dhoro z7: songkhya = sy_wset(holder, 7, rest_expr);
+      jodi sy_p_at_eof(p) == mittha {
+        dhoro rest_expr: songkhya = sy3_parse_expr(p, 0);
+        jodi rest_expr == 0 { ferot 0 - 1; }
+        dhoro z7: songkhya = sy_wset(holder, 7, rest_expr);
+      }
     } nahole {
       dhoro field: songkhya = sy_node_new(312);
       dhoro z22: songkhya = sy_node_attrs(field, attrs);
@@ -9599,7 +9670,8 @@ bastobayon SynExpr {
     ferot mittha;
   }
   kaj has_rest(&ami) -> bul {
-    jodi (ami.flags() & SYN_EFLAG_REST) != 0 { ferot sotto; }
+    jodi ami.st == 0 { ferot mittha; }
+    jodi sy_w(ami.st, 7) != 0 { ferot sotto; }
     ferot mittha;
   }
   kaj rest_expr(&ami) -> SynExpr {
@@ -19141,6 +19213,7 @@ kaj sy14_print_item_trait(item: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro at: songkhya = sy14_print_attrs_filtered(item, 0, out);
   dhoro v: songkhya = sy6_print_vis(sy_w(item, 3), sy_w(item, 4), sy_w(item, 5), out);
   jodi (flags & SYN_FLAG_UNSAFE) != 0 { dhoro m: songkhya = sy_jog(out, "unsafe "); }
+  jodi sy_w(item, 14) == 1 { dhoro ma: songkhya = sy_jog(out, "auto "); }
   dhoro k: songkhya = sy_jog(out, "trait ");
   dhoro nm: songkhya = sy_jog_ptr(out, sy_w(item, 1), sy_w(item, 2));
   dhoro gp: songkhya = sy6_print_generics_params(sy_w(item, 27), out);
@@ -19208,13 +19281,26 @@ kaj sy14_print_item_type(item: songkhya, out: &bodlano nijlekha) -> songkhya {
     dhoro co2: songkhya = sy_jog(out, ": ");
     dhoro bp2: songkhya = sy_jog_ptr(out, sy_w(item, 11), sy_w(item, 12));
   }
-  dhoro w: songkhya = sy6_print_where_part(item, out);
-  jodi sy_w(item, 29) != 0 {
-    dhoro eq: songkhya = sy_jog(out, " = ");
-    dhoro tp: songkhya = sy_node_print(sy_w(item, 29), out);
-  } nahole jodi sy_w(item, 10) > 0 {
-    dhoro eq2: songkhya = sy_jog(out, " = ");
-    dhoro tp2: songkhya = sy_jog_ptr(out, sy_w(item, 9), sy_w(item, 10));
+  // Step 17: word 14 = 1 means the where clause was late
+  // (after the target type); print it in that position.
+  jodi sy_w(item, 14) == 1 {
+    jodi sy_w(item, 29) != 0 {
+      dhoro eql: songkhya = sy_jog(out, " = ");
+      dhoro tpl: songkhya = sy_node_print(sy_w(item, 29), out);
+    } nahole jodi sy_w(item, 10) > 0 {
+      dhoro eql2: songkhya = sy_jog(out, " = ");
+      dhoro tpl2: songkhya = sy_jog_ptr(out, sy_w(item, 9), sy_w(item, 10));
+    }
+    dhoro wl: songkhya = sy6_print_where_part(item, out);
+  } nahole {
+    dhoro w: songkhya = sy6_print_where_part(item, out);
+    jodi sy_w(item, 29) != 0 {
+      dhoro eq: songkhya = sy_jog(out, " = ");
+      dhoro tp: songkhya = sy_node_print(sy_w(item, 29), out);
+    } nahole jodi sy_w(item, 10) > 0 {
+      dhoro eq2: songkhya = sy_jog(out, " = ");
+      dhoro tp2: songkhya = sy_jog_ptr(out, sy_w(item, 9), sy_w(item, 10));
+    }
   }
   ferot sy_jog(out, ";");
 }

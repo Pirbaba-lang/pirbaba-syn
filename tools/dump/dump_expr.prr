@@ -337,11 +337,19 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
       jodi gen.is_empty() == mittha {
         dhoro bodlano printed: nijlekha = notun();
         dhoro pr: songkhya = gen.to_string(&bodlano printed);
-        // Step 16: empty where clause (type Pair: where;)
-        // prints as bare "where"; oracle dump omits it
+        // Step 16/17: empty where clause (type Pair: where;)
+        // and empty generics plus empty where
+        // (struct S<> where { ... }) print as bare
+        // "where" / "<> where"; oracle dump omits both.
         dhoro bodlano is_bare_where: songkhya = 0;
         jodi nijlekha_doirgho(&printed) <= 6 {
           jodi starts_lit(&printed, 0, "where") { is_bare_where = 1; }
+        }
+        jodi nijlekha_doirgho(&printed) == 8 {
+          jodi starts_lit(&printed, 0, "<> where") { is_bare_where = 1; }
+        }
+        jodi nijlekha_doirgho(&printed) == 7 {
+          jodi starts_lit(&printed, 0, "<>where") { is_bare_where = 1; }
         }
         jodi nijlekha_doirgho(&printed) > 2 {
           jodi is_bare_where == 0 {
@@ -687,7 +695,11 @@ kaj dump_expr_b(out: &bodlano nijlekha, depth: songkhya, e: &SynExpr, kind: song
       dhoro d41: songkhya = dump_expr(out, depth + 2, &c2, item_code, item_env);
     }
   } nahole jodi kind == SYN_EXPR_STRUCT {
-    dhoro d42: songkhya = emitf(out, depth + 1, "FLAGS rest=", flags, SYN_EFLAG_REST);
+    // Step 17: rest= keys off the rest expression, not
+    // the dot-dot token (bare .. dumps rest=0 upstream).
+    dhoro bodlano rest01: songkhya = 0;
+    jodi e.has_rest() { rest01 = 1; }
+    dhoro d42: songkhya = emitn(out, depth + 1, "FLAGS rest=", rest01);
     dhoro d46: songkhya = dump_expr_qself(out, depth + 1, e);
     dhoro bodlano spath: SynPath = e.path();
     dhoro d47: songkhya = dump_path(out, depth + 1, &spath, item_code, item_env);

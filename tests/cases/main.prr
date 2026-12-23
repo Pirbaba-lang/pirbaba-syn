@@ -1649,6 +1649,38 @@ kaj step15_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   ferot pass;
 }
 
+// Step 17: harder-fuzz findings (late where, const
+// verbatim items, auto trait, bare struct rest, empty
+// generics+where, duplicate/out-of-order modifiers).
+kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  pass = pass + eq_num("s17 ok late where assoc", s15_accept(err, "impl S { type P<'a, T> = (T, &'a i32) where T: Clone; }"), 1);
+  pass = pass + eq_num("s17 ok late where alias", s15_accept(err, "type X<T> = T where T: Clone;"), 1);
+  pass = pass + eq_num("s17 ok const impl", s15_accept(err, "const impl S { fn f(&self) {} }"), 1);
+  pass = pass + eq_num("s17 ok const unsafe impl", s15_accept(err, "const unsafe impl S {}"), 1);
+  pass = pass + eq_num("s17 ok default const impl", s15_accept(err, "default const impl S {}"), 1);
+  pass = pass + eq_num("s17 ok const trait", s15_accept(err, "const trait T {}"), 1);
+  pass = pass + eq_num("s17 ok const auto trait", s15_accept(err, "const auto trait T {}"), 1);
+  pass = pass + eq_num("s17 ok auto trait", s15_accept(err, "auto trait T {}"), 1);
+  pass = pass + eq_num("s17 ok unsafe auto trait", s15_accept(err, "unsafe auto trait T {}"), 1);
+  pass = pass + eq_num("s17 ok bare rest", s15_accept(err, "fn f() { let _ = P { x: 1, .. }; }"), 1);
+  pass = pass + eq_num("s17 ok bare rest only", s15_accept(err, "fn f() { let _ = P { .. }; }"), 1);
+  pass = pass + eq_num("s17 ok empty gen where", s15_accept(err, "struct S<> where { x: i32 }"), 1);
+  pass = pass + eq_num("s17 ok async extern fn", s15_accept(err, "async extern \"C\" fn f() {}"), 1);
+  pass = pass + eq_num("s17 ok const extern fn", s15_accept(err, "const extern \"C\" fn f() {}"), 1);
+  pass = pass + eq_num("s17 no dup extern abi", s15_reject(err, "extern \"C\" extern \"C\" fn f() {}"), 1);
+  pass = pass + eq_num("s17 no dup unsafe", s15_reject(err, "unsafe unsafe fn f() {}"), 1);
+  pass = pass + eq_num("s17 no dup async", s15_reject(err, "async async fn f() {}"), 1);
+  pass = pass + eq_num("s17 no dup const", s15_reject(err, "const const fn f() {}"), 1);
+  pass = pass + eq_num("s17 no early late where", s15_reject(err, "impl S { type P<T> where T: Clone = T where T: Clone; }"), 1);
+  pass = pass + eq_num("s17 no bare rest comma", s15_reject(err, "fn f() { let _ = P { x: 1, .., }; }"), 1);
+  pass = pass + eq_num("s17 no unsafe const fn", s15_reject(err, "unsafe const fn f() {}"), 1);
+  pass = pass + eq_num("s17 no extern unsafe fn", s15_reject(err, "extern \"C\" unsafe fn f() {}"), 1);
+  pass = pass + eq_num("s17 no async const fn", s15_reject(err, "async const fn f() {}"), 1);
+  pass = pass + eq_num("s17 no const async impl", s15_reject(err, "const async impl S {}"), 1);
+  ferot pass;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -2888,6 +2920,7 @@ kaj mul() -> songkhya {
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
+  total = total + 24; pass = pass + step17_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
