@@ -2965,30 +2965,21 @@ kaj sy_parse_bound_single(p: songkhya, allow_precise: songkhya) -> songkhya {
       }
     }
   }
-  // const / ~const / async trait modifiers: verbatim bound
+  // const trait modifier: verbatim bound upstream.
+  // Step 17: async / ~const bounds reject upstream
+  // (syn 3.0.10 has no async bound modifier).
   dhoro bodlano modifier: songkhya = 0;
   jodi sy_p_is_ident(p, 0, "const") { modifier = 1; }
-  jodi sy_p_is_ident(p, 0, "async") { modifier = 1; }
-  jodi sy_p_is_punct(p, 0, "~") { modifier = 1; }
   jodi modifier == 1 {
-    dhoro bodlano ok: songkhya = 1;
-    jodi sy_p_is_punct(p, 0, "~") {
-      dhoro b8: songkhya = sy_p_bump(p);
-      jodi sy_p_is_ident(p, 0, "const") == mittha { ok = 0; }
-    }
-    jodi ok == 1 {
-      dhoro b9: songkhya = sy_p_bump(p);
-      dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
-      dhoro path2: songkhya = sy_parse_path_node(p);
-      jodi path2 == 0 { ferot 0; }
-      dhoro pr2: songkhya = sy_path_paren_args(p, path2);
-      dhoro vnode3: songkhya = sy_node_new(54);
-      dhoro fl3: songkhya = sy_node_flag(vnode3, SYN_NFLAG_CONST_MOD);
-      dhoro rt3: songkhya = sy_range_text(stream, start, sy_w(p, 1), vnode3, 3, 4);
-      ferot vnode3;
-    }
-    dhoro e5: songkhya = sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected const after ~ in bound");
-    ferot 0;
+    dhoro b9: songkhya = sy_p_bump(p);
+    dhoro lifetimes: songkhya = sy_parse_bound_lifetimes(p);
+    dhoro path2: songkhya = sy_parse_path_node(p);
+    jodi path2 == 0 { ferot 0; }
+    dhoro pr2: songkhya = sy_path_paren_args(p, path2);
+    dhoro vnode3: songkhya = sy_node_new(54);
+    dhoro fl3: songkhya = sy_node_flag(vnode3, SYN_NFLAG_CONST_MOD);
+    dhoro rt3: songkhya = sy_range_text(stream, start, sy_w(p, 1), vnode3, 3, 4);
+    ferot vnode3;
   }
   // trait bound: [for<...>] [?] path [paren args]
   dhoro node3: songkhya = sy_node_new(51);
@@ -3376,9 +3367,14 @@ kaj sy_parse_named_args(p: songkhya, holder: songkhya) -> songkhya {
       dhoro tcf: songkhya = sy_node_flag(holder, SYN_PFLAG_TRAILING_COMMA);
     }
   }
-  // Step 15: only a variadic tail may remain unconsumed
+  // Step 15: only a variadic tail may remain unconsumed.
+  // Step 17: it needs a preceding comma unless it is the
+  // only input (fn(*const u8 ...) rejects upstream).
   jodi sy_p_at_eof(p) == mittha {
     dhoro bodlano var_ok: songkhya = 0;
+    jodi count > 0 {
+      jodi last_comma == 0 { ferot 0 - 1; }
+    }
     jodi sy_p_is_punct(p, 0, "...") {
       jodi sy_p_rec(p, 1) == 0 { var_ok = 1; }
       jodi sy_p_is_punct(p, 1, ",") {
@@ -5483,11 +5479,15 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     }
     dhoro ebang: songkhya = sy_expect_punct(p, "!");
     jodi ebang != 0 { ferot 1; }
-    // optional macro name ident (parse_any upstream:
-    // keywords allowed), then the delimiter group; the
-    // ident is the item name like upstream ItemMacro.ident
+    // optional macro name ident, then the delimiter
+    // group; the ident is the item name like upstream
+    // ItemMacro.ident. Step 17: keyword names reject
+    // (make_fn! dyn (...) measured permissive).
     jodi sy_p_kind(p, 0) == SYN_TOK_IDENT {
       dhoro mrec: songkhya = sy_p_rec(p, 0);
+      jodi sy_rec_is_name(mrec) == 0 {
+        ferot sy_p_err(p, SYN_ERR_EXPECTED_IDENT, "expected identifier");
+      }
       dhoro znm: songkhya = sy_set_text(item, 1, 2, sy_w(mrec, 1), sy_w(mrec, 2));
       dhoro bn1: songkhya = sy_p_bump(p);
     }
@@ -5502,6 +5502,28 @@ kaj sy_parse_one_item(p: songkhya, file: songkhya) -> songkhya {
     }
     dhoro z13e: songkhya = sy_wset(item, 0, SYN_ITEM_MACRO);
     dhoro rt16: songkhya = sy_range_text(stream, a8, sy_w(p, 1), item, 9, 10);
+  }
+  // Step 17: impl/trait members are only fn/const/type/
+  // macro upstream (impl inside a trait rejects).
+  jodi sy_w(p, 11) == SYN_ITEM_IMPL {
+    dhoro bodlano mok: songkhya = 0;
+    jodi sy_w(item, 0) == SYN_ITEM_FN { mok = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_CONST { mok = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_TYPE { mok = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_MACRO { mok = 1; }
+    jodi mok == 0 {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected impl member");
+    }
+  }
+  jodi sy_w(p, 11) == SYN_ITEM_TRAIT {
+    dhoro bodlano mok2: songkhya = 0;
+    jodi sy_w(item, 0) == SYN_ITEM_FN { mok2 = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_CONST { mok2 = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_TYPE { mok2 = 1; }
+    jodi sy_w(item, 0) == SYN_ITEM_MACRO { mok2 = 1; }
+    jodi mok2 == 0 {
+      ferot sy_p_err(p, SYN_ERR_EXPECTED_TOKEN, "expected trait member");
+    }
   }
   jodi verbatim_item == 1 {
     dhoro vb: songkhya = sy_item_verbatimize(p, item, stream, start_idx);

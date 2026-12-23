@@ -1684,6 +1684,11 @@ kaj step17_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s17 ok where trailing plus", s15_accept(err, "impl<T> Wrap<T> where T: Send + {}"), 1);
   pass = pass + eq_num("s17 no let block else", s15_reject(err, "fn f() { let e = { 1 } else { 2 }; }"), 1);
   pass = pass + eq_num("s17 no let struct else", s15_reject(err, "fn f() { let e = P { x: 1 } else { return; }; }"), 1);
+  pass = pass + eq_num("s17 no async bound", s15_reject(err, "struct S<T> where T: async Clone { x: T }"), 1);
+  pass = pass + eq_num("s17 no impl in trait", s15_reject(err, "trait T { impl S {} }"), 1);
+  pass = pass + eq_num("s17 no variadic no comma", s15_reject(err, "type F = unsafe extern \"C\" fn(*const u8 ...) -> i32;"), 1);
+  pass = pass + eq_num("s17 ok variadic comma", s15_accept(err, "type F = unsafe extern \"C\" fn(*const u8, ...) -> i32;"), 1);
+  pass = pass + eq_num("s17 no macro kw name", s15_reject(err, "make_fn! dyn (answer, 42);"), 1);
   ferot pass;
 }
 
@@ -2141,8 +2146,8 @@ kaj mul() -> songkhya {
   total = total + 1; pass = pass + eq_num("bound const verbatim", bound_print("[const] Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
   total = total + 1; pass = pass + eq_text("bound const print", &out, "[const] Trait");
   total = total + 1; pass = pass + eq_num("bound const plain verbatim", bound_print("const Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
-  total = total + 1; pass = pass + eq_num("bound tilde const verbatim", bound_print("~const Trait", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
-  total = total + 1; pass = pass + eq_num("bound async verbatim", bound_print("async Fn(A)", &bodlano err, &bodlano out), SYN_BOUND_VERBATIM);
+  total = total + 1; pass = pass + eq_num("bound tilde const rejects", bound_print("~const Trait", &bodlano err, &bodlano out), 0);
+  total = total + 1; pass = pass + eq_num("bound async rejects", bound_print("async Fn(A)", &bodlano err, &bodlano out), 0);
   total = total + 1; pass = pass + eq_num("bound paren", bound_print("(Trait)", &bodlano err, &bodlano out), SYN_BOUND_TRAIT);
   total = total + 1; pass = pass + eq_text("bound paren print", &out, "(Trait)");
   dhoro bodlano bnd1: SynBound = syn_parse_bound("for<'a> Fn(&'a T) -> &'a T", &bodlano err);
@@ -2926,7 +2931,7 @@ kaj mul() -> songkhya {
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
-  total = total + 30; pass = pass + step17_cases(&bodlano err, &bodlano out);
+  total = total + 35; pass = pass + step17_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
