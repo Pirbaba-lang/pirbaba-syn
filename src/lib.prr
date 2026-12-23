@@ -8641,9 +8641,13 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
     }
   }
   // gen block: syn 3.0.10 has no ExprGen and rejects it;
-  // do not read it as a struct literal named `gen`
+  // do not read it as a struct literal named `gen`.
+  // Step 18: in scrutinee position (ctx 1, struct literals
+  // banned) `gen` is a plain ident and the brace group is
+  // the then/body block (async-trait: `if let P = gen {}`).
   jodi sy3_is_kw(p, 0, "gen") == 1 {
     dhoro bodlano gen_block: songkhya = 0;
+    jodi ctx == 0 {
     jodi sy3_group_delim(p, 1) == SYN_DELIM_BRACE {
       // `gen { x: 5 }` is a struct literal named gen
       // upstream; `gen { yield .. }` is the gen block
@@ -8660,6 +8664,7 @@ kaj sy3_parse_atom(p: songkhya, ctx: songkhya) -> songkhya {
         jodi sy_p_is_punct(cp, 0, "..") { struct_like = 1; }
       }
       jodi struct_like == 0 { gen_block = 1; }
+    }
     }
     jodi sy3_is_kw(p, 1, "move") == 1 {
       jodi sy3_group_delim(p, 2) == SYN_DELIM_BRACE { gen_block = 1; }

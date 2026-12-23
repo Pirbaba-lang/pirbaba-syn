@@ -1715,11 +1715,11 @@ kaj step18_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano mi: SynItem = mf.item(0);
   dhoro z1: songkhya = nijlekha_khali(out);
   dhoro mt: bul = mi.member_type(0, out);
-  pass = pass + eq_text("s18 member macro detail no semi", out, "add_child ! (error, span_error, Error)");
+  pass = pass + eq_text("s18 member macro detail no semi", out, "add_child ! (error , span_error , Error)");
   dhoro bodlano pf: SynFile = syn_parse_file("impl S { add_child!(error, span_error, Error); }", err);
   dhoro z2: songkhya = nijlekha_khali(out);
   dhoro pp: songkhya = syn_file_print(&pf, out);
-  pass = pass + has_text("s18 member macro print semi", out, "add_child ! (error, span_error, Error) ;");
+  pass = pass + has_text("s18 member macro print semi", out, "add_child ! (error , span_error , Error) ;");
   // async-trait lifetime.rs candidate constructs
   pass = pass + eq_num("s18 ok token bang amp type", s15_accept(err, "fn f(reference: &Token![&], lifetime: &mut Option<Lifetime>) {}"), 1);
   pass = pass + eq_num("s18 ok parse quote spanned lifetime", s15_accept(err, "fn f() { let lifetime = parse_quote_spanned!(span=> 'async_trait); }"), 1);
@@ -1729,6 +1729,10 @@ kaj step18_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s18 ok bounds insert", s15_accept(err, "fn f() { ty.bounds.insert(0, lifetime); }"), 1);
   pass = pass + eq_num("s18 ok generic arg lifetime match", s15_accept(err, "fn f() { if let GenericArgument::Lifetime(lifetime) = gen { self.visit_lifetime(lifetime); } }"), 1);
   pass = pass + eq_num("s18 ok receiver reference match", s15_accept(err, "fn f() { if let Some((reference, lifetime)) = &mut arg.reference { self.visit_opt_lifetime(reference, lifetime); } }"), 1);
+  pass = pass + eq_num("s18 ok gen scrutinee while", s15_accept(err, "fn f() { while let Some(x) = gen { break; } }"), 1);
+  pass = pass + eq_num("s18 ok gen scrutinee match", s15_accept(err, "fn f() { match gen { _ => {} } }"), 1);
+  pass = pass + eq_num("s18 ok gen struct literal", s15_accept(err, "fn f() { let g = gen { x: 5 }; }"), 1);
+  pass = pass + eq_num("s18 no gen block", s15_reject(err, "fn f() { let g = gen { yield 1 }; }"), 1);
   ferot pass;
 }
 
@@ -2972,7 +2976,7 @@ kaj mul() -> songkhya {
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
   total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
   total = total + 45; pass = pass + step17_cases(&bodlano err, &bodlano out);
-  total = total + 14; pass = pass + step18_cases(&bodlano err, &bodlano out);
+  total = total + 18; pass = pass + step18_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();
