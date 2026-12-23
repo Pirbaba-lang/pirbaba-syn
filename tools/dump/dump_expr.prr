@@ -340,7 +340,7 @@ kaj dump_generics(out: &bodlano nijlekha, depth: songkhya, gen: &SynGenerics, wh
         // Step 16: empty where clause (type Pair: where;)
         // prints as bare "where"; oracle dump omits it
         dhoro bodlano is_bare_where: songkhya = 0;
-        jodi nijlekha_doirgho(&printed) == 5 {
+        jodi nijlekha_doirgho(&printed) <= 6 {
           jodi starts_lit(&printed, 0, "where") { is_bare_where = 1; }
         }
         jodi nijlekha_doirgho(&printed) > 2 {
