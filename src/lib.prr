@@ -5659,7 +5659,15 @@ kaj sy_item_verbatimize(p: songkhya, item: songkhya, stream: songkhya, start_idx
   dhoro z7v: songkhya = sy_wset(item, 7, 0);
   dhoro z8v: songkhya = sy_wset(item, 8, 0);
   dhoro z19v: songkhya = sy_wset(item, 19, 0);
-  dhoro z14v: songkhya = sy_wset(item, 14, 0);
+  // Step 17: drop structured payload (generics/where/
+  // members/type/body/...) so a verbatim item carries
+  // only its token detail, like upstream Item::Verbatim.
+  dhoro bodlano wi: songkhya = 11;
+  jotokkhon wi < 40 {
+    jodi wi < 15 { dhoro zw: songkhya = sy_wset(item, wi, 0); }
+    jodi wi > 19 { dhoro zw2: songkhya = sy_wset(item, wi, 0); }
+    wi = wi + 1;
+  }
   dhoro rtv: songkhya = sy_range_text(stream, start_idx, sy_w(p, 1), item, 9, 10);
   ferot 0;
 }
