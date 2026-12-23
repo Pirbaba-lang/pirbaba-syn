@@ -10,7 +10,7 @@ problem hit is logged in
 [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 14 blocker fix (package 0.13.0, requires Pirbaba >= 0.13.1;
+**Status: Step 15 Unicode 16 XID + strictness (package 0.14.0, requires Pirbaba >= 0.13.1;
 1.0 verdict NOT_READY, see [docs/READINESS.md](docs/READINESS.md)) —
 Rust lexer + TokenStream + AST item subset + structured
 Type / Path / Generics + structured Expr / Stmt / Pat
@@ -30,26 +30,32 @@ per-node hook registry (visit/visit-mut/fold callbacks
 per node kind or upstream method name) + item/file
 canonical printer + node attr accessors +
 clone/eq/hash/Debug free functions + correctly-rounded
-float parsing + XID validation + per-function API
+float parsing + Unicode 16.0 XID validation + item-layer
+strictness (raw fallbacks removed) + per-function API
 reference (1348/1348).**
-Step 14 verdict (CI run 51145769244, commit 987dd08, all
-four jobs green on Pirbaba 0.13.1 incl. consumer-proof:
-clean HOME, consumer program output exact): step14
-differential cases exact **463/463** (30 print/roundtrip
-+ 12 attr + 8 eq/hash/clone + 48 float + 300 float-fuzz
-+ 34 XID + header), corpus print-file exact **187/187**;
-hook cases exact
-**16/16** divergent **0**; quote/custom cases exact
-**30/30**; corpus **187 files / 66,905 lines** exact
-**187/187**, allowlisted **0**; grammar fuzz seed
-2026122201 exact **2500/2500** (crash 0); mutation fuzz
-seed 2026122202 agree-accept exact **454**, divergent
-**0**, agree-reject **810**, accept/reject mismatch
-**1236** (permissive 1235, strict 1 — documented
-raw-fallback deviation, counted not gated), crash **0**;
-in-binary cases **1239/1239** (1182 regression + 57
-new), run_tests **18/18**, library 19,908 lines /
-850,674 bytes, impl methods 475 (unchanged, CL36).
+Step 15 verdict (CI run 51222543461 differential job
+green on Pirbaba 0.13.1; final all-jobs verdict in
+docs/READINESS.md): step15 differential cases exact
+**3319/3319** (3254 Unicode 16.0 XID boundary codepoints
++ 64 strictness accept/reject + header), step14 cases
+**463/463**, corpus print-file exact **187/187**; hook
+cases exact **16/16** divergent **0**; quote/custom
+cases exact **30/30**; corpus **187 files / 66,905
+lines** exact **187/187**, allowlisted **0**; grammar
+fuzz seeds 2026122201 + 2026122301 exact **2500/2500**
+each (crash 0); mutation fuzz seed 2026122202
+agree-accept exact **455**, divergent **0**,
+agree-reject **2023**, accept/reject mismatch **22**
+(permissive 22, strict 0 — down from **1236** =
+permissive 1235 + strict 1; counted not gated, remainder
+by class in docs/DIFF.md), crash **0**; fresh mutation
+seed 2026122302 agree-accept exact **404**, divergent
+**0**, agree-reject **2061**, mismatch **35**
+(permissive 32, strict 3), crash **0**; in-binary cases
+**1283/1283** (1239 regression + 44 new), library
+20,364 lines / 869,425 bytes (CL52 ~1MB cap, no split),
+impl methods 475 (unchanged, CL36). Accept/reject
+parity is NOT claimed: mismatch is measured, not zero.
 1.0 verdict remains NOT_READY: every pirbaba-syn-fixable
 blocker is closed or PARTIAL-labelled; publish/signing,
 API freeze and 1:1:1 are user rulings, CL36/SY2/prebuilt

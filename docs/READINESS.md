@@ -1,4 +1,4 @@
-# 1.0 readiness audit — pirbaba-syn (Step 14, 2026-12-23)
+# 1.0 readiness audit — pirbaba-syn (Step 15, 2026-12-23)
 
 ## Verdict: NOT_READY for 1.0
 
@@ -64,7 +64,7 @@ not a universal parity claim.
 
 | Area | Status | Gap / evidence |
 |---|---|---|
-| Lexer / TokenStream (proc-macro2 layer) | PARTIAL | Handles + indexed access; LIFETIME/DOC first-class tokens (deviation), multi-char punct single token, XID validation DONE Step 14 (Unicode 15.0 tables; upstream unicode-ident 1.0.18 is Unicode 16.0 — 16.0-only codepoints are the remainder), invalid UTF-8 rejected, no iterator protocol, `Delimiter::None` absent |
+| Lexer / TokenStream (proc-macro2 layer) | PARTIAL | Handles + indexed access; LIFETIME/DOC first-class tokens (deviation), multi-char punct single token, XID validation Unicode 16.0 DONE Step 15 (684/800 ranges, 3254 boundary codepoints exact vs unicode-ident 1.0.18), invalid UTF-8 rejected, no iterator protocol, `Delimiter::None` absent |
 | Span | PARTIAL | Per-token line/col/byte; no call_site/join/hygiene; attr-inner spans approximate |
 | Error | PARTIAL | SynError kind/message/line/col/byte; no combine, no to_compile_error |
 | File / items (16 kinds) | PARTIAL | All item kinds parse + canonical item/file print DONE Step 14 (`syn_item_print`/`syn_file_print`, roundtrip reparse-stable, differential vs quote::ToTokens token-normalized incl. corpus print-file); macro rules structure missing; fn-body token-text fallback prints `{}`; frontmatter upstream-exact (never populated in 3.0.10) |
@@ -83,7 +83,7 @@ not a universal parity claim.
 | Clone / Debug / Eq / Hash (extra-traits) | PARTIAL | DONE Step 14 as free functions per handle: deep clone (print+reparse, spans reset — upstream preserves spans), structural eq (span-insensitive + eq_spans), FNV-1a hash over Debug dump (eq implies equal hash; values differ from upstream), Debug-style structured dump (not byte-identical to derived Debug) |
 | Serde impls | N/A | Upstream syn 3.0.10 has no serde feature/impls (checked Cargo.toml + lib.rs) |
 | syn-3 extras (Safety, gen fn, contracts) | PARTIAL | Frontmatter exact; gen fn verbatim fallback |
-| Accept/reject strictness | PARTIAL | Permissive raw fallback; mutation mismatch 1236/2500 counted, parity not claimed |
+| Accept/reject strictness | PARTIAL | Raw fallbacks removed Step 15; mutation mismatch 22/2500 seed 2026122202 (was 1236), 35/2500 fresh seed 2026122302, counted not gated, parity not claimed |
 | Distribution | MISSING | No registry publish/signing; prebuilt .prlib unproven at this size; path/git dependency only |
 | Docs | DONE | Per-function API reference DONE Step 14: docs/API.md lists 1348/1348 public entry points (326 free + 37 Bangla + 475 methods + 486 constants + 24 handles) |
 
@@ -207,3 +207,24 @@ options: (a) freeze+publish gate on user rulings,
 (b) SY2 re-pin when its release lands, (c) strictness
 tightening after the freeze ruling, (d) Unicode 16.0
 XID tables.
+
+## Step 15 update (2026-12-23)
+
+Unicode 16.0 XID and strictness tightening (the Step 15
+options (c)+(d) above) are DONE: XID boundary
+differential 3254 codepoints exact, step15 cases
+3319/3319, mutation mismatch 1236 -> 22 on seed
+2026122202 (permissive 22, strict 0) and 35 on fresh
+seed 2026122302 (32/3), corpus/print/grammar/quote/
+hooks/step14 all held, cases 1283/1283, library
+20,364 lines / 869,425 bytes (CL52 headroom ~130 KB),
+impl methods 475 (CL36 unchanged). CI run 51222543461
+differential green; final all-jobs verdict on the docs
+commit. Verdict remains **NOT_READY** for 1.0: remaining
+blockers are user-owned (publish/signing, freeze +
+PARTIAL acceptance, 1:1:1 ruling) and compiler-owned
+(CL36 headroom 37, SY2 re-pin, prebuilt size, CL52).
+Step 16 options: (a) freeze+publish on user rulings,
+(b) SY2 re-pin when its release lands, (c) strictness
+remainder classes, (d) Unicode 17/18 XID only with a
+deliberate oracle unpin from unicode-ident 1.0.18.

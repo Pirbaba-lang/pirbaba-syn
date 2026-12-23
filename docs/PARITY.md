@@ -1,6 +1,6 @@
 # Parity — pirbaba-syn vs syn 3.0.10 (upstream @7774c5a)
 
-Current state (Step 14 blocker fix, package 0.13.0, requires
+Current state (Step 15 Unicode 16 XID + strictness, package 0.14.0, requires
 Pirbaba >= 0.13.1): lexer/TokenStream + AST items +
 structured Type/Path/Generics + Expr/Stmt/Pat + literal
 values + UseTree + DeriveInput/split_for_impl + visit
@@ -11,7 +11,7 @@ seeded differential fuzz + parse_quote/custom tokens +
 per-node hook registry (189/190/191 registrable) +
 item/file canonical printer + node attr accessors +
 clone/eq/hash/Debug free functions + correctly-rounded
-float parsing + XID validation (Unicode 15.0 tables).
+float parsing + Unicode 16.0 XID validation + item-layer strictness (raw fallbacks removed).
 1.0 verdict: NOT_READY — see [READINESS.md](READINESS.md)
 for blockers by owner. This is not full syn parity.
 DONE = implemented and covered by a passing test in
@@ -28,7 +28,7 @@ library covers the slice below in one file, `src/lib.prr`
 | Area | Upstream API | Status | Step 1 scope / gap |
 |---|---|---|---|
 | Token stream | proc-macro2 `TokenStream`, `TokenTree` | PARTIAL | Handle + indexed access (`len`, `token_kind/text/extra`, spans, `group_stream`); no iterator protocol, no `FromStr` spelling (`syn_tokenize(src, err)`) |
-| Ident | `Ident`, raw idents, keyword rejection | PARTIAL | Lexed incl. `r#raw` (extra flag); XID validation DONE Step 14 (Unicode 15.0 tables; upstream 16.0 delta remains); keyword rejection at AST name positions not done |
+| Ident | `Ident`, raw idents, keyword rejection | PARTIAL | Lexed incl. `r#raw` (extra flag); XID validation Unicode 16.0 DONE Step 15 (684/800 ranges, 3254 boundary codepoints exact vs unicode-ident 1.0.18); keyword-name rejection DONE Step 15 (raw r#kw legal, contextual words legal) |
 | Lifetime | syn `Lifetime { apostrophe, ident }` | PARTIAL | First-class LIFETIME token (deviation: upstream is Punct+Ident); raw lifetimes `r#'a` missing |
 | Literal | proc-macro2 `Literal`, syn `Lit` (9) | PARTIAL | All lexed forms + suffixes; Step 4 value layer: `value_string`/`value_bytes`/`value_char`/`value_byte`/`value_bool`, `suffix`, `base10_digits` (arbitrary precision), `parse_i64`/`parse_u64`/`parse_f64`, `syn_lit_*_new` constructors; raw str is its own kind (deviation), `LitStr::parse` MISSING |
 | Punct | `Punct` + `Spacing::Joint/Alone` | PARTIAL | Deviation: one token per multi-char operator (`::`, `->`, `..=`, `<<=`, ...) instead of one Punct per char; extra = joint-adjacency flag |
@@ -523,3 +523,24 @@ bracket scan.
 2. Freeze + registry publish/signing (needs the
    user's explicit gate; signing seed is his).
 3. SY2 re-pin when the fix release lands.
+
+## Step 15: Unicode 16.0 XID + strictness (2026-12-23)
+
+- Ident/XID: Unicode 16.0 tables (XID_Start 684 ranges /
+  141,246 cps; XID_Continue 800 / 144,522), boundary
+  differential 3254 codepoints exact vs unicode-ident
+  1.0.18 (oracle pin; lockfile had drifted to 1.0.27 =
+  Unicode 18.0, now pinned). Keyword-name rejection at
+  item/field/variant/generic/path/pat positions; raw
+  idents and contextual words stay legal.
+- Strictness PARTIAL recomputed: raw fallbacks removed
+  across item layer; mutation mismatch seed 2026122202
+  1236 (1235 permissive / 1 strict) -> 22 (22/0); fresh
+  seed 2026122302 mismatch 35 (32/3). Accept/reject
+  parity NOT claimed. Remainder is mostly expr/type
+  permissive singletons by snippet class (docs/DIFF.md).
+- Measured (CI run 51222543461 differential green):
+  step15 3319/3319, step14 463/463, corpus 187/187 +
+  print 187/187, grammar 2500/2500 both seeds, quote
+  30/30, hooks 16/16, cases 1283/1283, lib 20,364
+  lines / 869,425 bytes, impl methods 475.

@@ -628,3 +628,37 @@ over the snippet + real-crate corpus):
 Measured (CI run 51145769244, Pirbaba 0.13.1): step14
 cases exact **463/463**, print-file corpus exact
 **187/187**, divergent 0, allowlisted 0.
+
+## Step 15 differential (Unicode 16 XID + strictness)
+
+- `--step15-cases` (scripts/step15_compare.sh, no
+  allowlist): 3254 XID boundary codepoints (every
+  Unicode 16.0 XID_Start/XID_Continue range start/end
+  +/-1, deduplicated, surrogates excluded, plus Rust
+  continue exceptions) with start/cont vs
+  unicode-ident 1.0.18 and ident/cont_ident validity
+  (Ident::new property; parse acceptance conflates
+  trailing lexer whitespace — measured U+1680/U+200E),
+  plus 64 strictness accept/reject cases with item
+  kinds. Oracle unicode-ident is pinned `=1.0.18`
+  (Unicode 16.0); the lockfile had drifted to 1.0.27
+  (Unicode 18.0) before this step.
+- Fuzz now also runs fresh seeds (grammar 2026122301,
+  mutation 2026122302) and prints mismatch classes
+  (count direction op kinds) from the accepting
+  side's item kinds; mismatch stays counted, not
+  gated; agree-accept divergence and crashes gate.
+- Measured (CI run 51222543461, Pirbaba 0.13.1):
+  step15 exact 3319/3319; grammar 2500/2500 both
+  seeds; mutation seed 2026122202 agree-accept 455,
+  divergent 0, agree-reject 2023, mismatch 22
+  (permissive 22, strict 0; was 1236 = 1235/1);
+  fresh seed 2026122302 agree-accept 404, divergent
+  0, agree-reject 2061, mismatch 35 (permissive 32,
+  strict 3); crash 0 both. Remainder classes are
+  small: largest original-seed classes are duplicate
+  mutations of the Type snippet (3) and ForeignMod
+  snippet (3); fresh-seed largest is duplicate Type
+  snippet (5). No single construct dominates; the
+  remainder is expr/type-level permissiveness plus
+  3 fresh-seed strict cases.

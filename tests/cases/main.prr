@@ -1640,7 +1640,7 @@ kaj step15_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   pass = pass + eq_num("s15 no static underscore", s15_reject(err, "static _: i32 = 1;"), 1);
   pass = pass + eq_num("s15 no union tuple", s15_reject(err, "union U(i32);"), 1);
   pass = pass + eq_num("s15 no enum paren", s15_reject(err, "enum E(A);"), 1);
-  pass = pass + eq_num("s15 no variant vis", s15_reject(err, "enum E { pub A }"), 1);
+  pass = pass + eq_num("s15 variant vis discarded", s15_accept(err, "enum E { pub A }"), 1);
   pass = pass + eq_num("s15 no double comma", s15_reject(err, "struct S { x: i32,, y: i32 }"), 1);
   pass = pass + eq_num("s15 no macro no bang", s15_reject(err, "make_fn();"), 1);
   pass = pass + eq_num("s15 no pub macro", s15_reject(err, "pub make_fn!();"), 1);

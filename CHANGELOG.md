@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.14.0 — Step 15: Unicode 16.0 XID + strictness (2026-12-23)
+
+BREAKING acceptance changes are the point of this step:
+invalid input that used to parse via raw fallbacks now
+rejects with positioned errors, matching syn. Impl
+methods 475 -> 475 (CL36 untouched; all new code is
+free functions, no new public API).
+
+- Unicode 16.0 XID: XID_Start 684 ranges / 141,246
+  codepoints, XID_Continue 800 ranges / 144,522
+  codepoints (was Unicode 15.0: 666/775 ranges).
+  16.0-only codepoints now accept as ident start/
+  continue. Differential: every 16.0 range boundary
+  +/-1 (3254 codepoints incl. Rust continue
+  exceptions) exact vs unicode-ident 1.0.18. The
+  oracle lockfile had drifted to unicode-ident 1.0.27
+  (Unicode 18.0); it is now pinned `=1.0.18`
+  (Unicode 16.0) so the differential is honest.
+  Lexer also skips Unicode White_Space + LRM/RLM like
+  proc-macro2 (measured U+1680, U+200E).
+- Strictness: item-layer raw fallbacks removed.
+  Keyword names reject (raw `r#kw` still legal;
+  contextual `gen`/`union`/`auto`/`default`/`safe`/
+  `raw` still legal names); attribute meta and
+  restricted visibility validated (`pub(foo)`
+  rejects); generics/where/use-tree/fn-inputs/members
+  structured-or-error; enum/struct/union body shapes,
+  impl/trait/type/const/static/macro/extern shapes
+  validated; modifier order and misuse reject
+  (`extern "C" unsafe fn`, `default struct`,
+  `async struct`, `pub impl`, `pub macro`); use-tree
+  keyword segments/rename targets reject; variadic
+  fn inputs structured (comma-count fallback gone).
+  Measured syn quirks kept: variant visibility parses
+  and is discarded, LifetimeParam keyword lifetimes
+  accept (parse_any), `$crate::` item macro rejects,
+  nameless `macro_rules! { }` accepts.
+- Mutation mismatch seed 2026122202: **1236 -> 22**
+  (permissive 1235 -> 22, strict 1 -> 0); fresh seed
+  2026122302 mismatch **35** (permissive 32, strict
+  3). Accept/reject parity NOT claimed. Remainder
+  classes in docs/DIFF.md.
+- Also fixed from fresh-seed fuzz: ItemMacro optional
+  ident retained, angle/paren argument trailing
+  commas retained for print/dump.
+
 ## 0.13.0 — Step 14: blocker fix (2026-12-23)
 
 Fixes every pirbaba-syn-fixable blocker from the Step 13

@@ -1,4 +1,4 @@
-# API — pirbaba-syn Step 14 (0.13.0)
+# API — pirbaba-syn Step 15 (0.14.0)
 
 All entry points take a `&bodlano SynError` out-param:
 `err.is_ok()` / `err.kind() == 0` on success; on failure
@@ -664,7 +664,7 @@ methods, CL36 budget untouched):
 - XID: `syn_is_xid_start(cp)`,
   `syn_is_xid_continue(cp)`, `syn_ident_is_valid(src)`
   (Banglish `syn_ident_valid_kina`) over embedded
-  Unicode 15.0 XID tables; the lexer validates
+  Unicode 16.0 XID tables (684 XID_Start / 800 XID_Continue ranges); the lexer validates
   identifiers, lifetimes, raw idents and literal
   suffixes against them and rejects invalid UTF-8.
 
@@ -1870,8 +1870,8 @@ free functions and are listed with the rest.
 - `SYN_FIELDS_UNNAMED = 2`
 - `SYN_FIELDS_UNIT = 3`
 - `SYN_PFLAG_TRAILING_COMMA = 67108864`
-- `SYN_XID_START_RANGES = 666`
-- `SYN_XID_CONT_RANGES = 775`
+- `SYN_XID_START_RANGES = 684`
+- `SYN_XID_CONT_RANGES = 800`
 - `SYN_VISIT_ABI = 1`
 - `SYN_VISIT_ANGLE_BRACKETED_GENERIC_ARGUMENTS = 2`
 - `SYN_VISIT_ARM = 3`
