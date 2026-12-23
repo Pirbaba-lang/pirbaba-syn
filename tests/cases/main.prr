@@ -1585,6 +1585,70 @@ kaj step14_cases2(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
   ferot pass;
 }
 
+// Step 15: Unicode 16.0 XID + item-layer strictness.
+// Reject cases parsed permissively before Step 15
+// (raw-fallback acceptance); accept guards pin the
+// valid forms the tightening must not break.
+kaj s15_accept(err: &bodlano SynError, src: &lekha) -> songkhya {
+  dhoro bodlano f: SynFile = syn_parse_file(src, err);
+  ferot bul_num(err.kind() == 0);
+}
+kaj s15_reject(err: &bodlano SynError, src: &lekha) -> songkhya {
+  dhoro bodlano f: SynFile = syn_parse_file(src, err);
+  ferot bul_num(err.kind() != 0);
+}
+kaj step15_cases(err: &bodlano SynError, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  // Unicode 16.0-only XID codepoints (15.0 rejected)
+  pass = pass + eq_num("s15 xid16 start 7305", bul_num(syn_is_xid_start(7305)), 1);
+  pass = pass + eq_num("s15 xid16 start 42955", bul_num(syn_is_xid_start(42955)), 1);
+  pass = pass + eq_num("s15 xid16 start 67008", bul_num(syn_is_xid_start(67008)), 1);
+  pass = pass + eq_num("s15 xid16 cont 2199", bul_num(syn_is_xid_continue(2199)), 1);
+  pass = pass + eq_num("s15 xid16 2199 not start", bul_num(syn_is_xid_start(2199) == mittha), 1);
+  pass = pass + eq_num("s15 xid ranges start", SYN_XID_START_RANGES, 684);
+  pass = pass + eq_num("s15 xid ranges cont", SYN_XID_CONT_RANGES, 800);
+  pass = pass + eq_num("s15 xid zwnj cont", bul_num(syn_is_xid_continue(8204)), 1);
+  // accept guards
+  pass = pass + eq_num("s15 ok raw ident", s15_accept(err, "struct r#type { r#match: i32 }"), 1);
+  pass = pass + eq_num("s15 ok macro brace", s15_accept(err, "make_fn! { answer }"), 1);
+  pass = pass + eq_num("s15 ok macro paren semi", s15_accept(err, "make_fn!(answer, 42);"), 1);
+  pass = pass + eq_num("s15 ok extern crate self", s15_accept(err, "extern crate self as me;"), 1);
+  pass = pass + eq_num("s15 ok foreign variadic", s15_accept(err, "extern \"C\" { fn printf(format: *const u8, ...) -> i32; }"), 1);
+  pass = pass + eq_num("s15 ok const underscore", s15_accept(err, "const _: u8 = 1;"), 1);
+  pass = pass + eq_num("s15 ok fn gen", s15_accept(err, "fn gen() {}"), 1);
+  pass = pass + eq_num("s15 ok field default", s15_accept(err, "struct S { x: i32 = 3 }"), 1);
+  pass = pass + eq_num("s15 ok vis in path", s15_accept(err, "pub(in crate::a) fn f() {}"), 1);
+  pass = pass + eq_num("s15 ok attr forms", s15_accept(err, "#[derive(Debug)] #[doc = \"x\"] struct S;"), 1);
+  pass = pass + eq_num("s15 ok trait default", s15_accept(err, "trait T { default fn f() {} }"), 1);
+  pass = pass + eq_num("s15 ok enum discriminant", s15_accept(err, "enum E { A = 1 << 4, B = -2 }"), 1);
+  // strictness rejects
+  pass = pass + eq_num("s15 no keyword struct", s15_reject(err, "struct fn {}"), 1);
+  pass = pass + eq_num("s15 no keyword field", s15_reject(err, "struct S { fn: i32 }"), 1);
+  pass = pass + eq_num("s15 no keyword variant", s15_reject(err, "enum E { fn }"), 1);
+  pass = pass + eq_num("s15 no vis junk", s15_reject(err, "pub(foo) fn f() {}"), 1);
+  pass = pass + eq_num("s15 no attr junk", s15_reject(err, "#[foo bar] struct S;"), 1);
+  pass = pass + eq_num("s15 no use junk", s15_reject(err, "use std::;"), 1);
+  pass = pass + eq_num("s15 no fn inputs junk", s15_reject(err, "fn f(a: i32 b: i32) {}"), 1);
+  pass = pass + eq_num("s15 no fn body junk", s15_reject(err, "fn f() { let = 3; }"), 1);
+  pass = pass + eq_num("s15 no fn return junk", s15_reject(err, "fn f() -> ;"), 1);
+  pass = pass + eq_num("s15 no generics junk", s15_reject(err, "struct S<fn> {}"), 1);
+  pass = pass + eq_num("s15 no where junk", s15_reject(err, "fn f() where fn: Clone {}"), 1);
+  pass = pass + eq_num("s15 no impl junk", s15_reject(err, "impl fn for S {}"), 1);
+  pass = pass + eq_num("s15 no trait bounds junk", s15_reject(err, "trait T: fn {}"), 1);
+  pass = pass + eq_num("s15 no type target junk", s15_reject(err, "type X = fn;"), 1);
+  pass = pass + eq_num("s15 no const init junk", s15_reject(err, "const X: i32 = ;"), 1);
+  pass = pass + eq_num("s15 no static underscore", s15_reject(err, "static _: i32 = 1;"), 1);
+  pass = pass + eq_num("s15 no union tuple", s15_reject(err, "union U(i32);"), 1);
+  pass = pass + eq_num("s15 no enum paren", s15_reject(err, "enum E(A);"), 1);
+  pass = pass + eq_num("s15 no variant vis", s15_reject(err, "enum E { pub A }"), 1);
+  pass = pass + eq_num("s15 no double comma", s15_reject(err, "struct S { x: i32,, y: i32 }"), 1);
+  pass = pass + eq_num("s15 no macro no bang", s15_reject(err, "make_fn();"), 1);
+  pass = pass + eq_num("s15 no pub macro", s15_reject(err, "pub make_fn!();"), 1);
+  pass = pass + eq_num("s15 no pub impl", s15_reject(err, "pub impl S {}"), 1);
+  pass = pass + eq_num("s15 no verbatim junk", s15_reject(err, "hello world;"), 1);
+  ferot pass;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano pass: songkhya = 0;
   dhoro bodlano total: songkhya = 0;
@@ -2823,6 +2887,7 @@ kaj mul() -> songkhya {
   total = total + 48; pass = pass + hook_registry_cases(&bodlano err, &bodlano out);
   total = total + 19; pass = pass + step14_cases1(&bodlano err, &bodlano out);
   total = total + 38; pass = pass + step14_cases2(&bodlano err, &bodlano out);
+  total = total + 44; pass = pass + step15_cases(&bodlano err, &bodlano out);
 
   dhoro a: songkhya = chhapao("PASS ");
   dhoro bodlano num: nijlekha = fresh();

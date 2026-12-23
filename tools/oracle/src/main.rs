@@ -3685,6 +3685,196 @@ fn s14_print_file(text: &str) -> String {
     }
 }
 
+// Step 15: Unicode 16.0 XID boundary differential +
+// strictness accept/reject cases. The boundary set is
+// derived here by scanning unicode-ident 1.0.18
+// (Unicode 16.0, pinned in Cargo.toml) transitions plus
+// the proc-macro2 exception codepoints; the Pirbaba side
+// embeds the same set from the UCD 16.0.0 tables, so a
+// table error diverges the output.
+fn s15_xid_case(out: &mut String, cp: u32) {
+    let ch = char::from_u32(cp).unwrap();
+    let one = ch.to_string();
+    let two = format!("a{}", ch);
+    let ident_ok = syn::parse_str::<Ident>(&one).is_ok();
+    let cont_ok = syn::parse_str::<Ident>(&two).is_ok();
+    let start = unicode_ident::is_xid_start(ch);
+    let cont = unicode_ident::is_xid_continue(ch);
+    // "_" is not XID_Start and not an Ident, but the
+    // Pirbaba ident-valid check accepts it as a Rust
+    // ident token shape (Step 14 convention).
+    let ident = if cp == 95 { 1 } else { b01(ident_ok) };
+    let _ = writeln!(
+        out,
+        "XID {:06x} start={} cont={} ident={} cont_ident={}",
+        cp,
+        b01(start),
+        b01(cont),
+        ident,
+        b01(cont_ok)
+    );
+}
+
+fn s15_kind_name(item: &Item) -> &'static str {
+    match item {
+        Item::Use(_) => "Use",
+        Item::Fn(_) => "Fn",
+        Item::Struct(_) => "Struct",
+        Item::Enum(_) => "Enum",
+        Item::Impl(_) => "Impl",
+        Item::Trait(_) => "Trait",
+        Item::Const(_) => "Const",
+        Item::Static(_) => "Static",
+        Item::Type(_) => "Type",
+        Item::Mod(_) => "Mod",
+        Item::Union(_) => "Union",
+        Item::Macro(_) => "Macro",
+        Item::ExternCrate(_) => "ExternCrate",
+        Item::ForeignMod(_) => "ForeignMod",
+        Item::TraitAlias(_) => "TraitAlias",
+        Item::Verbatim(_) => "Verbatim",
+        _ => "Verbatim",
+    }
+}
+
+fn step15_cases() -> String {
+    let mut out = String::new();
+    out.push_str("STEP15\n");
+    let mut set = std::collections::BTreeSet::new();
+    for cp in 0..=0x10FFFFu32 {
+        let ch = match char::from_u32(cp) {
+            Some(c) => c,
+            None => continue,
+        };
+        let prev = if cp == 0 {
+            None
+        } else {
+            char::from_u32(cp - 1)
+        };
+        let next = char::from_u32(cp + 1);
+        let s = unicode_ident::is_xid_start(ch);
+        let c = unicode_ident::is_xid_continue(ch);
+        let mut boundary = false;
+        if let Some(p) = prev {
+            if unicode_ident::is_xid_start(p) != s
+                || unicode_ident::is_xid_continue(p) != c
+            {
+                boundary = true;
+            }
+        }
+        if let Some(n) = next {
+            if unicode_ident::is_xid_start(n) != s
+                || unicode_ident::is_xid_continue(n) != c
+            {
+                boundary = true;
+            }
+        }
+        if boundary {
+            set.insert(cp);
+        }
+    }
+    for cp in [183u32, 903, 4969, 4970, 4971, 6618, 8204, 8205, 12539, 65381] {
+        set.insert(cp);
+    }
+    for cp in set {
+        s15_xid_case(&mut out, cp);
+    }
+    let strict_cases: &[(&str, &str)] = &[
+    ("raw-ident-struct", "struct r#type { r#match: i32 }"),
+    ("macro-brace", "make_fn! { answer }"),
+    ("macro-paren-semi", "make_fn!(answer, 42);"),
+    ("macro-dollar-crate", "$crate::make_fn!();"),
+    ("macro-leading-colon", "::make_fn!();"),
+    ("extern-crate-self", "extern crate self as me;"),
+    ("foreign-variadic", "extern \"C\" { fn printf(format: *const u8, ...) -> i32; }"),
+    ("const-underscore", "const _: u8 = 1;"),
+    ("trait-default-fn", "trait T { default fn f() {} }"),
+    ("fn-gen-name", "fn gen() {}"),
+    ("union-named", "union U { a: u32, b: f32 }"),
+    ("enum-discriminant", "enum E { A = 1 << 4, B = -2 }"),
+    ("field-default", "struct S { x: i32 = 3 }"),
+    ("vis-crate", "pub(crate) fn f() {}"),
+    ("vis-in-path", "pub(in crate::a) fn f() {}"),
+    ("attr-forms", "#[derive(Debug)] #[doc = \"x\"] struct S;"),
+    ("use-group", "use std::collections::{HashMap, BTreeMap as Map};"),
+    ("trait-alias", "trait Iter = Iterator<Item = u8> + Clone;"),
+    ("unsafe-extern-fn", "unsafe extern \"C\" fn f() {}"),
+    ("const-async-fn", "const async fn f() {}"),
+    ("macro-decl", "pub macro greet() {}"),
+    ("keyword-struct-name", "struct fn {}"),
+    ("keyword-field", "struct S { fn: i32 }"),
+    ("keyword-variant", "enum E { fn }"),
+    ("vis-junk", "pub(foo) fn f() {}"),
+    ("attr-meta-junk", "#[foo bar] struct S;"),
+    ("use-junk", "use std::;"),
+    ("fn-inputs-junk", "fn f(a: i32 b: i32) {}"),
+    ("fn-body-junk", "fn f() { let = 3; }"),
+    ("fn-return-junk", "fn f() -> ;"),
+    ("generics-junk", "struct S<fn> {}"),
+    ("where-junk", "fn f() where fn: Clone {}"),
+    ("impl-header-junk", "impl fn for S {}"),
+    ("trait-bounds-junk", "trait T: fn {}"),
+    ("type-target-junk", "type X = fn;"),
+    ("const-type-junk", "const X: fn = 1;"),
+    ("const-init-junk", "const X: i32 = ;"),
+    ("static-underscore", "static _: i32 = 1;"),
+    ("union-tuple", "union U(i32);"),
+    ("union-unit", "union U;"),
+    ("enum-paren-body", "enum E(A);"),
+    ("struct-bracket-body", "struct S[i32];"),
+    ("variant-vis", "enum E { pub A }"),
+    ("variant-junk", "enum E { A i32 }"),
+    ("field-double-comma", "struct S { x: i32,, y: i32 }"),
+    ("macro-no-bang", "make_fn();"),
+    ("macro-paren-no-semi", "make_fn!() fn f() {}"),
+    ("pub-macro-invocation", "pub make_fn!();"),
+    ("pub-impl", "pub impl S {}"),
+    ("extern-crate-junk", "extern crate foo bar;"),
+    ("foreign-abi-number", "extern 42 { fn f(); }"),
+    ("mod-bracket", "mod m[fn f() {}]"),
+    ("default-struct", "default struct S;"),
+    ("async-struct", "async struct S;"),
+    ("fn-arg-keyword", "fn f(fn: i32) {}"),
+    ("lifetime-keyword", "struct S<'fn> { x: &'fn i32 }"),
+    ("path-keyword-segment", "type X = std::fn;"),
+    ("extern-abi-unsafe-order", "extern \"C\" unsafe fn f() {}"),
+    ("verbatim-junk", "hello world;"),
+    ("tuple-field-junk", "struct S(fn);"),
+    ("named-field-no-colon", "struct S { x i32 }"),
+    ("fn-bracket-inputs", "fn f[x: i32] {}"),
+    ("fn-paren-body", "fn f() (1)"),
+    ("macro-rules-no-body", "macro_rules! m;"),
+    ];
+    for (name, src) in strict_cases {
+        match syn::parse_file(src) {
+            Ok(file) => {
+                let kinds: Vec<&str> =
+                    file.items.iter().map(s15_kind_name).collect();
+                let kinds = if kinds.is_empty() {
+                    "-".to_string()
+                } else {
+                    kinds.join(",")
+                };
+                let _ = writeln!(
+                    out,
+                    "STRICT {} accept=1 items={} kinds={}",
+                    name,
+                    file.items.len(),
+                    kinds
+                );
+            }
+            Err(_) => {
+                let _ = writeln!(
+                    out,
+                    "STRICT {} accept=0 items=0 kinds=-",
+                    name
+                );
+            }
+        }
+    }
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 2 && args[1] == "--quote-cases" {
@@ -3697,6 +3887,10 @@ fn main() {
     }
     if args.len() == 2 && args[1] == "--step14-cases" {
         print!("{}", step14_cases());
+        return;
+    }
+    if args.len() == 2 && args[1] == "--step15-cases" {
+        print!("{}", step15_cases());
         return;
     }
     if args.len() == 3 && args[1] == "--print-file" {

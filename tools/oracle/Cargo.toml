@@ -17,3 +17,12 @@ path = "src/bin/fuzzgen.rs"
 syn = { version = "=3.0.10", default-features = false, features = ["full", "parsing", "printing", "derive", "clone-impls", "visit", "visit-mut", "fold", "extra-traits"] }
 proc-macro2 = "=1.0.107"
 quote = "=1.0.47"
+# Step 15: pin the Unicode version the oracle proves.
+# proc-macro2 1.0.107 accepts any unicode-ident 1.x; the
+# lock had drifted to 1.0.27 (Unicode 18.0) while the
+# library targets Unicode 16.0, matching unicode-ident
+# 1.0.18 (the version whose source the CI corpus fetches).
+# The direct dependency also lets the oracle call
+# unicode_ident::is_xid_start/continue for the Step 15
+# boundary differential.
+unicode-ident = "=1.0.18"

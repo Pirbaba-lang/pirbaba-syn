@@ -1,0 +1,175 @@
+byabohar alloc;
+byabohar string;
+byabohar syn;
+byabohar dump_core;
+byabohar dump_step14;
+// dump_step15.prr -- Step 15 differential cases:
+// (1) Unicode 16.0 XID boundary differential: every
+// codepoint at a XID_Start/XID_Continue range edge
+// (start/end +-1, both tables, 3254 codepoints incl.
+// the proc-macro2 exception list) printed in the Step 14
+// XID line format; the oracle derives the same set
+// independently by scanning unicode-ident 1.0.18
+// transitions, so a table error diverges the output.
+// (2) strictness accept/reject cases: named sources,
+// accept flag + item count + item kinds vs real syn.
+
+kaj s15_b36(c: songkhya) -> songkhya {
+  jodi c >= 48 { jodi c <= 57 { ferot c - 48; } }
+  ferot c - 87;
+}
+kaj s15_bchunk(i: songkhya) -> &lekha {
+  jodi i == 0 { ferot "001b001c001l001m001s001t002i002j002m002n002o002p003e003f004p004q004r00500051005200530054005500560057005b005c005y005z0060006u006v006w00jl00jm00jp00jq00k100k200kf00kg00kk00kl00kr00ks00kt00ku00kv00lb00lc00of00og00ok00ol00om00on00oo00oq00or00ot00ou00ov00ow00p100p200p300p400p600p700p800p900pa00pt00pu00pv00s500s600s700w100w200w300w700w800w900wa010v010w010x011y011z01200121012201270128013c"; }
+  jodi i == 1 { ferot "013d013k013l014t014u014v014w014x014y014z01500151015201530154015b015c0162016301660167016a016b01730174017e017f017j017k018q018r019l019m019p019q019r019s019t01cj01ck01cl01cm01cs01ct01cu01cv01d001d101d201d301d401d501d601d901da01db01dc01dl01dm01do01dp01dq01dr01ds01e701e801e901ea01f301f401fu01fv01fw01fx01id01ie01io01ip01iq01j301j401jd01je01ka01kb01kj01kk01kl01km01kp01kq01kr01ks01kt01ku01kv"; }
+  jodi i == 2 { ferot "01kw01lh01li01ll01lm01ln01lv01lw01lx01lz01m001m101m501m601mn01mo01nc01nd01nf01ng01nj01nk01nu01nv01nz01o001on01oo01op01ou01ov01p201p301pb01pc01qh01qi01r501r601r701s301s401tl01tm01to01tp01tq01u701u801u901uf01ug01up01uq01ur01us01ut01uu01v301v401v501vk01vl01vn01vo01vp01vw01vx01vy01vz01w001w101w201w301wo01wp01wq01ww01wx01wy01wz01x101x201x501x601x701x801x901xa01xg01xh01xi01xj01xk01xl01xm"; }
+  jodi i == 3 { ferot "01xn01xp01xq01xr01xy01xz01y001y301y401y501y601y701y901ya01yb01yc01yd01ye01yn01yo01yp01yq01yz01z001z101z201z301z401z501z701z801z901ze01zf01zi01zj01zk01zl01zm01zn02080209020a020g020h020i020j020k020l020m020n020o020p020q020r020s020t020u020y020z0212021302140215021602170219021a021c021d021e021k021l021o021p021q021r021x021y0229022a022c022d022e022o022p022r022s022t023102320233023502360237023s"; }
+  jodi i == 4 { ferot "023t023u0240024102420243024402450249024a024b024c024d024e024l024m024n024p024q024r024t024u024v024w024x025b025c025d025e025f025g025h025i025r025s026002610262026702680269026b026c026d026k026l026m026n026o026p026q026r027c027d027e027k027l027m027n027o027p027t027u027v027w027x027y028402850286028702880289028a028b028d028e028k028l028n028o028r028s028t028u028v028x028y028z029002910292029b029c029d029e"; }
+  jodi i == 5 { ferot "029t029u029v029w029x02a202a302a502a602a802a902aa02ad02ae02ag02ah02ai02aj02ak02al02am02an02ao02aq02ar02as02at02av02aw02ay02az02b102b202bd02be02bh02bi02bm02bn02bp02bq02bs02bt02bu02bx02by02bz02c002c102c602c702c802cl02cm02cv02cw02db02dc02dg02dh02do02dp02dq02ds02dt02du02eg02eh02ei02ex02ey02ez02f002f102f202f802f902fa02fc02fd02fe02fh02fi02fo02fp02fq02fr02fs02fu02fv02fw02fx02fy02fz02g002g1"; }
+  jodi i == 6 { ferot "02g202g302g402g502g602gf02gg02gv02gw02gx02gz02h002h102h802h902ha02hc02hd02he02i002i102i202ib02ic02id02ih02ii02ij02ik02il02im02is02it02iu02iw02ix02iy02j102j202j802j902ja02jb02jg02jh02ji02jj02jk02jl02jm02jn02jo02jp02jq02jz02k002k102k202k302k402kf02kg02kj02kk02ks02kt02ku02kw02kx02ky02m202m302m402m502m602mc02md02me02mg02mh02mi02ml02mm02mn02mr02ms02mu02mv02mw02n202n302n502n602n702n802n9"; }
+  jodi i == 7 { ferot "02na02nj02nk02nt02nu02nz02o002o102o302o402o502om02on02op02oq02pd02pe02pf02pn02po02pp02pq02pr02ps02py02pz02q102q202q302q602q702qc02qd02qe02qf02qg02qn02qo02qt02qu02r302r402r502r602r702r802rk02rl02sw02sx02sy02sz02t602t702tb02tc02ti02tj02tq02tr02ts02u102u202v402v502v602v702v802v902va02ve02vf02vg02w302w402w502w602w702wg02wh02wi02wj02ws02wt02wu02wv02ww02x002x102x202x302x402xa02xb02xc02xl"; }
+  jodi i == 8 { ferot "02xm02xn02xo02xr02xs02yn02yo02yp02zb02zc02zd02ze02zj02zk02zt02zu030403050306030703080309030a030d030e030f030g030n030o030p031o031p031s031t032c032d032e032f032g032k032l032v032w032x033w033x034503460347035r035s036y036z037i037j037k037t037u037z0380038503860389038a038d038e038g038h038i038k038l038m038n038t038u038w038x03900391039d039e039p039q039r03a503a603a703a803b903ba03bb03bc03bg03bh03bi03bj"; }
+  jodi i == 9 { ferot "03bk03cq03cr03cs03m003m103m203m503m603m703m803me03mf03mg03mh03mi03ml03mm03mn03mo03ns03nt03nu03nx03ny03nz03o003ow03ox03oy03p103p203p303p403pa03pb03pc03pd03pe03ph03pi03pj03pk03py03pz03q003rk03rl03rm03rp03rq03rr03rs03tm03tn03to03tp03tr03ts03u003u103u203u303u903ua03un03uo03v303v403vj03vk03xx03xy03xz03y003y503y603y803y904fg04fh04fi04fj04fz04g004g104gq04gr04gv04gw04iy04iz04j104j204jc04jd"; }
+  jodi i == 10 { ferot "04jj04jk04k104k204k504k604ke04kf04kx04ky04l004l104lb04lc04lt04lu04lv04lw04m704m804mk04ml04mm04mo04mp04mq04mr04ms04n304n404oj04ok04pf04pg04pi04pj04pk04pn04po04pp04pq04pr04ps04q104q204qy04qz04r104r204r304rd04re04rj04rk04u004u104u704u804vc04vd04ve04vf04vj04vk04xh04xi04xr04xs04ym04yn04yo04yz04z004z304z404zf04zg04zp04zq04zz0500050t050u050v050w05100511051b051c052j052k052n052o053d053e053j"; }
+  jodi i == 11 { ferot "053k053u053v054v054w055i055j055n055o055r055s05780579057i057j057k058c058d058e058f058p058q058v058w05950596059i059j059k059r059s05a505a605a705am05an05bz05c005c405c505df05dg05dw05dx05e405e505e705e805eh05ei05ey05ez05f705f805fj05fk05fm05fn05gg05gh05gt05gu05gv05gw05h505h605id05ie05ir05is05j305j405k305k405kn05ko05kv05kw05l505l605l805l905lb05lc05ll05lm05ml05mm05mn05mo05my05mz05n305n405oa05ob"; }
+  jodi i == 12 { ferot "05oc05od05of05og05ov05ow05oy05oz05p005pk05pl05po05pp05pq05pv05pw05px05py05pz05q105q205q305q705q805vj05vk05xb05xc06510652065306540659065a065b065c066d066e066f066g066l066m066n066o066v066w066x066y066z0670067106720673067x067y067z0680069g069h069i069o069p069q069r069t069u069w069x069y06a406a506a706a806ab06ac06ad06ae06aj06ak06an06ao06b006b106b506b606b806b906ba06bg06bh06bv06bw06bx06by06da06db"; }
+  jodi i == 13 { ferot "06dc06dd06dv06dw06dx06eo06ep06eq06f206f306f406fj06fk06fw06fx06hb06hc06ho06hp06hs06ht06hu06hw06hx06i806i906ip06iq06ir06iu06iv06iw06ix06iy06j706j806j906ja06jb06jc06jh06ji06jn06jo06jp06jq06jr06js06jt06ju06k906ka06kb06kc06kf06kg06kk06kl06kp06kq06kt06ku06kv06lb06lc06mg06mh08ov08ow08v808v908ve08vf08vi08vj08vl08vm08vn08vo08vz08w008x108x208x308x408x808x908xa08xb08xc08yv08yw08z208z308z408zi"; }
+  jodi i == 14 { ferot "08zj08zk09060907090f090g090m090n090o090u090v090w091209130914091a091b091c091i091j091k091q091r091s091y091z09200926092709280933093409hg09hh09hj09hk09i809i909ih09ii09in09io09ip09it09iu09iv09iw09j009j109j409j509li09lj09lk09ll09lm09ln09lo09lp09lr09ls09lt09oa09ob09oc09of09og09ok09ol09pr09ps09pt09se09sf09sv09sw09tr09ts09v309v409vj09vk0a9r0a9s0fcv0fcw0fen0feo0wi40wi50wjz0wk00wl90wla0wlb0wlc"; }
+  jodi i == 15 { ferot "0wss0wst0wsv0wsw0wtb0wtc0wtl0wtm0wtn0wto0wu70wu80wvi0wvj0wvk0wvn0wvo0wvx0wvy0wvz0wwt0wwu0wwv0www0wz30wz40wz50wz60x060x070x0f0x0g0x0h0x0i0x3c0x3d0x3e0x3f0x590x5a0x5b0x5c0x5d0x5e0x5f0x5g0x5h0x5o0x5p0x690x6a0x6p0x6q0x6r0x6t0x6u0x6v0x6y0x6z0x700x7m0x7n0x7r0x7s0x7v0x7w0x7x0x8f0x8g0x9v0x9w0xa70xa80xa90xaa0xbn0xbo0xc50xc60xcf0xcg0xcp0xcq0xcv0xcw0xdd0xde0xdj0xdk0xdm0xdn0xdo0xdp0xdq0xdr0xe1"; }
+  jodi i == 16 { ferot "0xe20xet0xeu0xf10xf20xf30xf40xfq0xfr0xg30xg40xgf0xgg0xh80xh90xhb0xhc0xhf0xhg0xiq0xir0xj40xj50xji0xjj0xjk0xjt0xju0xjz0xk00xk40xk50xk60xkf0xkg0xkp0xkq0xku0xkv0xkw0xm00xm10xme0xmf0xmn0xmo0xmq0xmr0xms0xmz0xn00xn10xn20xn30xn40xnd0xne0xnj0xnk0xo60xo70xo90xoa0xob0xod0xoe0xpr0xps0xpt0xpu0xpw0xpx0xpy0xpz0xq00xq10xq50xq60xq70xq80xq90xqa0xqb0xqy0xqz0xr10xr20xr30xr40xre0xrf0xrj0xrk0xrl0xrm0xro"; }
+  jodi i == 17 { ferot "0xrp0xrq0xrr0xs00xs10xs60xs70xs80xs90xse0xsf0xsg0xsh0xsm0xsn0xsv0xsw0xt20xt30xt40xta0xtb0xtc0xui0xuj0xuk0xux0xuy0xv30xv40xya0xyb0xyi0xyj0xyk0xyl0xym0xyn0xyo0xyx0xyy0xz30xz416lf16lg16lr16ls16me16mf16mi16mj16nv16nw1d6n1d6o1dgt1dgu1dgv1dgw1djt1dju1dkv1dkw1dl21dl31dle1dlf1dlj1dlk1dlo1dlp1dlq1dlr1dm01dm11dm21dme1dmf1dmg1dmk1dml1dmm1dmn1dmo1dmp1dmq1dmr1dms1dmt1dmu1dpt1dpu1dqq1dqr1dul1dum"; }
+  jodi i == 18 { ferot "1dur1dus1e0t1e0u1e1b1e1c1e331e341e351e361e4n1e4o1e5r1e5s1e611e621e671e681e6n1e6o1e731e741e7j1e7k1e7m1e7n1e7o1e7p1e8c1e8d1e8f1e8g1e9c1e9d1e9e1e9f1e9g1e9i1e9j1e9k1e9l1e9m1e9n1e9o1e9p1e9q1e9r1ed81ed91edr1eds1ee11ee21ee81ee91eey1eez1ef21ef31ef41ef51efu1efv1eg41eg51eg61ehp1ehq1ehr1ehs1eim1ein1eip1eiq1eiv1eiw1eix1eiy1ej31ej41ej51ej61ejb1ejc1ejd1eje1ejg1ejh1ekf1ekg1ekr1eks1ekt1eli1elj1elk"; }
+  jodi i == 19 { ferot "1em21em31em41em51em61em71eml1emm1emn1emo1en11en21enz1eo01ere1erf1etb1etc1eus1eut1eyk1eyl1eym1f271f281f301f311f331f341f4g1f4h1f4v1f4w1f4x1f5r1f5s1f6n1f6o1f701f711f7u1f7v1f7z1f801f911f921f961f971f9b1f9c1fa51fa61fa71fa81fb71fb81fbb1fbc1fbj1fbk1fbl1fbp1fbq1fcv1fcw1fh91fha1fhb1fhc1fhl1fhm1fhr1fhs1fir1fis1fiv1fiw1fjv1fjw1fjz1fk01fl31fl41flb1flc1fmr1fms1fn31fn41fne1fnf1fng1fnu1fnv1fnw1fo2"; }
+  jodi i == 20 { ferot "1fo31fo41fo51fo61fo71foh1foi1foj1fox1foy1foz1fp51fp61fp71fp81fp91fpb1fpc1fqr1fqs1fr31fr41fzq1fzr1fzz1g001g0l1g0m1g0v1g0w1g131g141g1r1g1s1g1x1g1y1g1z1g341g351g361g3e1g3f1g5b1g5c1g5h1g5i1g5j1g5k1g5l1g5m1g6t1g6u1g6v1g6w1g6x1g6z1g701g711g721g731g7p1g7q1g7z1g801g8m1g8n1g8v1g8w1g9q1g9r1gbj1gbk1gc21gc31gc41gc51gc61gcf1gcg1gd11gd21gdb1gdc1ge11ge21gfz1gg01ghj1ghk1ghp1ghq1ghr1ghs1gjj1gjk1gjl"; }
+  jodi i == 21 { ferot "1gjn1gjo1gjp1gjq1gjr1gjv1gjw1gjz1gk01gk31gk41gk51gk71gk81gk91gl11gl21gl31gl41gl61gl71gla1glb1glc1gm71gm81gn01gn11gn31gn41gnw1gnx1gov1gow1gp31gp41gp51gpw1gpx1gpy1gpz1gqn1gqo1gs51gs61gsf1gsg1gt11gt21gtb1gtc1gtu1gtv1gu71gu81gup1guq1gxr1gxs1gzs1gzt1h1b1h1c1h2q1h2r1h331h341h4i1h4j1h4v1h4w1h5v1h5w1h5z1h601h671h681h6h1h6i1h6n1h6o1h6x1h6y1h7p1h7q1h7s1h7t1h7x1h7y1h7z1h8l1h8m1hfj1hfk1hgp1hgq"; }
+  jodi i == 22 { ferot "1hgr1hgs1hgt1hgv1hgw1hgx1hgy1hhd1hhe1hhg1hhh1hiz1hj01hj31hj41hjw1hjx1hk61hk71hk81hkf1hkg1hl11hl21hlc1hld1hm71hm81hmp1hmq1hmt1hmu1hnz1ho01hok1hol1hpb1hpc1hpy1hpz1hq71hq81hqa1hqb1hrr1hrs1hs61hs71ht11ht21htc1htd1hte1htf1htg1hth1hti1htq1htr1htu1htv1hv31hv41hve1hvf1hvl1hvm1hvn1hvz1hw01hwo1hwp1hwv1hww1hx51hx61hxb1hxc1hxe1hxf1hye1hyf1hys1hyt1hyu1hz31hz41hz71hz81hz91hza1hzb1hzc1hzj1hzk1i0i"; }
+  jodi i == 23 { ferot "1i0j1i0k1i0l1i0m1i0n1i0v1i0w1i0y1i0z1i2a1i2b1i2o1i2p1i2s1i2t1i2w1i2x1i301i311i321i3d1i3e1i3f1i3g1i3h1i4f1i4g1i4x1i4y1i4z1i5n1i5o1i5z1i601i651i661i671i681i691i6a1i7z1i801i861i871i881i891i8a1i8d1i8e1i8f1i8t1i8u1i8v1i941i951i9b1i9c1iam1ian1iay1iaz1ib31ib41ibd1ibe1ibj1ibk1ibn1ibo1ibp1ibw1ibx1iby1ibz1ic01ic11ic21ic31ico1icp1icq1icw1icx1icy1icz1id01id11id51id61id71id81id91ida1idg1idh1idi"; }
+  jodi i == 24 { ferot "1idj1idk1idl1idm1idn1idp1idq1idr1ids1idt1idy1idz1ie01ie41ie51ie91iea1ieb1iec1ied1iee1iek1iel1ien1ieo1ies1iet1if31if41ifd1ife1iff1ifg1ifh1ifi1ifj1ifk1igl1igm1ign1igo1igw1igx1igy1igz1ih01ih11ih21ih31ih61ih71ih81ihc1ihd1ihe1ihf1ihg1ihs1iht1ihu1ihv1iin1iio1ik41ik51ikm1ikn1ikq1ikr1ikv1ikw1il51il61il91ila1ilb1ild1ile1im71im81inj1ink1io31io41io51io61io71io81iof1iog1iop1ioq1itb1itc1ium1iun"; }
+  jodi i == 25 { ferot "1iut1iuu1iuv1iuw1iv41iv51ivr1ivs1ivv1ivw1ivx1ivy1iwv1iww1iy71iy81iyo1iyp1iyr1iys1iyt1iz31iz41izd1ize1j0f1j0g1j1m1j1n1j1z1j201j211j271j281j2h1j2i1j2n1j2o1j371j381j3z1j401j4q1j4r1j4s1j4t1j571j581j5b1j5c1j5l1j5m1j5r1j5s1j5y1j5z1jb31jb41jcb1jcc1jcq1jcr1jfj1jfk1jhb1jhc1jhl1jhm1ji61ji71jie1jif1jig1jih1jii1jij1jik1jir1jis1jit1jiu1jiv1jiw1jjj1jjk1jjp1jjq1jjr1jjs1jjt1jju1jjv1jjy1jjz1jk01jk1"; }
+  jodi i == 26 { ferot "1jk21jk31jk41jkf1jkg1jkp1jkq1jmn1jmo1jmv1jmw1jmx1jmy1jo01jo11jo71jo81jo91joa1jog1joh1joi1joj1jok1jol1jpb1jpc1jpd1jpm1jpn1jqq1jqr1jqx1jqy1jqz1jr21jr31jra1jrb1jrc1jrj1jrk1jrl1jrv1jrw1jt51jt61jtl1jtm1jto1jtp1jtq1ju71ju81jw81jw91k1r1k1s1k2o1k2p1k331k341k3d1k3e1k3j1k3k1k3s1k3t1k3u1k4u1k4v1k521k531k541k5b1k5c1k5d1k5r1k5s1k611k621k6p1k6q1k7j1k7k1k7l1k7m1k871k881k891k8m1k8n1kan1kao1kau1kav"; }
+  jodi i == 27 { ferot "1kaw1kax1kay1kaz1kc01kc11kc61kc71kc91kca1kcb1kcc1kcd1kce1kcf1kcl1kcm1kcn1kco1kcv1kcw1kd51kd61kdb1kdc1kdh1kdi1kdj1kdk1kdl1kdm1keh1kei1kem1ken1keo1kep1keq1ker1kev1kew1kex1kf31kf41kfd1kfe1knz1ko01koi1koj1kom1kon1kov1kow1kox1koy1koz1kp01kpc1kpd1kpe1kqb1kqc1kqi1kqj1kql1kqm1kqq1kqr1kr31kr41kre1krf1ktr1kts1ktt1kvz1kw01lll1llm1lof1log1lri1lrj1lrz1ls01lxf1lxg1nyn1nyo1o1c1o1d1o1r1o1s1ovj1ovk"; }
+  jodi i == 28 { ferot "1ovz1ow01ow11ow61ow71owl1owm1owv1oww1rzu1rzv1rzz1s001sg61sg71xq71xq81xr11xr21xrt1xru1z3z1z401zjs1zjt1zjz1zk01zku1zkv1zkw1zl51zl61zlb1zlc1zni1znj1znk1znt1znu1znz1zo01zot1zou1zov1zow1zp01zp11zpb1zpc1zqn1zqo1zqu1zqv1zr31zr41zr71zr81zrj1zrk1zrt1zru1zs21zs31zsn1zso1zss1zst1ztb1ztc205b205c206k206l206n206o206x206y20cf20cg20e720e820hr20hs20ju20jv20jy20jz20k020k120lj20lk20lq20lr20lu20lv20m7"; }
+  jodi i == 29 { ferot "20m820nz20o020o120o220o320o420o520of20og20oh20oi20ov20ow25fb25fc25fj25fk26dx26dy26f226f326fc26fd2dbj2dbk2dbn2dbo2dbp2dbv2dbw2dbx2dby2dbz2dc02dk22dk32dkh2dki2dkj2dlb2dlc2dle2dlf2dlg2dlh2dli2dlv2dlw2dlz2dm02dm72dm82dx72dx82fpb2fpc2fsa2fsb2fsf2fsg2fss2fst2fsv2fsw2ft42ft52ftb2ftc2ftl2ftm2fto2ftp2ftq2ftr2j1r2j1s2j212j222jgf2jgg2jhp2jhq2jhr2jhs2jie2jif2jxg2jxh2jxl2jxm2jxo2jxp2jxu2jxv2jy2"; }
+  jodi i == 30 { ferot "2jy32jya2jyb2jyc2jyd2jyj2jyk2jzd2jze2jzh2jzi2k3l2k3m2k3o2k3p2kfz2kg02kic2kid2kie2kkc2kkd2kke2kkf2kkg2kkh2kki2kkj2kkk2kkl2kkm2kkn2kko2kkp2kks2kkt2kku2kl52kl62kl72kl82kl92klf2klg2klh2kn92kna2knb2kne2knf2kng2knh2kno2knp2knq2knw2knx2kny2kop2koq2kor2kou2kov2kow2kp02kp12kp22kp32kp52kp62kpc2kpd2kpe2kyt2kyu2kyv2kyw2kzk2kzl2kzm2l0a2l0b2l0c2l162l172l182l1w2l1x2l1y2l2s2l2t2l2u2l3i2l3j2l3k2l4e"; }
+  jodi i == 31 { ferot "2l4f2l4g2l542l552l562l602l612l622l6q2l6r2l6s2l6z2l702l712l722l8f2l8g2lmn2lmo2lo62lo72loa2lob2lpo2lpp2lpw2lpx2lpy2lqb2lqc2lqd2lqy2lqz2lr32lr42lr52lrj2lrk2mm72mm82mn22mn32mn82mn92mne2mnf2mtb2mtc2mti2mtj2mtk2mu02mu12mu22mu32mu92mua2mub2muc2mud2mue2mui2muj2mun2muo2mwd2mwe2mxa2mxb2mxc2n0f2n0g2n1o2n1p2n1r2n1s2n1y2n1z2n252n262n272n282n2h2n2i2n2l2n2m2n2n2nbj2nbk2ncd2nce2ncf2ncv2ncw2ne32ne4"; }
+  jodi i == 32 { ferot "2neh2nei2nrj2nrk2nsb2nsc2nsp2nsq2nyn2nyo2nzh2nzi2nzj2nzk2nzl2nzu2nzv2odb2odc2odi2odj2odk2odn2odo2odp2odq2odr2ods2oe62oe72oe82ojo2ojp2ojz2ok02ok62ok72olb2olc2on72on82one2onf2ong2onj2onk2ont2onu2pkv2pkw2pkz2pl02pl12plr2pls2plt2plu2plv2plw2plx2ply2plz2pm02pm12pma2pmb2pmc2pmf2pmg2pmh2pmi2pmj2pmk2pmp2pmq2pmr2pmu2pmv2pmw2pmx2pmy2pmz2pn02pn12pn32pn42pn52pn62pn72pn82pn92pna2pnb2pnc2pnd2pne"; }
+  jodi i == 33 { ferot "2pnf2png2pnh2pni2pnj2pnk2pnl2pnm2pnn2pno2pnp2pnq2pnr2pnu2pnv2pnw2po22po32po42po72po82po92poc2pod2poe2pof2pog2pop2poq2por2pp72pp82ppc2ppd2ppf2ppg2pph2ppl2ppm2ppn2pq32pq42sbz2sc02sc92sca2t4v2t4w3q3j3q3k3q4f3q4g3tbt3tbu3tbz3tc03ti53ti63ti73ti83xy93xya3xyn3xyo43q843q943qn43qo447x447y464f464g46jh46ji47pb47pc4bii4bij4bin4bio4er34er4jo5bjo5cjobzjoc0"; }
+  ferot "";
+}
+kaj s15_xid_boundary(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano chunk: songkhya = 0;
+  jotokkhon chunk < 34 {
+    dhoro s: &lekha = s15_bchunk(chunk);
+    dhoro len: songkhya = s.doirgho();
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i + 4 <= len {
+      dhoro bodlano cp: songkhya = 0;
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < 4 {
+        dhoro bodlano byte: songkhya = 0;
+        onirapod { byte = poro8(lekha_thikana(s), i + j); }
+        cp = cp * 36 + s15_b36(byte);
+        j = j + 1;
+      }
+      dhoro r: songkhya = s14_xid_case(out, cp);
+      i = i + 4;
+    }
+    chunk = chunk + 1;
+  }
+  ferot 0;
+}
+kaj s15_strict_case(out: &bodlano nijlekha, name: &lekha, src: &lekha) -> songkhya {
+  dhoro bodlano err: SynError = syn_error_notun();
+  dhoro bodlano file: SynFile = syn_parse_file(src, &bodlano err);
+  dhoro a: songkhya = add(out, "STRICT ");
+  dhoro b: songkhya = add(out, name);
+  dhoro c: songkhya = add(out, " accept=");
+  jodi err.is_ok() {
+    dhoro d: songkhya = add(out, "1 items=");
+    dhoro e: songkhya = addnum(out, file.item_count());
+    dhoro f: songkhya = add(out, " kinds=");
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < file.item_count() {
+      jodi i > 0 { dhoro g: songkhya = add(out, ","); }
+      dhoro bodlano item: SynItem = file.item(i);
+      dhoro h: bul = syn_item_kind_name(item.kind(), out);
+      i = i + 1;
+    }
+    jodi file.item_count() == 0 { dhoro z: songkhya = add(out, "-"); }
+  } nahole {
+    dhoro d2: songkhya = add(out, "0 items=0 kinds=-");
+  }
+  ferot nl(out);
+}
+kaj s15_strict_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro r01: songkhya = s15_strict_case(out, "raw-ident-struct", "struct r#type { r#match: i32 }");
+  dhoro r02: songkhya = s15_strict_case(out, "macro-brace", "make_fn! { answer }");
+  dhoro r03: songkhya = s15_strict_case(out, "macro-paren-semi", "make_fn!(answer, 42);");
+  dhoro r04: songkhya = s15_strict_case(out, "macro-dollar-crate", "$crate::make_fn!();");
+  dhoro r05: songkhya = s15_strict_case(out, "macro-leading-colon", "::make_fn!();");
+  dhoro r06: songkhya = s15_strict_case(out, "extern-crate-self", "extern crate self as me;");
+  dhoro r07: songkhya = s15_strict_case(out, "foreign-variadic", "extern \"C\" { fn printf(format: *const u8, ...) -> i32; }");
+  dhoro r08: songkhya = s15_strict_case(out, "const-underscore", "const _: u8 = 1;");
+  dhoro r09: songkhya = s15_strict_case(out, "trait-default-fn", "trait T { default fn f() {} }");
+  dhoro r10: songkhya = s15_strict_case(out, "fn-gen-name", "fn gen() {}");
+  dhoro r11: songkhya = s15_strict_case(out, "union-named", "union U { a: u32, b: f32 }");
+  dhoro r12: songkhya = s15_strict_case(out, "enum-discriminant", "enum E { A = 1 << 4, B = -2 }");
+  dhoro r13: songkhya = s15_strict_case(out, "field-default", "struct S { x: i32 = 3 }");
+  dhoro r14: songkhya = s15_strict_case(out, "vis-crate", "pub(crate) fn f() {}");
+  dhoro r15: songkhya = s15_strict_case(out, "vis-in-path", "pub(in crate::a) fn f() {}");
+  dhoro r16: songkhya = s15_strict_case(out, "attr-forms", "#[derive(Debug)] #[doc = \"x\"] struct S;");
+  dhoro r17: songkhya = s15_strict_case(out, "use-group", "use std::collections::{HashMap, BTreeMap as Map};");
+  dhoro r18: songkhya = s15_strict_case(out, "trait-alias", "trait Iter = Iterator<Item = u8> + Clone;");
+  dhoro r19: songkhya = s15_strict_case(out, "unsafe-extern-fn", "unsafe extern \"C\" fn f() {}");
+  dhoro r20: songkhya = s15_strict_case(out, "const-async-fn", "const async fn f() {}");
+  dhoro r21: songkhya = s15_strict_case(out, "macro-decl", "pub macro greet() {}");
+  dhoro r22: songkhya = s15_strict_case(out, "keyword-struct-name", "struct fn {}");
+  dhoro r23: songkhya = s15_strict_case(out, "keyword-field", "struct S { fn: i32 }");
+  dhoro r24: songkhya = s15_strict_case(out, "keyword-variant", "enum E { fn }");
+  dhoro r25: songkhya = s15_strict_case(out, "vis-junk", "pub(foo) fn f() {}");
+  dhoro r26: songkhya = s15_strict_case(out, "attr-meta-junk", "#[foo bar] struct S;");
+  dhoro r27: songkhya = s15_strict_case(out, "use-junk", "use std::;");
+  dhoro r28: songkhya = s15_strict_case(out, "fn-inputs-junk", "fn f(a: i32 b: i32) {}");
+  dhoro r29: songkhya = s15_strict_case(out, "fn-body-junk", "fn f() { let = 3; }");
+  dhoro r30: songkhya = s15_strict_case(out, "fn-return-junk", "fn f() -> ;");
+  dhoro r31: songkhya = s15_strict_case(out, "generics-junk", "struct S<fn> {}");
+  dhoro r32: songkhya = s15_strict_case(out, "where-junk", "fn f() where fn: Clone {}");
+  dhoro r33: songkhya = s15_strict_case(out, "impl-header-junk", "impl fn for S {}");
+  dhoro r34: songkhya = s15_strict_case(out, "trait-bounds-junk", "trait T: fn {}");
+  dhoro r35: songkhya = s15_strict_case(out, "type-target-junk", "type X = fn;");
+  dhoro r36: songkhya = s15_strict_case(out, "const-type-junk", "const X: fn = 1;");
+  dhoro r37: songkhya = s15_strict_case(out, "const-init-junk", "const X: i32 = ;");
+  dhoro r38: songkhya = s15_strict_case(out, "static-underscore", "static _: i32 = 1;");
+  dhoro r39: songkhya = s15_strict_case(out, "union-tuple", "union U(i32);");
+  dhoro r40: songkhya = s15_strict_case(out, "union-unit", "union U;");
+  dhoro r41: songkhya = s15_strict_case(out, "enum-paren-body", "enum E(A);");
+  dhoro r42: songkhya = s15_strict_case(out, "struct-bracket-body", "struct S[i32];");
+  dhoro r43: songkhya = s15_strict_case(out, "variant-vis", "enum E { pub A }");
+  dhoro r44: songkhya = s15_strict_case(out, "variant-junk", "enum E { A i32 }");
+  dhoro r45: songkhya = s15_strict_case(out, "field-double-comma", "struct S { x: i32,, y: i32 }");
+  dhoro r46: songkhya = s15_strict_case(out, "macro-no-bang", "make_fn();");
+  dhoro r47: songkhya = s15_strict_case(out, "macro-paren-no-semi", "make_fn!() fn f() {}");
+  dhoro r48: songkhya = s15_strict_case(out, "pub-macro-invocation", "pub make_fn!();");
+  dhoro r49: songkhya = s15_strict_case(out, "pub-impl", "pub impl S {}");
+  dhoro r50: songkhya = s15_strict_case(out, "extern-crate-junk", "extern crate foo bar;");
+  dhoro r51: songkhya = s15_strict_case(out, "foreign-abi-number", "extern 42 { fn f(); }");
+  dhoro r52: songkhya = s15_strict_case(out, "mod-bracket", "mod m[fn f() {}]");
+  dhoro r53: songkhya = s15_strict_case(out, "default-struct", "default struct S;");
+  dhoro r54: songkhya = s15_strict_case(out, "async-struct", "async struct S;");
+  dhoro r55: songkhya = s15_strict_case(out, "fn-arg-keyword", "fn f(fn: i32) {}");
+  dhoro r56: songkhya = s15_strict_case(out, "lifetime-keyword", "struct S<'fn> { x: &'fn i32 }");
+  dhoro r57: songkhya = s15_strict_case(out, "path-keyword-segment", "type X = std::fn;");
+  dhoro r58: songkhya = s15_strict_case(out, "extern-abi-unsafe-order", "extern \"C\" unsafe fn f() {}");
+  dhoro r59: songkhya = s15_strict_case(out, "verbatim-junk", "hello world;");
+  dhoro r60: songkhya = s15_strict_case(out, "tuple-field-junk", "struct S(fn);");
+  dhoro r61: songkhya = s15_strict_case(out, "named-field-no-colon", "struct S { x i32 }");
+  dhoro r62: songkhya = s15_strict_case(out, "fn-bracket-inputs", "fn f[x: i32] {}");
+  dhoro r63: songkhya = s15_strict_case(out, "fn-paren-body", "fn f() (1)");
+  dhoro r64: songkhya = s15_strict_case(out, "macro-rules-no-body", "macro_rules! m;");
+  ferot 0;
+}
+kaj step15_cases_print(out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = add(out, "STEP15\n");
+  dhoro b: songkhya = s15_xid_boundary(out);
+  dhoro c: songkhya = s15_strict_cases(out);
+  ferot 0;
+}

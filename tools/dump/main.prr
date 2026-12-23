@@ -13,6 +13,7 @@ byabohar dump_expr;
 byabohar dump_quote;
 byabohar dump_hooks;
 byabohar dump_step14;
+byabohar dump_step15;
 // syn-dump (Step 5 differential harness, pirbaba side).
 // Usage: syn-dump <file.rs>
 // Prints the canonical dump spec v1 to stdout; the Rust
@@ -914,6 +915,24 @@ kaj mul() -> songkhya {
       dhoro bodlano hout: nijlekha = notun();
       dhoro hn: songkhya = hook_cases_print(&bodlano hout);
       dhoro hp: songkhya = nijlekha_chhapao(&hout);
+      ferot 0;
+    }
+  }
+  // Step 15: Unicode 16 XID boundary + strictness cases
+  jodi nijlekha_doirgho(&path) == 14 {
+    dhoro bodlano is_s15: songkhya = 1;
+    dhoro s15_text: &lekha = "--step15-cases";
+    dhoro bodlano sj: songkhya = 0;
+    jotokkhon sj < 14 {
+      dhoro bodlano s15_byte: songkhya = 0;
+      onirapod { s15_byte = poro8(lekha_thikana(s15_text), sj); }
+      jodi nijlekha_bait_e(&path, sj) != s15_byte { is_s15 = 0; }
+      sj = sj + 1;
+    }
+    jodi is_s15 == 1 {
+      dhoro bodlano sout15: nijlekha = notun();
+      dhoro sn15: songkhya = step15_cases_print(&bodlano sout15);
+      dhoro sp15: songkhya = nijlekha_chhapao(&sout15);
       ferot 0;
     }
   }

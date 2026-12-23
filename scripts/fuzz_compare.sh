@@ -17,17 +17,18 @@
 #
 # Mutation gate: when both sides accept, dumps must be
 # byte-identical; crashes and timeouts fail. Accept/reject
-# mismatch is counted and reported, not gated: pirbaba-syn's
-# file parser is deliberately permissive (raw-text fallback
-# for bodies/types it cannot structure yet, docs/PARITY.md),
-# so mutated-invalid files often still "parse" on this side
-# with a fallback node where syn rejects. That divergence
-# class is a documented deviation with a counted rate, and
-# the count is the regression signal. When both reject,
-# error wording / token-error shape is not compared.
+# mismatch is counted and reported, not gated. Step 15
+# removed the item-layer raw fallbacks, so the mismatch
+# rate dropped from 1236/2500 (seed 2026122202) to the
+# measured remainder in docs/READINESS.md; the count by
+# class (direction + mutation op + top-level item kinds
+# of the accepting side) is printed at the end and is the
+# regression signal. When both reject, error wording /
+# token-error shape is not compared.
 #
-# The first 20 divergent cases per mode are copied with both dumps
-# and a diff excerpt under <out-dir>/failures/ for CI artifacts.
+# The first 20 divergent cases per mode (40 mismatch
+# samples) are copied with both dumps and a diff excerpt
+# under <out-dir>/failures/ for CI artifacts.
 
 set -u
 
@@ -203,10 +204,18 @@ for file in "$OUT_DIR"/mutation/mutation-*.rs; do
         mutation_mismatch=$((mutation_mismatch + 1))
         if [ "$oracle_accept" -eq 0 ]; then
             mutation_mismatch_permissive=$((mutation_mismatch_permissive + 1))
+            direction=permissive
+            accept_dump=$pirbaba_out
         else
             mutation_mismatch_strict=$((mutation_mismatch_strict + 1))
+            direction=strict
+            accept_dump=$oracle_out
         fi
-        if [ "$mutation_mismatch_saved" -lt 3 ]; then
+        base=$(basename "$file")
+        op=$(awk -F '\t' -v n="$base" '$1 == n { print $5; exit }' "$OUT_DIR/mutation/manifest.tsv")
+        kinds=$(sed -n 's/^  ITEM \([A-Za-z]*\) .*/\1/p' "$accept_dump" | paste -sd, -)
+        echo "$direction op=${op:-?} kinds=${kinds:-none}" >> "$OUT_DIR/mismatch-classes.txt"
+        if [ "$mutation_mismatch_saved" -lt 40 ]; then
             mutation_mismatch_saved=$((mutation_mismatch_saved + 1))
             save_failure mutation-mismatch "$mutation_total" "$file" "$oracle_out" "$pirbaba_out"
         fi
@@ -226,6 +235,10 @@ for file in "$OUT_DIR"/mutation/mutation-*.rs; do
 done
 
 echo "mutation: seed=$MUTATION_SEED total=$mutation_total agree_accept_exact=$mutation_agree_accept_exact agree_accept_divergent=$mutation_agree_accept_divergent agree_reject=$mutation_agree_reject mismatch=$mutation_mismatch mismatch_permissive=$mutation_mismatch_permissive mismatch_strict=$mutation_mismatch_strict crash=$mutation_crash"
+if [ -f "$OUT_DIR/mismatch-classes.txt" ]; then
+    echo "mutation mismatch classes (count direction op kinds):"
+    sort "$OUT_DIR/mismatch-classes.txt" | uniq -c | sort -rn | sed 's/^/  /'
+fi
 if [ "$mutation_total" -ne "$MUTATION_COUNT" ] || [ "$mutation_agree_accept_divergent" -ne 0 ] || [ "$mutation_crash" -ne 0 ]; then
     overall_status=1
 fi
