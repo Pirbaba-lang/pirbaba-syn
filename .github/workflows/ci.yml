@@ -178,6 +178,87 @@ jobs:
           MUTATION_COUNT: "2500"
           FUZZ_TIMEOUT: "2"
         run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-fresh3
+      # Step 17: six harder fuzz rounds. The legacy rounds above
+      # stay byte-stable; hard17 rotates twelve grammar families
+      # and ten mutation operators, and gates mismatch at zero.
+      - name: Differential fuzz hard17 seeds 1 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026122601"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122602"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-1
+      - name: Differential fuzz hard17 seeds 2 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026122701"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122702"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-2
+      - name: Differential fuzz hard17 seeds 3 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026122801"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122802"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-3
+      - name: Differential fuzz hard17 seeds 4 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026122901"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026122902"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-4
+      - name: Differential fuzz hard17 seeds 5 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026123001"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026123002"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-5
+      - name: Differential fuzz hard17 seeds 6 (Step 17)
+        env:
+          ORACLE: tools/oracle/target/release/syn-oracle
+          PIRBABA_DUMP: tools/dump/syn-dump
+          FUZZGEN: tools/oracle/target/release/syn-fuzzgen
+          FUZZ_PROFILE: "hard17"
+          GRAMMAR_SEED: "2026123101"
+          GRAMMAR_COUNT: "2500"
+          MUTATION_SEED: "2026123102"
+          MUTATION_COUNT: "2500"
+          MUTATION_MAX_MISMATCH: "0"
+          FUZZ_TIMEOUT: "2"
+        run: sh scripts/fuzz_compare.sh tools/corpus/snippets /tmp/fuzz-out-step17-6
       - name: Differential quote cases (parse_quote/custom tokens, Step 11)
         env:
           ORACLE: tools/oracle/target/release/syn-oracle
@@ -227,6 +308,10 @@ jobs:
             /tmp/fuzz-out-fresh2/mutation/manifest.tsv
             /tmp/fuzz-out-fresh3/failures
             /tmp/fuzz-out-fresh3/mutation/manifest.tsv
+            /tmp/fuzz-out-step17-*/failures
+            /tmp/fuzz-out-step17-*/grammar/manifest.tsv
+            /tmp/fuzz-out-step17-*/mutation/manifest.tsv
+            /tmp/fuzz-out-step17-*/mismatch-classes.txt
             /tmp/quote-out
             /tmp/hook-out
             /tmp/step14-out

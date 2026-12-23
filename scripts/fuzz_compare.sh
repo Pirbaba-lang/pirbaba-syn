@@ -8,6 +8,8 @@
 # Environment:
 #   GRAMMAR_SEED (default 2026122201), GRAMMAR_COUNT (default 2500)
 #   MUTATION_SEED (default 2026122202), MUTATION_COUNT (default 2500)
+#   FUZZ_PROFILE legacy (default) or hard17 (Step 17)
+#   MUTATION_MAX_MISMATCH optional hard gate (Step 17 sets 0)
 #   FUZZ_TIMEOUT seconds per dumper invocation (default 2)
 #
 # Grammar gate: every generated file must be accepted by the oracle
@@ -41,6 +43,8 @@ GRAMMAR_SEED=${GRAMMAR_SEED:-2026122201}
 GRAMMAR_COUNT=${GRAMMAR_COUNT:-2500}
 MUTATION_SEED=${MUTATION_SEED:-2026122202}
 MUTATION_COUNT=${MUTATION_COUNT:-2500}
+FUZZ_PROFILE=${FUZZ_PROFILE:-legacy}
+MUTATION_MAX_MISMATCH=${MUTATION_MAX_MISMATCH:-}
 FUZZ_TIMEOUT=${FUZZ_TIMEOUT:-2}
 
 for tool in "$ORACLE" "$PIRBABA_DUMP" "$FUZZGEN"; do
@@ -61,8 +65,15 @@ fi
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR/grammar" "$OUT_DIR/mutation" "$OUT_DIR/failures" || exit 2
 
-"$FUZZGEN" grammar "$OUT_DIR/grammar" "$GRAMMAR_SEED" "$GRAMMAR_COUNT" || exit 2
-"$FUZZGEN" mutation "$SNIPPET_DIR" "$OUT_DIR/mutation" "$MUTATION_SEED" "$MUTATION_COUNT" || exit 2
+"$FUZZGEN" grammar "$OUT_DIR/grammar" "$GRAMMAR_SEED" "$GRAMMAR_COUNT" "$FUZZ_PROFILE" || exit 2
+"$FUZZGEN" mutation "$SNIPPET_DIR" "$OUT_DIR/mutation" "$MUTATION_SEED" "$MUTATION_COUNT" "$FUZZ_PROFILE" || exit 2
+echo "fuzz profile=$FUZZ_PROFILE grammar_seed=$GRAMMAR_SEED mutation_seed=$MUTATION_SEED"
+echo "grammar families:"
+awk -F '\t' 'NR > 1 { count[$4]++ } END { for (family in count) print count[family], family }' \
+    "$OUT_DIR/grammar/manifest.tsv" | LC_ALL=C sort -k2,2 | sed 's/^/  /'
+echo "mutation operators:"
+awk -F '\t' 'NR > 1 { count[$5]++ } END { for (op in count) print count[op], op }' \
+    "$OUT_DIR/mutation/manifest.tsv" | LC_ALL=C sort -k2,2 | sed 's/^/  /'
 
 # run_dump <binary> <file> <out>: echoes status; dump in <out>,
 # stderr in <out>.err. Timeout status is 124 from GNU timeout.
@@ -160,7 +171,7 @@ for file in "$OUT_DIR"/grammar/grammar-*.rs; do
     fi
 done
 
-echo "grammar: seed=$GRAMMAR_SEED total=$grammar_total exact=$grammar_exact divergent=$grammar_divergent oracle_reject=$grammar_oracle_reject pirbaba_reject=$grammar_pirbaba_reject both_reject=$grammar_both_reject crash=$grammar_crash"
+echo "grammar: profile=$FUZZ_PROFILE seed=$GRAMMAR_SEED total=$grammar_total exact=$grammar_exact divergent=$grammar_divergent oracle_reject=$grammar_oracle_reject pirbaba_reject=$grammar_pirbaba_reject both_reject=$grammar_both_reject crash=$grammar_crash"
 if [ "$grammar_total" -ne "$GRAMMAR_COUNT" ] || [ "$grammar_divergent" -ne 0 ] || [ "$grammar_oracle_reject" -ne 0 ] || [ "$grammar_crash" -ne 0 ]; then
     overall_status=1
 fi
@@ -239,12 +250,16 @@ for file in "$OUT_DIR"/mutation/mutation-*.rs; do
     fi
 done
 
-echo "mutation: seed=$MUTATION_SEED total=$mutation_total agree_accept_exact=$mutation_agree_accept_exact agree_accept_divergent=$mutation_agree_accept_divergent agree_reject=$mutation_agree_reject mismatch=$mutation_mismatch mismatch_permissive=$mutation_mismatch_permissive mismatch_strict=$mutation_mismatch_strict crash=$mutation_crash"
+echo "mutation: profile=$FUZZ_PROFILE seed=$MUTATION_SEED total=$mutation_total agree_accept_exact=$mutation_agree_accept_exact agree_accept_divergent=$mutation_agree_accept_divergent agree_reject=$mutation_agree_reject mismatch=$mutation_mismatch mismatch_permissive=$mutation_mismatch_permissive mismatch_strict=$mutation_mismatch_strict crash=$mutation_crash"
 if [ -f "$OUT_DIR/mismatch-classes.txt" ]; then
     echo "mutation mismatch classes (count direction op kinds):"
     sort "$OUT_DIR/mismatch-classes.txt" | uniq -c | sort -rn | sed 's/^/  /'
 fi
 if [ "$mutation_total" -ne "$MUTATION_COUNT" ] || [ "$mutation_agree_accept_divergent" -ne 0 ] || [ "$mutation_crash" -ne 0 ]; then
+    overall_status=1
+fi
+if [ -n "$MUTATION_MAX_MISMATCH" ] && [ "$mutation_mismatch" -gt "$MUTATION_MAX_MISMATCH" ]; then
+    echo "mutation mismatch gate failed: mismatch=$mutation_mismatch max=$MUTATION_MAX_MISMATCH"
     overall_status=1
 fi
 

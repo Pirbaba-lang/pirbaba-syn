@@ -709,3 +709,27 @@ cases exact **463/463**, print-file corpus exact
   3319/3319, step16 66/66, in-binary cases 1283/1283.
   Remainder by class: none measured on these seeds.
   Accept/reject parity is claimed seed-scoped only.
+
+## Step 17 differential (harder fuzz evidence)
+
+- Harness: the default `legacy` fuzz profile is unchanged
+  for the Step 10-16 seeds. The opt-in `hard17` profile
+  rotates twelve grammar families by file index
+  (`deep_expr`, `gat_precise`, `let_chain_async_yield`,
+  `const_generics`, `attrs_meta`, `raw_lifetimes`,
+  `types_paths`, `patterns`, `items_modules`,
+  `derive_shapes`, `macros_tokens`,
+  `literals_visibility`) and ten mutation operators
+  (`delete`, `duplicate`, `swap`, `replace`,
+  `multi_delete`, `multi_duplicate`, `multi_swap`,
+  `delimiter_break`, `keyword_inject`, `token_move`).
+  The runner prints family/operator counts from the
+  manifests. Six fresh hard17 rounds run in CI
+  (grammar seeds 2026122601, 2026122701, 2026122801,
+  2026122901, 2026123001, 2026123101; mutation seeds
+  2026122602, 2026122702, 2026122802, 2026122902,
+  2026123002, 2026123102; 2500 files each), taking the
+  measured total to ten grammar + ten mutation seeds.
+  Hard17 mutation rounds gate mismatch at zero via
+  `MUTATION_MAX_MISMATCH=0`; legacy rounds keep their
+  historical counted-not-gated rule. No allowlist.
